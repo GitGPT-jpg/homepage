@@ -20,20 +20,24 @@ void main(){
   vec3 vd=vec3(0.,0.,1.);
   float aa=uP>.5?.004:1.5/uR;
   if(uP>.5){
-    // dive camera: pinhole at distance uH above the centre, tilted towards the travel heading (uRoll), ray-sphere hit
-    vec3 dd=normalize(vec3(v/sqrt(uH*uH-1.),-1.));
+    // dive camera: orbits the surface point (0,0,1) by uPitch at distance uH, tilted towards the heading (uRoll)
+    vec3 oc=vec3(0.,-(uH-1.)*sin(uPitch),1.+(uH-1.)*cos(uPitch));
+    float dc=length(oc);
+    vec3 dd=normalize(vec3(v/sqrt(dc*dc-1.),-1.));
     float cp=cos(uPitch),sp=sin(uPitch);
     dd=vec3(dd.x,dd.y*cp-dd.z*sp,dd.y*sp+dd.z*cp);
     float cr=cos(uRoll),sr=sin(uRoll);
     dd.xy=vec2(dd.x*cr+dd.y*sr,-dd.x*sr+dd.y*cr);
+    oc.xy=vec2(oc.x*cr+oc.y*sr,-oc.x*sr+oc.y*cr);
     vd=-dd;
-    float b=uH*dd.z,q=b*b-(uH*uH-1.);
-    float rho=uH*sqrt(max(1.-dd.z*dd.z,0.));
+    float b=dot(oc,dd),q=b*b-(dot(oc,oc)-1.);
     if(q>0.){
-      vec3 hp=vec3(0.,0.,uH)+dd*(-b-sqrt(q));
+      vec3 hp=oc+dd*(-b-sqrt(q));
       v=hp.xy;r=min(length(v),1.-1e-5);
     }else{
-      v=normalize(dd.xy+1e-6)*rho;r=max(rho,1.+aa*1.2);
+      vec3 cl=oc-dd*b;
+      float rho=length(cl);
+      v=normalize(cl.xy+1e-6)*rho;r=max(rho,1.+aa*1.2);
     }
   }
   vec3 L=normalize(vec3(-.62,.32,.72));

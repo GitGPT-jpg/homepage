@@ -1,5 +1,7 @@
-// Opening: the real Earth shows Santiago, rotates to Beijing at a fixed distance (no camera zoom),
-// then blurs and digitizes into dots that unfold into the flat dotted map and hand off to the live Santiago–Beijing route.
+// Opening film, about 25 s, six shots: Earth over South America -> dive to Santiago (real-time 3D: Mapocho, Gran Torre,
+// Andes) -> over the ridge and across the Atlantic on the globe -> Beijing, the Temple of Heaven axis and the Hall of
+// Prayer for Good Harvests -> pull back to Earth -> digitize and unfold into the live dotted map.
+// Needs WebGL2. The 3D city scenes load in the background; without them the globe shots still play.
 // Falls back to a pre-rendered poster without WebGL2.
 (function () {
   'use strict';
@@ -15,18 +17,22 @@
 
   const poster = opening.querySelector('.orbit-poster');
   const canvas = opening.querySelector('.orbit-gl');
+  const canvas3 = opening.querySelector('.orbit-3d');
   const skip = document.getElementById('opening-skip');
   const timers = [];
   const events = new AbortController();
   const listen = {signal: events.signal};
   const RAD = Math.PI / 180;
   const BEIJING = window.ZT.geo.PLACES.beijing, SANTIAGO = window.ZT.geo.PLACES.santiago;
-  // Santiago -> spin to Beijing -> digitize -> unfold. The globe keeps one size until it flattens.
-  const T = {drift: 1800, spin0: 2800, spin1: 5600, dig0: 7000, dig1: 8600, unf0: 8800, unf1: 11000};
-  const R_GLOBE = .5, R_FLAT = .42;
-  const HANDOFF = T.unf1, GONE = HANDOFF + 1250;
+  // Timeline in ms. Phases: intro+dive (globe), Santiago (3D), transit (globe), Beijing (3D), pull-back + unfold (globe).
+  const SRC = document.currentScript && document.currentScript.src;
+  const P = {dive0: 1700, dive1: 4600, scl: 6400, transit: 2400, bj: 6600};
+  const B0 = P.dive1, C0 = B0 + P.scl, D0 = C0 + P.transit, E0 = D0 + P.bj;
+  const T = {dig0: E0 + 1700, dig1: E0 + 3100, unf0: E0 + 3300, unf1: E0 + 5300};
+  const R_GLOBE = .43, R_FLAT = .42;
+  const HANDOFF = T.unf1, GONE = 1250;
   const DAY = .82, LEVELS = 10;
-  let finished = false, raf = 0, globe = null;
+  let finished = false, raf = 0, globe = null, scene3d = null, film = null, sceneState = 'loading';
 
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const lerp = (a, b, t) => a + (b - a) * t;
@@ -39,6 +45,7 @@
     timers.forEach(clearTimeout);
     events.abort();
     if (globe) globe.dispose();
+    if (scene3d) scene3d.dispose();
     opening.remove();
     if (immediate) map.finishOpening();
   }
@@ -47,7 +54,7 @@
     map.begin();
     document.documentElement.classList.add('settled');
     opening.classList.add('fade');
-    timers.push(setTimeout(() => release(false), GONE - HANDOFF));
+    timers.push(setTimeout(() => release(false), GONE));
   }
 
   function playPoster() {
@@ -86,9 +93,6 @@
     const ctx = overlay.getContext('2d');
     const miller = window.ZT.geo.millerLat;
     const t0 = performance.now();
-    const dLon = (((SANTIAGO.lon - BEIJING.lon) % 360) + 360) % 360;
-    // Santiago -> Beijing runs west across the Pacific by the same angle as Beijing -> Santiago runs east.
-    const back = dLon;
     let w = 0, h = 0, s = 1, dots = null, stale = true, frames = 0, refreshed = false;
     const stageEl = document.getElementById('stage');
 
@@ -116,21 +120,66 @@
       refreshed = true;
     }
 
+    const capScl = opening.querySelector('.orbit-caption-scl'), capBj = opening.querySelector('.orbit-caption-bj');
+    let shift = 0, decided = 0, handed = false, cw3 = 0, ch3 = 0;
+
+    function loadScenes() {
+      if (!canvas3 || !SRC) { sceneState = 'failed'; return; }
+      const base = SRC.replace(/[^/?#]*([?#].*)?$/, '');
+      Promise.all([import(base + 'film.js'), import(base + 'scene3d.js')]).then(async ([f, sc]) => {
+        const sc3 = await sc.createScenes(canvas3);
+        if (finished) { sc3.dispose(); return; }
+        film = f; scene3d = sc3; size3();
+        sceneState = 'ready';
+      }).catch(() => { sceneState = 'failed'; });
+    }
+
+    function size3() {
+      const cw = innerWidth, ch = innerHeight;
+      const d = Math.min(window.devicePixelRatio || 1, 1.5, Math.sqrt(4.5e6 / (cw * ch)));
+      cw3 = cw; ch3 = ch;
+      scene3d.resize(Math.round(cw * d), Math.round(ch * d), d);
+    }
+
+    // Vertical fov widens on portrait screens so the tower and the hall stay in frame.
+    function fov(f) {
+      const asp = innerWidth / innerHeight;
+      if (asp >= 1) return f;
+      return Math.min(95, 2 / RAD * Math.atan(Math.tan(f * RAD / 2) * Math.min(2.2, Math.pow(1 / asp, .75))));
+    }
+
+    function view3(which, c) {
+      if (!scene3d) return;
+      if (cw3 !== innerWidth || ch3 !== innerHeight) size3();
+      scene3d.render(which, c.p, c.g, fov(c.f), c.r || 0);
+    }
+
+    // A 3D phase that is not ready in time is cut, so the film jumps to the next globe phase.
+    function decide(t) {
+      if (decided === 0 && t >= B0) { decided = 1; if (sceneState !== 'ready') shift += P.scl; }
+      else if (decided === 1 && t >= D0) { decided = 2; if (sceneState !== 'ready') shift += P.bj; }
+    }
+
     function frame(now) {
       if (finished) return;
-      const t = now - t0;
+      decide(now - t0 + shift);
+      decide(now - t0 + shift);
+      const t = now - t0 + shift;
       if (stale && ++frames > 2) size();
       else if (!w) size();
       if (!refreshed && t > T.unf0 - 400) loadDots();
       const m = Math.min(w, h);
-      const spin = easeIO(seg(t, T.spin0, T.spin1));
-      const drift = 1 - smooth(seg(t, 0, T.drift));
+      const drift = 1 - smooth(seg(t, 0, P.dive0));
       let lat = SANTIAGO.lat * (1 - .6 * drift), lon = SANTIAGO.lon + 35 * drift;
       let cam = null;
+      const dive = smooth(seg(t, P.dive0, B0));
+      if (dive > 0) cam = {h: Math.exp(lerp(Math.log(60), Math.log(1.6), dive)), pitch: DIVE_PITCH * dive * .8, roll: 0, spd: dive * .5};
+      const spin = easeIO(seg(t, C0, D0));
       if (spin > 0) {
         const a = arc(spin), b = arc(Math.min(spin + .01, 1));
         lat = a.lat; lon = a.lon;
         const k = smooth(seg(spin, 0, .22)) * (1 - smooth(seg(spin, .72, 1)));
+        cam = null;
         if (k > 0) {
           const la = a.lat * RAD, lo = a.lon * RAD;
           const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z;
@@ -139,18 +188,42 @@
           cam = {h: Math.exp(lerp(Math.log(60), Math.log(1.13), k)), pitch: DIVE_PITCH * k, roll: Math.atan2(dE, dN) * k, spd: k * (.4 + .6 * Math.sin(spin * Math.PI))};
         }
       }
+      // 3D layer: Santiago in B0..C0, Beijing in D0..E0, with short cross-fades into and out of the globe.
+      let a3 = 0, which = '', c3 = null;
+      if (scene3d && sceneState === 'ready') {
+        if (t >= B0 - 300 && t < C0 + 300) {
+          which = 'scl';
+          const u = clamp(t - B0, 0, P.scl);
+          c3 = film.sclPath(u);
+          a3 = smooth(seg(t, B0 - 300, B0 + 200)) * (1 - smooth(seg(t, C0 - 250, C0 + 300)));
+        } else if (t >= D0 - 300 && t < E0 + 700) {
+          which = 'bj';
+          const u = clamp(t - D0, 0, film.BJ_MS);
+          c3 = film.bjPath(u);
+          a3 = smooth(seg(t, D0 - 300, D0 + 200)) * (1 - smooth(seg(t, E0 - 100, E0 + 700)));
+        }
+      }
+      if (c3 && a3 > 0) view3(which, c3);
+      if (canvas3) canvas3.style.opacity = a3.toFixed(3);
+      opening.classList.toggle('scene3', a3 > .5);
+      capScl.classList.toggle('show', t > B0 + 3300 && t < B0 + 5900);
+      capBj.classList.toggle('show', t > D0 + 3500 && t < D0 + 5900);
       const r = lerp(R_GLOBE, R_FLAT, smooth(seg(t, T.dig0, T.dig1)));
       const R = m * r;
       const dig = smooth(seg(t, T.dig0, T.dig1));
       const unf = seg(t, T.unf0, T.unf1);
       const fadeIn = smooth(seg(t, 0, 500));
       const gAlpha = fadeIn * (1 - smooth(seg(t, T.unf0, T.unf0 + 700)));
-      globe.draw(w / 2, h / 2, R, lat * RAD, lon * RAD, gAlpha, dig, t, cam);
+      if (a3 < .999) globe.draw(w / 2, h / 2, R, lat * RAD, lon * RAD, gAlpha, dig, t, cam);
       ctx.clearRect(0, 0, w, h);
-      pin(SANTIAGO, [255, 179, 71], seg(t, 400, 1000) * (1 - seg(t, 2300, 2750)), t, lat, lon, R);
-      pin(BEIJING, [95, 225, 255], seg(t, 5350, 5900) * (1 - seg(t, 6600, 7000)), t, lat, lon, R);
+      if (a3 < .5) {
+        pin(SANTIAGO, [255, 179, 71], seg(t, 500, 1100) * (1 - seg(t, P.dive0 + 600, P.dive0 + 1100)), t, lat, lon, R);
+        pin(SANTIAGO, [255, 179, 71], seg(t, C0 - 100, C0 + 300) * (1 - seg(t, C0 + 900, C0 + 1300)), t, lat, lon, R);
+        pin(BEIJING, [95, 225, 255], seg(t, D0 - 900, D0 - 300) * (1 - seg(t, D0 - 100, D0 + 200)) + seg(t, E0 + 500, E0 + 1000) * (1 - seg(t, E0 + 1700, E0 + 2100)), t, lat, lon, R);
+      }
       if (dots && dig > 0) paint(lat, lon, R, dig, unf);
       if (dig > .5) opening.classList.add('digital');
+      if (!handed && t >= HANDOFF) { handed = true; handoff(); }
       if (t < HANDOFF + 100) raf = requestAnimationFrame(frame);
     }
 
@@ -225,13 +298,13 @@
 
     window.addEventListener('resize', () => { stale = true; frames = 0; refreshed = false; }, listen);
     raf = requestAnimationFrame(frame);
-    timers.push(setTimeout(handoff, HANDOFF));
+    loadScenes();
   }
 
   function start() {
     if (finished) return;
     clearTimeout(failsafe);
-    failsafe = setTimeout(() => release(true), HANDOFF + 4000);
+    failsafe = setTimeout(() => release(true), HANDOFF + 14000);
     timers.push(failsafe);
     if (globe) playGlobe(); else playPoster();
   }
