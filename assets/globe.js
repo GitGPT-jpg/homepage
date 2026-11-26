@@ -9,6 +9,11 @@ uniform sampler2D uDay,uNight,uCloud;
 out vec4 o;
 const float PI=3.14159265;
 float h(vec2 q){return fract(sin(dot(q,vec2(127.1,311.7)))*43758.5453);}
+float h3(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
+float vn(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);
+  return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),
+             mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z);}
+vec3 aces(vec3 x){return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.);}
 void main(){
   vec2 px=gl_FragCoord.xy-uC;
   vec2 v=px/uR;float r=length(v);
@@ -38,7 +43,7 @@ void main(){
   float rim=max(r-1.,0.);
   float lit=smoothstep(-.9,.6,dot(normalize(vec3(v,0.)+vec3(0.,0.,.001)),L));
   float out1=step(1.,r+aa);
-  vec3 bgR=vec3(.004,.006,.012)+vec3(.75,.8,1.)*star*.7+vec3(.16,.38,1.)*(exp(-rim*55.)*.7+exp(-rim*11.)*.07)*lit*lit*out1;
+  vec3 bgR=vec3(.004,.006,.012)+vec3(.75,.8,1.)*star*.7+vec3(.16,.38,1.)*(exp(-rim*55.)*.7+exp(-rim*11.)*.07)*lit*lit*out1+mix(vec3(.12,.3,.9),vec3(1.,.5,.25),smoothstep(.5,-.1,dot(normalize(vec3(v,0.)+vec3(0.,0.,.001)),L)))*exp(-rim*26.)*.22*smoothstep(-.4,.5,dot(normalize(vec3(v,0.)+vec3(0.,0.,.001)),L))*out1*uP;
   vec3 bgD=vec3(.016,.026,.05)+vec3(.8,.85,1.)*step(.9965,s)*(.35+.65*h(sg+7.))+vec3(.25,.5,1.)*(exp(-rim*16.)*.85+exp(-rim*4.5)*.18)*(.25+.75*lit)*out1;
   vec3 bg=mix(bgR,bgD,uD);
   vec3 col=bg;
@@ -60,22 +65,36 @@ void main(){
     float ocean=smoothstep(.0,.12,day.b-max(day.r,day.g)*.9);
     // realistic pass: photographic clouds with ground shadows, soft Lambert terminator, thin Rayleigh limb, filmic roll-off
     vec2 cu=u2+vec2(uT*.0012,0.);
-    float cv=smoothstep(.1,.85,textureGrad(uCloud,cu,gx,gy).r)*(1.-uD);
-    float cs=smoothstep(.1,.85,textureGrad(uCloud,cu+vec2(.0016,-.0012),gx,gy).r)*(1.-uD);
+    float cl0=cos(lat);vec3 ng=vec3(cl0*cos(lon),sin(lat),cl0*sin(lon));
+    float fine=smoothstep(.0007,.00012,g.x)*(1.-uD);
+    float cr=textureGrad(uCloud,cu,gx,gy).r,cr2=textureGrad(uCloud,cu+vec2(.0016,-.0012),gx,gy).r;
+    float fd=0.;
+    if(fine>0.){fd=(vn(ng*220.)*.5+vn(ng*520.)*.3+vn(ng*1300.)*.2-.5)*.7*fine;}
+    float cv=smoothstep(.1,.85,clamp(cr+fd*smoothstep(.02,.3,cr),0.,1.))*(1.-uD);
+    float cs=smoothstep(.1,.85,clamp(cr2+fd*smoothstep(.02,.3,cr2),0.,1.))*(1.-uD);
     float lam=max(d,0.);
     float dlR=smoothstep(-.06,.22,d)*(.25+.75*lam);
     vec3 dc=pow(day,vec3(1.18))*vec3(.94,1.,1.06);
+    if(fine>0.){
+      vec3 d2=textureGrad(uDay,u2+vec2(-1.1e-4,-1.1e-4),gx,gy).rgb;
+      float rl=clamp((dot(day,vec3(.3,.59,.11))-dot(d2,vec3(.3,.59,.11)))*5.,-.3,.3);
+      dc*=1.+rl*fine*(1.-ocean);
+      dc*=1.+(vn(ng*900.)-.5)*.16*fine*(1.-ocean);
+    }
     vec3 spec=vec3(1.,.9,.75)*pow(max(dot(reflect(-L,n),vd),0.),48.)*ocean*.32;
     vec3 sunR=(dc*(.012+1.08*dlR)*(1.-.45*cs)+spec*dlR)*(1.-cv);
     sunR+=vec3(.93,.95,.98)*(.01+1.02*dlR)*cv;
     float edge=pow(1.-z,2.);
     sunR=mix(sunR,vec3(.22,.45,.95)*dlR,edge*.42);
+    sunR+=mix(vec3(.16,.4,1.),vec3(1.,.5,.26),smoothstep(.3,-.05,d))*pow(1.-z,3.5)*smoothstep(-.25,.35,d)*.5*uP;
     float nd=1.-smoothstep(-.18,.06,d);
     float cl2=max(dot(nit,vec3(.4,.4,.2))-.035,0.);
+    if(fine>0.){cl2*=mix(1.,.35+2.2*pow(h(floor(u2*vec2(16384.,8192.))),2.)*(.5+vn(ng*700.)),fine*.85);}
     vec3 nightR=vec3(1.,.72,.42)*cl2*2.4*nd*(1.-.75*cv)+vec3(.002,.003,.007);
     vec3 eR=sunR+nightR;
     eR+=vec3(1.,.5,.22)*exp(-pow((d+.02)*12.,2.))*.035;
-    eR=1.-exp(-eR*1.3);
+    if(uP>.5){eR=aces(eR*1.05);float lm=dot(eR,vec3(.3,.59,.11));eR=mix(vec3(lm),eR,1.12);}
+    else eR=1.-exp(-eR*1.3);
     // digital pass (unchanged look the hand-over was tuned against)
     float dl=smoothstep(-.08,.55,d);
     vec3 sunD=day*(.16+1.55*dl);
