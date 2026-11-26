@@ -22,7 +22,7 @@
   const RAD = Math.PI / 180;
   const BEIJING = window.ZT.geo.PLACES.beijing, SANTIAGO = window.ZT.geo.PLACES.santiago;
   // Santiago -> spin to Beijing -> digitize -> unfold. The globe keeps one size until it flattens.
-  const T = {drift: 1800, spin0: 2800, spin1: 4800, dig0: 6600, dig1: 8200, unf0: 8400, unf1: 10600};
+  const T = {drift: 1800, spin0: 2800, spin1: 5600, dig0: 7000, dig1: 8600, unf0: 8800, unf1: 11000};
   const R_GLOBE = .5, R_FLAT = .42;
   const HANDOFF = T.unf1, GONE = HANDOFF + 1250;
   const DAY = .82, LEVELS = 10;
@@ -67,6 +67,17 @@
       y: cy - r * (Math.cos(l0) * Math.sin(la) - Math.sin(l0) * cl * Math.cos(dl)),
       z: Math.sin(l0) * Math.sin(la) + Math.cos(l0) * cl * Math.cos(dl)
     };
+  }
+
+  const DIVE_PITCH = .9;
+  const V = (la, lo) => [Math.cos(la * RAD) * Math.cos(lo * RAD), Math.cos(la * RAD) * Math.sin(lo * RAD), Math.sin(la * RAD)];
+  // Great-circle point between Santiago and Beijing, t in 0..1.
+  function arc(t) {
+    const A = V(SANTIAGO.lat, SANTIAGO.lon), B = V(BEIJING.lat, BEIJING.lon);
+    const d = Math.acos(clamp(A[0] * B[0] + A[1] * B[1] + A[2] * B[2], -1, 1)), sd = Math.sin(d);
+    const f = Math.sin((1 - t) * d) / sd, g = Math.sin(t * d) / sd;
+    const x = f * A[0] + g * B[0], y = f * A[1] + g * B[1], z = f * A[2] + g * B[2];
+    return {x, y, z, lat: Math.asin(z) / RAD, lon: Math.atan2(y, x) / RAD};
   }
 
   function playGlobe() {
@@ -114,18 +125,30 @@
       const m = Math.min(w, h);
       const spin = easeIO(seg(t, T.spin0, T.spin1));
       const drift = 1 - smooth(seg(t, 0, T.drift));
-      const lat = lerp(SANTIAGO.lat * (1 - .6 * drift), BEIJING.lat, spin);
-      const lon = SANTIAGO.lon + 35 * drift - back * spin;
+      let lat = SANTIAGO.lat * (1 - .6 * drift), lon = SANTIAGO.lon + 35 * drift;
+      let cam = null;
+      if (spin > 0) {
+        const a = arc(spin), b = arc(Math.min(spin + .01, 1));
+        lat = a.lat; lon = a.lon;
+        const k = smooth(seg(spin, 0, .22)) * (1 - smooth(seg(spin, .72, 1)));
+        if (k > 0) {
+          const la = a.lat * RAD, lo = a.lon * RAD;
+          const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z;
+          const dN = -Math.sin(la) * Math.cos(lo) * dx - Math.sin(la) * Math.sin(lo) * dy + Math.cos(la) * dz;
+          const dE = -Math.sin(lo) * dx + Math.cos(lo) * dy;
+          cam = {h: Math.exp(lerp(Math.log(60), Math.log(1.13), k)), pitch: DIVE_PITCH * k, roll: Math.atan2(dE, dN) * k, spd: k * (.4 + .6 * Math.sin(spin * Math.PI))};
+        }
+      }
       const r = lerp(R_GLOBE, R_FLAT, smooth(seg(t, T.dig0, T.dig1)));
       const R = m * r;
       const dig = smooth(seg(t, T.dig0, T.dig1));
       const unf = seg(t, T.unf0, T.unf1);
       const fadeIn = smooth(seg(t, 0, 500));
       const gAlpha = fadeIn * (1 - smooth(seg(t, T.unf0, T.unf0 + 700)));
-      globe.draw(w / 2, h / 2, R, lat * RAD, lon * RAD, gAlpha, dig, t);
+      globe.draw(w / 2, h / 2, R, lat * RAD, lon * RAD, gAlpha, dig, t, cam);
       ctx.clearRect(0, 0, w, h);
-      pin(SANTIAGO, [255, 179, 71], seg(t, 400, 1000) * (1 - seg(t, 2500, 2900)), t, lat, lon, R);
-      pin(BEIJING, [95, 225, 255], seg(t, 4700, 5300) * (1 - seg(t, 6000, 6500)), t, lat, lon, R);
+      pin(SANTIAGO, [255, 179, 71], seg(t, 400, 1000) * (1 - seg(t, 2300, 2750)), t, lat, lon, R);
+      pin(BEIJING, [95, 225, 255], seg(t, 5350, 5900) * (1 - seg(t, 6600, 7000)), t, lat, lon, R);
       if (dots && dig > 0) paint(lat, lon, R, dig, unf);
       if (dig > .5) opening.classList.add('digital');
       if (t < HANDOFF + 100) raf = requestAnimationFrame(frame);

@@ -4,7 +4,7 @@
   const VS = '#version 300 es\nin vec2 p;void main(){gl_Position=vec4(p,0.,1.);}';
   const FS = `#version 300 es
 precision highp float;
-uniform vec2 uRes,uC;uniform float uR,uLat,uLon,uAlpha,uD,uT;
+uniform vec2 uRes,uC;uniform float uR,uLat,uLon,uAlpha,uD,uT,uP,uH,uPitch,uRoll,uSpd;
 uniform sampler2D uDay,uNight,uCloud;
 out vec4 o;
 const float PI=3.14159265;
@@ -12,8 +12,26 @@ float h(vec2 q){return fract(sin(dot(q,vec2(127.1,311.7)))*43758.5453);}
 void main(){
   vec2 px=gl_FragCoord.xy-uC;
   vec2 v=px/uR;float r=length(v);
+  vec3 vd=vec3(0.,0.,1.);
+  float aa=uP>.5?.004:1.5/uR;
+  if(uP>.5){
+    // dive camera: pinhole at distance uH above the centre, tilted towards the travel heading (uRoll), ray-sphere hit
+    vec3 dd=normalize(vec3(v/sqrt(uH*uH-1.),-1.));
+    float cp=cos(uPitch),sp=sin(uPitch);
+    dd=vec3(dd.x,dd.y*cp-dd.z*sp,dd.y*sp+dd.z*cp);
+    float cr=cos(uRoll),sr=sin(uRoll);
+    dd.xy=vec2(dd.x*cr+dd.y*sr,-dd.x*sr+dd.y*cr);
+    vd=-dd;
+    float b=uH*dd.z,q=b*b-(uH*uH-1.);
+    float rho=uH*sqrt(max(1.-dd.z*dd.z,0.));
+    if(q>0.){
+      vec3 hp=vec3(0.,0.,uH)+dd*(-b-sqrt(q));
+      v=hp.xy;r=min(length(v),1.-1e-5);
+    }else{
+      v=normalize(dd.xy+1e-6)*rho;r=max(rho,1.+aa*1.2);
+    }
+  }
   vec3 L=normalize(vec3(-.62,.32,.72));
-  float aa=1.5/uR;
   // space: sparse dim stars and a thin atmospheric limb (the digital hand-over keeps the older, brighter halo)
   vec2 sg=floor(gl_FragCoord.xy/2.);float s=h(sg);
   float star=step(.9975,s)*(.25+.75*h(sg+7.));
@@ -47,7 +65,7 @@ void main(){
     float lam=max(d,0.);
     float dlR=smoothstep(-.06,.22,d)*(.25+.75*lam);
     vec3 dc=pow(day,vec3(1.18))*vec3(.94,1.,1.06);
-    vec3 spec=vec3(1.,.9,.75)*pow(max(dot(reflect(-L,n),vec3(0.,0.,1.)),0.),48.)*ocean*.32;
+    vec3 spec=vec3(1.,.9,.75)*pow(max(dot(reflect(-L,n),vd),0.),48.)*ocean*.32;
     vec3 sunR=(dc*(.012+1.08*dlR)*(1.-.45*cs)+spec*dlR)*(1.-cv);
     sunR+=vec3(.93,.95,.98)*(.01+1.02*dlR)*cv;
     float edge=pow(1.-z,2.);
@@ -71,6 +89,13 @@ void main(){
     float gl=1.-min(min(gf.x,gf.y),1.);
     e+=vec3(.3,.55,1.)*gl*uD*.3;
     col=mix(bg,e,1.-smoothstep(1.-aa,1.+aa,r));
+  }
+  if(uP>.5){
+    vec2 q2=gl_FragCoord.xy/uRes-.5;
+    float cin=1.-smoothstep(6.,26.,uH);
+    col*=1.-cin*dot(q2,q2)*(.9+uSpd*1.3);
+    col+=cin*(h(gl_FragCoord.xy+uT*37.)-.5)*.018;
+    col+=cin*vec3(.05,.1,.22)*uSpd*smoothstep(.15,.6,length(q2))*.5;
   }
   o=vec4(col*uAlpha,1.);
 }`;
@@ -108,7 +133,7 @@ void main(){
     gl.enableVertexAttribArray(loc);
     gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
     const U = n => gl.getUniformLocation(prog, n);
-    const u = {res: U('uRes'), c: U('uC'), r: U('uR'), lat: U('uLat'), lon: U('uLon'), alpha: U('uAlpha'), d: U('uD'), t: U('uT')};
+    const u = {res: U('uRes'), c: U('uC'), r: U('uR'), lat: U('uLat'), lon: U('uLon'), alpha: U('uAlpha'), d: U('uD'), t: U('uT'), p: U('uP'), h: U('uH'), pitch: U('uPitch'), roll: U('uRoll'), spd: U('uSpd')};
     const aniso = gl.getExtension('EXT_texture_filter_anisotropic');
     const wide = gl.getParameter(gl.MAX_TEXTURE_SIZE) >= 8192 && !matchMedia('(pointer:coarse)').matches;
 
@@ -141,7 +166,10 @@ void main(){
         gl.viewport(0, 0, w, h);
         gl.uniform2f(u.res, w, h);
       },
-      draw(cx, cy, r, lat, lon, alpha, digital, time) {
+      draw(cx, cy, r, lat, lon, alpha, digital, time, cam) {
+        cam = cam || {};
+        gl.uniform1f(u.p, cam.h ? 1 : 0); gl.uniform1f(u.h, cam.h || 1.5);
+        gl.uniform1f(u.pitch, cam.pitch || 0); gl.uniform1f(u.roll, cam.roll || 0); gl.uniform1f(u.spd, cam.spd || 0);
         gl.uniform2f(u.c, cx, cy); gl.uniform1f(u.r, r);
         gl.uniform1f(u.lat, lat); gl.uniform1f(u.lon, lon); gl.uniform1f(u.alpha, alpha); gl.uniform1f(u.d, digital || 0); gl.uniform1f(u.t, (time || 0) / 1000);
         gl.drawArrays(gl.TRIANGLES, 0, 3);

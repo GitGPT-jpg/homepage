@@ -441,7 +441,7 @@ html.is-opening .opening{position:fixed;inset:0;z-index:60;display:block;overflo
 .orbit-shot::before{content:"";position:absolute;inset:0;z-index:1;background:radial-gradient(ellipse at 78% 48%,rgba(255,226,170,.38),transparent 38%);opacity:0;mix-blend-mode:screen;pointer-events:none}
 .opening.poster.rolling .orbit-caption{animation:orbit-caption 3.25s ease both}
 .opening.globe .orbit-caption{opacity:0}
-.opening.globe.rolling .orbit-caption-bj{animation:orbit-caption-bj 1.9s ease 4.6s both}
+.opening.globe.rolling .orbit-caption-bj{animation:orbit-caption-bj 1.8s ease 5.3s both}
 .opening.globe.rolling .orbit-caption-scl{animation:orbit-caption-scl 2.4s ease .3s both}
 .opening.globe.digital .orbit-shot::after{opacity:0;transition:opacity .8s ease}
 .opening.globe .orbit-shot::after{background:linear-gradient(90deg,rgba(4,7,13,.55),transparent 40%)}
