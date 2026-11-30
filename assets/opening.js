@@ -1,152 +1,164 @@
-// A camera flight cut from location footage, orthographic satellite crops and two round globe plates.
 (function () {
   'use strict';
-  const map = window.ZT && window.ZT.map;
-  const opening = document.getElementById('opening');
-  if (!map || !opening) return;
-  const motion = matchMedia('(prefers-reduced-motion: reduce)');
-  if (motion.matches || location.hash || document.hidden) {
+  const root=document.documentElement, map=window.ZT?.map;
+  const opening=document.getElementById('opening');
+  if (!opening || !map) return;
+  const motion=matchMedia('(prefers-reduced-motion: reduce)');
+  if (motion.matches || location.hash || document.hidden || !window.ZTAtmosphere) {
     map.finishOpening();
     return;
   }
 
-  const root = document.documentElement;
-  const base = 'assets/journey/';
-  const video = opening.querySelector('video');
-  const still = opening.querySelector('img');
-  const caption = opening.querySelector('.journey-caption');
-  const skip = document.getElementById('opening-skip');
-  const events = new AbortController();
-  const listen = {signal: events.signal};
-  const locations = {
-    santiago: ['圣地亚哥', 'Río Mapocho · Santiago de Chile'],
-    andes: ['安第斯山脉', 'Cordillera de los Andes'],
-    beijing: ['北京', '天坛 · 祈年殿']
-  };
-  // Stills are also location footage frames. Devices that block autoplay still see both cities.
-  const fallbackShots = [
-    {file:'globe-santiago', time:1400}, {file:'santiago', time:2200, place:'santiago', x:87},
-    {file:'andes', time:1700, place:'andes'}, {file:'beijing', time:2400, place:'beijing'},
-    {file:'globe-beijing', time:1200}
-  ];
-  let state = 'loading', captionKey = '', timer = 0, stall = 0, request = 0;
+  const canvas=opening.querySelector('canvas');
+  const caption=opening.querySelector('.flight-caption');
+  const pause=document.getElementById('flight-pause'), time=document.getElementById('flight-time');
+  const skip=document.getElementById('opening-skip');
+  const controls=[pause,time,skip];
+  const background=Array.from(document.querySelectorAll('body > .stage,body > .top,body > main,body > footer'));
+  const events=new AbortController(), listen={signal:events.signal};
+  const labels={santiago:['圣地亚哥','Río Mapocho'],andes:['安第斯','Cordillera de los Andes'],beijing:['北京','天坛 · 祈年殿']};
+  const duration=window.ZTAtmosphere.duration;
+  time.max=duration;
+  let renderer,frame=0,last=0,t=0,playing=true,dragging=false,ready=false,closed=false;
+  let targetX=0,targetY=0,lookX=0,lookY=0,captionId='',lastUI=-1,deadline,waiting=false;
+  const status=opening.querySelector('.flight-status');
+  window.ZT_openingReady=true;
+  root.classList.add('is-opening');
+  background.forEach(el=>el.inert=true);
 
-  function setCaption(key) {
-    if (key === captionKey) return;
-    captionKey = key;
-    if (key) {
-      const [name, detail] = locations[key];
-      caption.querySelector('strong').textContent = name;
-      caption.querySelector('small').textContent = detail;
-    }
-    caption.classList.toggle('show', Boolean(key));
-  }
-
-  function stopMedia() {
-    video.pause();
-    video.removeAttribute('src');
-    video.load();
-  }
-
-  function finish(immediate) {
-    if (state === 'done') return;
-    state = 'done';
+  function finish(immediate, user=false) {
+    if (closed) return;
+    closed=true;
+    const returnFocus=user || opening.contains(document.activeElement);
     events.abort();
-    clearTimeout(timer);
-    clearTimeout(stall);
-    request++;
-    if (immediate) {
-      stopMedia();
-      opening.remove();
+    clearTimeout(deadline);
+    cancelAnimationFrame(frame);
+    background.forEach(el=>el.inert=false);
+    const release=()=>{ renderer?.dispose(); opening.remove(); };
+    if (immediate || motion.matches) {
+      release();
       map.finishOpening();
+    } else {
+      map.begin();
+      root.classList.add('settled');
+      opening.classList.add('fade');
+      setTimeout(release,850);
+    }
+    if (returnFocus) {
+      document.getElementById('brand')?.focus({preventScroll:true});
+    }
+  }
+
+  function updateControls(force=false) {
+    const slice=Math.floor(t*10);
+    if (slice===lastUI && !force) return;
+    lastUI=slice;
+    const id=t>4.62 && t<7.30 ? 'santiago' : t>9.87 && t<11.92 ? 'andes' : t>18.22 && t<21.38 ? 'beijing' : '';
+    if (id!==captionId) {
+      captionId=id;
+      if (id) {
+        const [name,subtitle]=labels[id];
+        caption.querySelector('strong').textContent=name;
+        caption.querySelector('small').textContent=subtitle;
+      }
+      caption.classList.toggle('show',Boolean(id));
+    }
+    if (!dragging) time.value=String(t);
+    time.style.setProperty('--played', (t/duration*100).toFixed(1)+'%');
+    time.setAttribute('aria-valuetext', Math.round(t)+' 秒，共 '+Math.round(duration)+' 秒');
+  }
+
+  function draw() {
+    if (!ready || closed) return;
+    if (!renderer.canRender(t)) {
+      if (!waiting) {
+        waiting=true;status.textContent='正在载入场景';opening.classList.add('is-waiting');
+        deadline=setTimeout(()=>finish(true),12000);
+      }
+      updateControls();
       return;
     }
-    // Keep the final globe on screen while the already running map fades in behind it.
-    map.begin();
-    root.classList.add('settled');
-    opening.classList.add('fade');
-    setTimeout(() => { stopMedia(); opening.remove(); }, 900);
+    if (waiting) {
+      waiting=false;clearTimeout(deadline);status.textContent='';opening.classList.remove('is-waiting');
+    }
+    renderer.render(t,lookX,lookY);
+    updateControls();
+  }
+  function tick(now) {
+    if (closed) return;
+    const elapsed=last ? Math.min((now-last)/1000,.12) : 0;
+    last=now;
+    const ease=1-Math.exp(-elapsed*8);
+    lookX+=(targetX-lookX)*ease;lookY+=(targetY-lookY)*ease;
+    if (playing && !dragging && !waiting) t=Math.min(duration,t+elapsed);
+    if (t>=duration && playing && !dragging) {draw();finish(false);return;}
+    draw();
+    if (playing || dragging || Math.abs(targetX-lookX)+Math.abs(targetY-lookY)>.003) frame=requestAnimationFrame(tick);
+    else frame=0;
+  }
+  function wake() {
+    if (ready && !closed && !frame) {last=0;frame=requestAnimationFrame(tick);}
+  }
+  function toggle() {
+    playing=!playing;
+    pause.classList.toggle('paused',!playing);
+    pause.setAttribute('aria-label',playing?'暂停播放':'继续播放');
+    pause.title=playing?'暂停播放（空格）':'继续播放（空格）';
+    wake();
+  }
+  function seek(seconds) {
+    t=Math.max(0,Math.min(seconds,duration));
+    last=0;draw();updateControls(true);wake();
+  }
+  function size() {
+    renderer?.resize(opening.clientWidth||innerWidth,opening.clientHeight||innerHeight,devicePixelRatio||1);
+    draw();
+  }
+  function aim(e) {
+    const r=canvas.getBoundingClientRect();
+    targetX=Math.max(-1,Math.min(1,2*(e.clientX-r.left)/r.width-1));
+    targetY=Math.max(-1,Math.min(1,2*(e.clientY-r.top)/r.height-1));
+    wake();
   }
 
-  function showFallback(index) {
-    if (state !== 'stills') return;
-    if (index === fallbackShots.length) { finish(false); return; }
-    const shot = fallbackShots[index];
-    const image = new Image();
-    const token = ++request;
-    const next = () => {
-      if (state !== 'stills' || request !== token) return;
-      clearTimeout(timer);
-      showFallback(index+1);
-    };
-    image.onload = () => {
-      if (state !== 'stills' || request !== token) return;
-      clearTimeout(timer);
-      still.src = image.src;
-      still.classList.toggle('planet', !shot.place);
-      still.style.objectPosition = (shot.x || 50) + '% 50%';
-      opening.classList.remove('playing');
-      setCaption(shot.place || '');
-      timer = setTimeout(next,shot.time);
-    };
-    image.onerror = next;
-    timer = setTimeout(next,1500);
-    const file = shot.file === 'beijing' && innerHeight > innerWidth ? 'beijing-portrait' : shot.file;
-    image.src = base + file + '.webp';
-  }
+  skip.addEventListener('click',()=>finish(true,true),listen);
+  pause.addEventListener('click',toggle,listen);
+  time.addEventListener('pointerdown',()=>{dragging=true;},listen);
+  for (const ev of ['pointerup','pointercancel']) window.addEventListener(ev,()=>{dragging=false;wake();},listen);
+  time.addEventListener('input',()=>seek(Number(time.value)),listen);
+  canvas.addEventListener('pointermove',aim,{passive:true,signal:events.signal});
+  canvas.addEventListener('pointerleave',()=>{targetX=targetY=0;wake();},listen);
+  window.addEventListener('resize',size,listen);
+  window.addEventListener('keydown',e=>{
+    if(e.key==='Escape') {e.preventDefault();finish(true,true);return;}
+    if(e.key==='Tab') {
+      const ix=controls.indexOf(document.activeElement);
+      if(ix<0 || (!e.shiftKey && ix===2) || (e.shiftKey && ix===0)) {
+        e.preventDefault();controls[e.shiftKey?2:0].focus();
+      }
+      return;
+    }
+    if(e.target===time) return;
+    if(e.code==='Space' && !controls.includes(e.target)) {e.preventDefault();toggle();}
+    if(e.key==='ArrowLeft' || e.key==='ArrowRight') {
+      e.preventDefault();
+      const beats=renderer?.beats||[0];
+      seek(e.key==='ArrowRight' ? (beats.find(x=>x>t+.12)??duration) : (beats.slice().reverse().find(x=>x<t-.45)??0));
+    }
+  },listen);
+  motion.addEventListener('change',e=>{if(e.matches) finish(true);},listen);
+  window.addEventListener('hashchange',()=>finish(true),listen);
+  document.addEventListener('visibilitychange',()=>{if(document.hidden) finish(true);},listen);
 
-  function fallback() {
-    if (state === 'stills' || state === 'done') return;
-    const t = video.currentTime;
-    state = 'stills';
-    clearTimeout(stall);
-    stopMedia();
-    showFallback(t >= 24 ? 4 : t >= 17 ? 3 : t >= 7.5 ? 2 : t >= 3.6 ? 1 : 0);
-  }
-
-  function watchStall() {
-    clearTimeout(stall);
-    if (state === 'loading' || state === 'film') stall = setTimeout(fallback,4500);
-  }
-
-  function skipFilm() {
-    finish(true);
-    document.getElementById('brand')?.focus({preventScroll:true});
-  }
-
-  window.ZT_openingReady = true;
-  root.classList.add('is-opening');
-  still.src = base + 'globe-santiago.webp';
-  skip.addEventListener('click', skipFilm, listen);
-  window.addEventListener('keydown', e => {
-    if (e.key === 'Escape') skipFilm();
-    if (e.key === 'Tab') { e.preventDefault(); skip.focus(); }
-  }, listen);
-  window.addEventListener('hashchange', () => finish(true), listen);
-  motion.addEventListener('change', e => { if (e.matches) finish(true); }, listen);
-  document.addEventListener('visibilitychange', () => { if (document.hidden) finish(true); }, listen);
-
-  video.addEventListener('playing', () => {
-    if (state !== 'loading' && state !== 'film') return;
-    state = 'film';
-    opening.classList.add('playing');
-    clearTimeout(stall);
-  }, listen);
-  video.addEventListener('timeupdate', () => {
-    if (state !== 'film') return;
-    watchStall();
-    const t = video.currentTime;
-    const key = t > 4.5 && t < 7.25 ? 'santiago' : t > 8.05 && t < 10 ? 'andes' :
-      t > 20.35 && t < 23.5 ? 'beijing' : '';
-    setCaption(key);
-  }, listen);
-  video.addEventListener('waiting', watchStall, listen);
-  video.addEventListener('error', fallback, listen);
-  video.addEventListener('ended', () => finish(false), listen);
-  if (navigator.connection?.saveData || !video.canPlayType('video/mp4')) { fallback(); return; }
-  video.muted = true;
-  video.classList.add(innerHeight > innerWidth ? 'portrait' : 'landscape');
-  video.src = base + (video.classList.contains('portrait') ? 'portrait' : 'landscape') + '.mp4';
-  watchStall();
-  video.play().catch(fallback);
+  deadline=setTimeout(()=>finish(true),5500);
+  try {
+    renderer=window.ZTAtmosphere.create(canvas,wake);
+    size();
+    renderer.ready().then(ok=>{
+      if(closed) return;
+      clearTimeout(deadline);
+      if(!ok){finish(true);return;}
+      ready=true;draw();wake();
+    },()=>finish(true));
+  } catch (_) {finish(true);}
 })();
