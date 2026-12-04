@@ -1,0 +1,69 @@
+{
+  "santiago": {
+    "w": 1672,
+    "h": 941,
+    "file": "santiago-hd.webp",
+    "physicalWidth": 4096,
+    "physicalHeight": 2305,
+    "planes": [
+      {
+        "file": "santiago-p0-hd.webp",
+        "x": 0.0,
+        "y": 0.0,
+        "w": 1672.0,
+        "h": 941.0
+      },
+      {
+        "file": "santiago-p1-hd.webp",
+        "x": 0.0,
+        "y": 0.0,
+        "w": 1672.0,
+        "h": 941.0
+      },
+      {
+        "file": "santiago-p2-hd.webp",
+        "x": 0.0,
+        "y": 0.0,
+        "w": 1672.0,
+        "h": 941.0
+      }
+    ]
+  },
+  "andes": {
+    "w": 1672,
+    "h": 941,
+    "file": "andes-hd.webp",
+    "physicalWidth": 4096,
+    "physicalHeight": 2305,
+    "planes": [
+      {
+        "file": "andes-p0-hd.webp",
+        "x": 0.0,
+        "y": 0.0,
+        "w": 1672.0,
+        "h": 941.0
+      },
+      {
+        "file": "andes-p1-hd.webp",
+        "x": 0.0,
+        "y": 250.66117136659435,
+        "w": 1672.0,
+        "h": 690.3388286334056
+      },
+      {
+        "file": "andes-p2-hd.webp",
+        "x": 0.0,
+        "y": 251.06941431670282,
+        "w": 1672.0,
+        "h": 689.9305856832972
+      },
+      {
+        "file": "andes-p3-hd.webp",
+        "x": 0.0,
+        "y": 247.80347071583512,
+        "w": 1386.2578125,
+        "h": 693.1965292841649
+      }
+    ]
+  }
+}

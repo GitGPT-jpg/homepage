@@ -3,6 +3,8 @@
 
 Inputs are the public, already-attributed Earth textures shipped with the site.
 Run from the repository root: python tools/bake-flight-orbit.py --assets assets --out assets/atmosphere
+High detail: python tools/bake-flight-orbit.py --hd-sources ./orbital-inputs --out assets/atmosphere
+Inputs in orbital-inputs are world.topo.200407.3x21600x10800.jpg, 8k_earth_clouds.jpg and 8k_earth_nightmap.jpg.
 Requires NumPy and Pillow with WebP support.
 """
 import argparse
@@ -76,11 +78,11 @@ def encode_rgb(rgb):
 
 
 class Globe:
-    def __init__(self, size):
+    def __init__(self, size, first_row=0, last_row=None):
         radius = size * RADIUS
         # Pixel centres; east to screen-right and local geographic north to screen-up.
         axis = (np.arange(size, dtype=np.float32) + 0.5 - 0.5 * size) / radius
-        x, y = np.meshgrid(axis, -axis)
+        x, y = np.meshgrid(axis, -axis[first_row:last_row])
         radial = np.hypot(x, y)
         self.inside = radial <= 1
         self.x = x[self.inside]
@@ -145,13 +147,100 @@ class Globe:
         return image
 
 
+
+class NativeTextures:
+    """Sample different sized Earth datasets without stretching them to a common resolution."""
+    def __init__(self, sources, max_day_width=None, max_light_width=None):
+        day_path = sources / 'world.topo.200407.3x21600x10800.jpg'
+        self.day = self.read(day_path, 'RGB', max_day_width)
+        self.cloud = self.read(sources / '8k_earth_clouds.jpg', 'L', max_light_width)
+        lights = self.read(sources / '8k_earth_nightmap.jpg', 'RGB', max_light_width)
+        self.night = np.empty(lights.shape[:2], dtype=np.uint8)
+        for start in range(0, lights.shape[0], 128):
+            part = lights[start:start+128]
+            warm = np.maximum(0, part[:, :, 0].astype(np.int16) - part[:, :, 2])
+            self.night[start:start+128] = np.minimum(255, 1.30*warm + .45*part[:, :, 0])
+
+    @staticmethod
+    def read(path, mode, limit):
+        with Image.open(path) as im:
+            if limit and im.width > limit:
+                target = (limit,limit//2)
+                im.draft(mode,target)
+                im = im.resize(target, Image.Resampling.LANCZOS)
+            if im.mode != mode:
+                im = im.convert(mode)
+            return np.asarray(im)
+
+    @staticmethod
+    def sample(texture, u, v):
+        h,w = texture.shape[:2]
+        x = u*w - .5
+        y = np.clip(v*h - .5,0,h-1)
+        ix,iy = np.floor(x).astype(np.int32),np.floor(y).astype(np.int32)
+        fx,fy = (x-ix).astype(np.float32),(y-iy).astype(np.float32)
+        if texture.ndim==3:
+            fx,fy = fx[:,None],fy[:,None]
+        x0,x1 = ix%w,(ix+1)%w
+        y1 = np.minimum(iy+1,h-1)
+        top = texture[iy,x0]*(1-fx) + texture[iy,x1]*fx
+        bottom = texture[y1,x0]*(1-fx) + texture[y1,x1]*fx
+        return (top*(1-fy) + bottom*fy)/255
+
+    def lookup(self, lon, lat):
+        u, v = lon/(2*np.pi)+.5, .5-lat/np.pi
+        return tuple(self.sample(tex,u,v) for tex in (self.day,self.cloud,self.night))
+
+
+def bake_hd(sources, out):
+    # The NASA source is a known 233 MP image. Independent bands bound projection memory.
+    Image.MAX_IMAGE_PIXELS = 250000000
+    day_path = sources/'world.topo.200407.3x21600x10800.jpg'
+    with Image.open(day_path) as im:
+        assert im.size == (21600,10800) and im.mode == 'RGB'
+        im.resize((16384,8192), Image.Resampling.LANCZOS).save(out/'earth-day-16384.jpg',
+                                                                quality=88, subsampling=1, optimize=True, progressive=True)
+    print('Saved 16K geographic texture.',flush=True)
+    large = NativeTextures(sources)
+    for name,center in [('west',SCL),('east',PEK)]:
+        size = 4096
+        frame = Image.new('RGBA',(size,size))
+        for top in range(0,size,96):
+            strip = Globe(size,top,min(top+96,size)).render(large,center)
+            frame.paste(strip,(0,top))
+        frame.save(out/f'earth-{name}-4k.webp',quality=94,method=5)
+        print(f'Saved {name} 4096px plate.',flush=True)
+    Image.fromarray(large.cloud).save(out/'earth-clouds-8192.webp',quality=84,method=4)
+    Image.fromarray(large.night).save(out/'earth-lights-8192.webp',quality=85,method=4)
+    del large,frame
+    # Pre-filter the original textures to the angular resolution of the 768px film.
+    small = NativeTextures(sources,max_day_width=5400,max_light_width=4096)
+    cell=768
+    atlas = Image.new('RGBA',(cell*8,cell*8))
+    globe = Globe(1024)
+    for i in range(COUNT):
+        if i in (0,COUNT-1):
+            endpoint='west' if i==0 else 'east'
+            with Image.open(out/f'earth-{endpoint}-4k.webp') as still:
+                frame=still.resize((cell,cell), Image.Resampling.LANCZOS)
+        else:
+            frame = globe.render(small,route(i/(COUNT-1))).resize((cell,cell),Image.Resampling.LANCZOS)
+        atlas.paste(frame,((i%8)*cell,(i//8)*cell))
+    atlas.save(out/'earth-turn-hd.webp',quality=86,method=5)
+    print('Saved 64-frame 6144px atlas.',flush=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--assets', type=Path, required=True)
+    parser.add_argument('--assets', type=Path, default=Path('assets'))
+    parser.add_argument('--hd-sources', type=Path)
     parser.add_argument('--out', type=Path, required=True)
     args = parser.parse_args()
     out = args.out
     out.mkdir(exist_ok=True, parents=True)
+    if args.hd_sources:
+        bake_hd(args.hd_sources, out)
+        return
     high = EarthAtlas(args.assets, 6144)
     globe = Globe(STILL_SIZE)
     plates = [globe.render(high, center) for center in (SCL, PEK)]

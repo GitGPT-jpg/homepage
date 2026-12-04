@@ -3,8 +3,8 @@
   'use strict';
 
   const directory = 'assets/atmosphere/';
-  const duration = 25.8;
-  const beats = [0, 4.7, 10.05, 14.7, 18.7, 23.5];
+  const duration = 32.6;
+  const beats = [0, 4.7, 10.05, 14.7, 18.7, 23.5, 26.5, 28.1, 30.3];
   const mix = (a, b, u) => a + (b - a) * u;
   const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
   const smooth = (a, b, x) => {
@@ -76,8 +76,17 @@
     const inc = incoming.getContext('2d');
     const maskCanvas = document.createElement('canvas');
     const mask = maskCanvas.getContext('2d');
-    const images = new Map(), loads = new Map(), stars = starField();
-    let spec = {}, alive = true, w=1, h=1, density=1, px=0, py=0;
+    const images = new Map(), loads = new Map(), failed = new Set(), stars = starField();
+    let spec = {}, hdSpec = {}, alive = true, w=1, h=1, density=1, px=0, py=0;
+    let orbit = null, finale = null;
+    try { orbit = global.ZTOrbitHD?.create(onImageReady); } catch (_) { /* The 4K orthographic plates remain available. */ }
+    finale = global.ZTUnfold?.create();
+    const enhanced = file => 'hd/'+file.replace('.webp','-hd.webp');
+    const imageFor = file => images.get(enhanced(file)) || images.get(file);
+    function planesFor(name) {
+      const high = hdSpec[name];
+      return high && high.planes.every(p=>images.has('hd/'+p.file)) ? high : spec[name];
+    }
 
     function load(file, priority) {
       if (loads.has(file)) return loads.get(file);
@@ -93,7 +102,7 @@
           }
           resolve(alive);
         };
-        image.onerror=()=>resolve(false);
+        image.onerror=()=>{failed.add(file);onImageReady?.();resolve(false);};
         image.src=directory+file;
       });
       loads.set(file,promise);
@@ -103,13 +112,20 @@
     let details;
     async function loadDetail() {
       try {
-        const reply = await fetch(directory+'planes.json?v=5');
+        const reply = await fetch(directory+'planes.json?v=7');
         if (!reply.ok) return;
         const data = await reply.json();
         if (!alive) return;
         spec = data;
       } catch (_) { return; }
       warmScenes();
+      if (!navigator.connection?.saveData) {
+        try {
+          const response = await fetch(directory+'hd/planes.json?v=7');
+          if (response.ok) hdSpec = await response.json();
+          if (alive) warmScenes();
+        } catch (_) { /* Native-size layers are already loaded. */ }
+      }
     }
 
     function warmScenes() {
@@ -119,11 +135,22 @@
       if (navigator.connection?.saveData) return;
       names.forEach(name => {
         if (spec[name]) spec[name].planes.forEach(p=>load(p.file));
+        if (hdSpec[name]) {
+          load('hd/'+hdSpec[name].file, 'high');
+          hdSpec[name].planes.forEach(p=>load('hd/'+p.file));
+        }
       });
     }
 
     function ready() {
       const first = load('earth-west.webp','high');
+      if (!navigator.connection?.saveData) {
+        load('hd/earth-west-4k.webp','high');
+        load('hd/earth-east-4k.webp');
+        orbit?.load().then(ok=>{ if (!ok && alive) load('hd/earth-turn-hd.webp'); }).catch(()=>{});
+        if (!orbit) load('hd/earth-turn-hd.webp');
+        for (const city of ['santiago','beijing']) mapLevels.forEach(km=>load(enhanced(regionalFile(city,km))));
+      }
       warmScenes();
       load('earth-east.webp');
       const saver=navigator.connection?.saveData;
@@ -139,12 +166,14 @@
 
     function resize(width,height,dpr) {
       w = width; h = height;
-      density = Math.min(dpr || 1,1.8,Math.sqrt(2200000/(w*h)));
+      density = Math.min(dpr || 1,3,Math.sqrt(((navigator.deviceMemory || 8) < 4 ? 8388608 : 16777216)/(w*h)));
+      orbit?.resize(w,h,density);
+      finale?.invalidate();
       for (const [el,c] of [[canvas,ctx],[incoming,inc],[maskCanvas,mask]]) {
         el.width = Math.max(1,Math.round(w*density));
         el.height = Math.max(1,Math.round(h*density));
         c.setTransform(el.width/w,0,0,el.height/h,0,0);
-        c.imageSmoothingEnabled=true;
+        c.imageSmoothingEnabled=true; c.imageSmoothingQuality='high';
       }
       if (details) warmScenes();
     }
@@ -200,8 +229,13 @@
         cx=mix(anchor.x,w*.50,centre);cy=mix(anchor.y,h*.49,centre);
         regional='beijing';
       }
-      const atlas = images.get('earth-turn.webp') || images.get('earth-turn-small.webp');
-      const west=images.get('earth-west.webp'), east=images.get('earth-east.webp');
+      const atlas = images.get('hd/earth-turn-hd.webp') || images.get('earth-turn.webp') || images.get('earth-turn-small.webp');
+      const west=images.get('hd/earth-west-4k.webp') || images.get('earth-west.webp');
+      const east=images.get('hd/earth-east-4k.webp') || images.get('earth-east.webp');
+      const centre=track(p);
+      const look=(mode==='arrival' ? 1-smooth(.55,1.25,t) : mode==='travel' ? smooth(14,14.5,t)*(1-smooth(15.1,15.7,t)) : 0);
+      const realTime=orbit?.draw(c,w,h,cx,cy,side*.45,centre[0]-py*2.8*look,centre[1]+px*4.5*look);
+      if (!realTime) {
       if (p<=.00001 || p>=.99999 || !atlas) {
         if (!atlas && p>.00001 && p<.99999) {
           square(c,west,cx,cy,side); square(c,east,cx,cy,side,smooth(.32,.68,p));
@@ -217,12 +251,13 @@
         if (p<.045) square(c,west,cx,cy,side,1-smooth(0,.045,p));
         if (p>.955) square(c,east,cx,cy,side,smooth(.955,1,p));
       }
+      }
       const r=side*.45;
       if (regional) {
         const coverage=2*Math.max(cx,w-cx,cy,h-cy);
         for (const km of mapLevels) {
           const size=r*km/6371, opacity=smooth(1.01,1.45,size/coverage);
-          square(c,images.get(regionalFile(regional,km)),cx,cy,size,opacity);
+          square(c,imageFor(regionalFile(regional,km)),cx,cy,size,opacity);
         }
       }
       if (mode==='travel') {
@@ -264,13 +299,15 @@
     }
 
     function transform(name,t,d) {
-      const source=images.get(name+'.webp'), info=spec[name];
+      const source=imageFor(name+'.webp'), info=spec[name];
       const iw=info?.w || source?.naturalWidth || 1672, ih=info?.h || source?.naturalHeight || 941;
       const cam=camera(name,t);
       const scale=Math.max(w/iw,h/ih)*cam.zoom*(1+(cam.zoom-1)*.29*(d-.4));
       const width=iw*scale,height=ih*scale;
-      const truck=(cam.truck+px*.031)*(d-.29)*Math.min(w,h);
-      const rise=(cam.rise+py*.021)*(d-.27)*Math.min(w,h);
+      // One coherent camera move, with only a small depth residual between layers.
+      const look = name==='santiago' ? 1-smooth(7.1,7.7,t) : name==='andes' ? 1-smooth(11.7,12.2,t) : 1-smooth(21.3,21.9,t);
+      const truck=(cam.truck*(d-.29)-px*look*(.022+.009*d))*Math.min(w,h);
+      const rise=(cam.rise*(d-.27)-py*look*(.014+.006*d))*Math.min(w,h);
       return {s:scale,iw,ih,x:clamp(w*.5-cam.fx*width+truck,Math.min(w-width,0),0),
         y:clamp(h*.5-cam.fy*height+rise,Math.min(h-height,0),0)};
     }
@@ -294,8 +331,8 @@
     }
 
     function layer(c,name,t,i,crest=0) {
-      const list=spec[name].planes;
-      const p=list[i], im=images.get(p.file);
+      const info=planesFor(name), list=info.planes;
+      const p=list[i], im=images.get((info===hdSpec[name]?'hd/':'')+p.file);
       const d=list.length===4?[.08,.3,.56,1][i]:[.08,.55,1][i];
       const cam=transform(name,t,d);
       c.save();
@@ -305,12 +342,13 @@
         c.scale(1+.28*crest,1+.28*crest);
         c.translate(-w*.45,-h*.45);
       }
-      c.drawImage(im,cam.x+p.x*cam.s,cam.y+p.y*cam.s,im.naturalWidth*cam.s,im.naturalHeight*cam.s);
+      c.drawImage(im,cam.x+p.x*cam.s,cam.y+p.y*cam.s,(p.w || im.naturalWidth)*cam.s,(p.h || im.naturalHeight)*cam.s);
       c.restore();
     }
 
     function hasPlanes(name) {
-      return !!spec[name] && spec[name].planes.every(p=>images.has(p.file));
+      const info=planesFor(name);
+      return !!info && info.planes.every(p=>images.has((info===hdSpec[name]?'hd/':'')+p.file));
     }
 
     function scatter(c,t,name) {
@@ -393,9 +431,9 @@
     }
 
     function scenery(c,name,t,omitCrest=false) {
-      const im=images.get(name+'.webp');
+      const im=imageFor(name+'.webp');
       if (hasPlanes(name)) {
-        const last=spec[name].planes.length-1;
+        const last=planesFor(name).planes.length-1;
         for (let i=0;i<=last;i++) {
           if (i===last) {
             mist(c,t,name);
@@ -451,10 +489,10 @@
 
       // The reflection stays registered to the glass. Move both the building and its
       // aperture with the same camera until the four edges physically leave the screen.
-      buffer();scenery(inc,'santiago',t);
-      const sx=incoming.width/w, sy=incoming.height/h;
-      ctx.drawImage(incoming,(pane.x-aimX/zoom)*sx,(pane.y-aimY/zoom)*sy,
-        w*sx/zoom,h*sy/zoom,0,0,w,h);
+      ctx.save();
+      ctx.translate(aimX,aimY);ctx.scale(zoom,zoom);ctx.translate(-pane.x,-pane.y);
+      scenery(ctx,'santiago',t);
+      ctx.restore();
       buffer();scenery(inc,'andes',t);
       const corners=verts.map(p=>({x:aimX+(p.x-pane.x)*zoom,y:aimY+(p.y-pane.y)*zoom}));
       ctx.save();ctx.beginPath();
@@ -489,7 +527,7 @@
         const light=landmark('andes',t,[.70,.27]);
         glow(ctx,light.x,light.y,Math.min(w,h)*.126,Math.sin(Math.PI*u)*.42);
       }
-      if (hasPlanes('andes')) layer(ctx,'andes',t,spec.andes.planes.length-1,smooth(12.70,14.30,t));
+      if (hasPlanes('andes')) layer(ctx,'andes',t,planesFor('andes').planes.length-1,smooth(12.70,14.30,t));
     }
 
     // At maximum optical cover, replace the scene behind the cloud. A building
@@ -513,6 +551,11 @@
 
     function flight(t) {
       const name=temple();
+      if (t>=25.4 && finale) {
+        background(ctx,t);
+        finale.draw(ctx,t,w,h,orbit,images.get('hd/earth-east-4k.webp') || images.get('earth-east.webp'));
+        return;
+      }
       if (t<3.02) {earth(ctx,t,'arrival');return;}
       if (t<4.55) {
         earth(ctx,t,'arrival');buffer();scenery(inc,'santiago',t);
@@ -540,6 +583,17 @@
     }
 
     function canRender(t) {
+      // Hold the last sharp view while the next satellite scale decodes. Failed
+      // high-resolution requests fall back to the bundled smaller plate.
+      if (!navigator.connection?.saveData) {
+        const highReady=file=>!loads.has(file) || images.has(file) || failed.has(file);
+        if(t<1.25 && !orbit?.isReady() && !highReady('hd/earth-west-4k.webp')) return false;
+        let city,km;
+        if(t>=1.3 && t<4.55) {city='santiago';km=t<2 ? 2400 : t<2.65 ? 460 : t<3.65 ? 88 : 17;}
+        if(t>=16.35 && t<17.52) {city='beijing';km=t<16.65 ? 2400 : t<16.95 ? 460 : t<17.35 ? 88 : 17;}
+        if(t>=22.41 && t<25.2) {city='beijing';km=t<23.1 ? 17 : t<23.7 ? 88 : t<24.4 ? 460 : 2400;}
+        if(city && !highReady(enhanced(regionalFile(city,km)))) return false;
+      }
       const scene=name=>images.has(name+'.webp') || hasPlanes(name);
       if (t>=3.02 && t<9.73 && !scene('santiago')) return false;
       if (t>=7.55 && t<14.40 && !scene('andes')) return false;
@@ -549,7 +603,7 @@
 
     return {ready,resize,duration,beats,canRender,
       render(t,x,y){ px=x;py=y;flight(clamp(t,0,duration)); },
-      dispose(){alive=false;images.clear();loads.clear();incoming.width=maskCanvas.width=1;}
+      dispose(){alive=false;orbit?.dispose();finale?.dispose();images.clear();loads.clear();incoming.width=maskCanvas.width=1;}
     };
   }
   global.ZTAtmosphere={create,duration,beats};

@@ -1,21 +1,14 @@
 #!/usr/bin/env node
-// 生成 assets/land.js：把 Natural Earth 1:50m 的陆地栅格化成 0.25° 的位图，再做游程编码。
-// 地图只回答“这里是不是陆地”，不含任何国界；另外单独导出智利本土的掩码，用来点亮智利。
-//
-// 数据来源（公有领域）：Natural Earth 1:50m 的 land / admin-0 countries（取自 world-atlas 2.0.2）和 lakes。
-//
-// 准备数据：
-//   mkdir -p /tmp/zt-land-src && cd /tmp/zt-land-src
-//   npm pack world-atlas@2.0.2 && tar -xzf world-atlas-2.0.2.tgz
-//   curl -LO https://raw.githubusercontent.com/nvkelso/natural-earth-vector/v5.1.2/geojson/ne_50m_lakes.geojson
-// 运行：
-//   node tools/make-land.mjs /tmp/zt-land-src [--preview /tmp/land.png]
+// Rasterize Natural Earth v5.1.2 1:10m land at 0.125 degrees and encode as ZT_LAND.
+// Inputs are land.geojson, admin_0_countries.geojson and lakes.geojson.
+// Download instructions and attribution are in ../assets/atmosphere/CREDITS.md.
+// Run node tools/make-land.mjs input [--preview assets/land-preview.png].
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import {fileURLToPath} from 'node:url';
 
-const STEP = 0.25, LON0 = -180, LAT_TOP = 84, LAT_BOT = -60;
+const STEP = 0.125, LON0 = -180, LAT_TOP = 84, LAT_BOT = -60;
 const W = Math.round(360 / STEP), H = Math.round((LAT_TOP - LAT_BOT) / STEP);
 const SS = 4;                       // 每个格子纵向取 4 条扫描线，横向按精确覆盖长度累加
 const LAKE_MIN_AREA = 1.5;          // 只挖掉面积超过 1.5 平方度的大湖
@@ -33,22 +26,11 @@ const find = name => {
 const readJson = name => JSON.parse(fs.readFileSync(find(name), 'utf8'));
 
 /* ---------- 读取：TopoJSON / GeoJSON → 多边形数组，每个多边形是 [外环, 洞, 洞…] ---------- */
-function topoPolygons(topo, geom) {
-  const {scale, translate} = topo.transform;
-  const arcs = topo.arcs.map(arc => { let x = 0, y = 0; return arc.map(([dx, dy]) => { x += dx; y += dy; return [x * scale[0] + translate[0], y * scale[1] + translate[1]]; }); });
-  const ring = ids => {
-    const pts = [];
-    for (const id of ids) { const a = id < 0 ? arcs[~id].slice().reverse() : arcs[id]; for (let k = pts.length ? 1 : 0; k < a.length; k++) pts.push(a[k]); }
-    return pts;
-  };
-  const walk = g => g.type === 'Polygon' ? [g.arcs.map(ring)] : g.type === 'MultiPolygon' ? g.arcs.map(p => p.map(ring)) : g.type === 'GeometryCollection' ? g.geometries.flatMap(walk) : [];
-  return walk(geom);
-}
 const geoPolygons = g => g.type === 'Polygon' ? [g.coordinates] : g.type === 'MultiPolygon' ? g.coordinates : [];
 const ringArea = r => { let a = 0; for (let i = 0; i < r.length - 1; i++) a += r[i][0] * r[i + 1][1] - r[i + 1][0] * r[i][1]; return Math.abs(a / 2); };
 
 /* ---------- 栅格化：逐环做奇偶扫描线，外环加、洞减，输出每个格子的覆盖率 0..1 ---------- */
-// world-atlas 里跨 180° 经线的陆地是缝合过的，环上相邻两点的经度会跳 360°。
+// 跨 180° 经线的陆地环需要连续的经度坐标。
 // 所以先把每个环的经度展开成连续的，填充时再把超出 ±180° 的部分绕回来。
 function coverage(polygons) {
   const cov = new Float32Array(W * H), n = H * SS, k = SS / STEP;
@@ -110,13 +92,15 @@ function decodeRuns(str, n) {
 }
 
 /* ---------- 主流程 ---------- */
-const landTopo = readJson('land-50m.json'), countryTopo = readJson('countries-50m.json'), lakes = readJson('ne_50m_lakes.geojson');
-const chileGeom = countryTopo.objects.countries.geometries.find(g => g.id === '152');
-if (!chileGeom || chileGeom.properties.name !== 'Chile') throw new Error('countries-50m.json 里找不到智利（id 152）');
+const sourceLand = readJson('land.geojson');
+const sourceCountries = readJson('admin_0_countries.geojson');
+const lakes = readJson('lakes.geojson');
+const chileFeature = sourceCountries.features.find(f => f.properties.ADM0_A3 === 'CHL');
+if (!chileFeature || chileFeature.properties.ADMIN !== 'Chile') throw new Error('Chile is missing from the source');
 
-const landCov = coverage(topoPolygons(landTopo, landTopo.objects.land));
+const landCov = coverage(sourceLand.features.flatMap(f => geoPolygons(f.geometry)));
 const lakeCov = coverage(lakes.features.flatMap(f => geoPolygons(f.geometry)).filter(p => ringArea(p[0]) >= LAKE_MIN_AREA));
-const chileCov = coverage(topoPolygons(countryTopo, chileGeom));
+const chileCov = coverage(geoPolygons(chileFeature.geometry));
 
 const land = new Uint8Array(W * H);
 for (let i = 0; i < land.length; i++) land[i] = landCov[i] - lakeCov[i] >= 0.5 ? 1 : 0;
@@ -135,7 +119,7 @@ if (!same(decodeRuns(landStr, land.length), land) || !same(decodeRuns(chileStr, 
 
 const outFile = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'assets', 'land.js');
 fs.writeFileSync(outFile,
-  '/* 由 tools/make-land.mjs 生成，请勿手改。数据：Natural Earth 1:50m（公有领域）。只含“是否陆地”，不含任何国界。 */\n' +
+  '/* 由 tools/make-land.mjs 生成，请勿手改。数据：Natural Earth v5.1.2 1:10m（公有领域）。只含“是否陆地”，不含任何国界。 */\n' +
   '(function (G) {\nG.ZT_LAND = {\n' +
   `  step: ${STEP}, lonMin: ${LON0}, latTop: ${LAT_TOP}, w: ${W}, h: ${H},\n` +
   `  land: "${landStr}",\n` +

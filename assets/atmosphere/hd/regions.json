@@ -1,0 +1,226 @@
+[
+  {
+    "city": "beijing",
+    "centreLatLon": [
+      39.8837,
+      116.4066
+    ],
+    "spanKm": 17,
+    "width": 1700,
+    "height": 1700,
+    "wmtsEquivalentZoom": 14,
+    "nativeWebMercatorWindow": [
+      2331,
+      2329
+    ],
+    "mercatorSampleMetresAtCentre": 7.32,
+    "outputGroundSampleMetresAtCentre": 10.0,
+    "sourceBandsNominalMetres": 10,
+    "file": "beijing-17-hd.webp",
+    "bytes": 591530,
+    "projection": "Orthographic, sphere R=6371 km, north up",
+    "provider": "EOxCloudless by EOX IT Services GmbH (contains modified Copernicus Sentinel data 2016), CC BY 4.0",
+    "endpoint": "https://tiles.maps.eox.at/wms",
+    "layer": "s2cloudless_3857",
+    "serverCRS": "EPSG:3857",
+    "wmsBlockCount": 4,
+    "sha256": "b28f52f0dec9acf8a60cd1d9c8005abd44deecf2707ab6b5a14412d4acb7e8a8",
+    "sourceDownsampleCorrelation": 0.99528
+  },
+  {
+    "city": "beijing",
+    "centreLatLon": [
+      39.8837,
+      116.4066
+    ],
+    "spanKm": 460,
+    "width": 4096,
+    "height": 4096,
+    "wmtsEquivalentZoom": 11,
+    "nativeWebMercatorWindow": [
+      8107,
+      7920
+    ],
+    "mercatorSampleMetresAtCentre": 58.59,
+    "outputGroundSampleMetresAtCentre": 112.3,
+    "sourceBandsNominalMetres": 10,
+    "file": "beijing-460-hd.webp",
+    "bytes": 6200698,
+    "projection": "Orthographic, sphere R=6371 km, north up",
+    "provider": "EOxCloudless by EOX IT Services GmbH (contains modified Copernicus Sentinel data 2016), CC BY 4.0",
+    "endpoint": "https://tiles.maps.eox.at/wms",
+    "layer": "s2cloudless_3857",
+    "serverCRS": "EPSG:3857",
+    "wmsBlockCount": 49,
+    "sha256": "f871e33b6161281a512da750fd0173fc199714194e104288b505dfb703ecb0b9",
+    "sourceDownsampleCorrelation": 0.99453
+  },
+  {
+    "city": "beijing",
+    "centreLatLon": [
+      39.8837,
+      116.4066
+    ],
+    "spanKm": 88,
+    "width": 4096,
+    "height": 4096,
+    "wmtsEquivalentZoom": 13,
+    "nativeWebMercatorWindow": [
+      6050,
+      6024
+    ],
+    "mercatorSampleMetresAtCentre": 14.65,
+    "outputGroundSampleMetresAtCentre": 21.48,
+    "sourceBandsNominalMetres": 10,
+    "file": "beijing-88-hd.webp",
+    "bytes": 5885202,
+    "projection": "Orthographic, sphere R=6371 km, north up",
+    "provider": "EOxCloudless by EOX IT Services GmbH (contains modified Copernicus Sentinel data 2016), CC BY 4.0",
+    "endpoint": "https://tiles.maps.eox.at/wms",
+    "layer": "s2cloudless_3857",
+    "serverCRS": "EPSG:3857",
+    "wmsBlockCount": 25,
+    "sha256": "69015f745be3459047d025831feaa36aa01fe61d39ed4636dc7c2f9ca83312a0",
+    "sourceDownsampleCorrelation": 0.97719
+  },
+  {
+    "city": "beijing",
+    "centreLatLon": [
+      39.8837,
+      116.4066
+    ],
+    "spanKm": 2400,
+    "width": 4096,
+    "height": 4096,
+    "wmtsEquivalentZoom": 8,
+    "nativeWebMercatorWindow": [
+      6170,
+      5393
+    ],
+    "mercatorSampleMetresAtCentre": 468.71,
+    "outputGroundSampleMetresAtCentre": 585.94,
+    "sourceBandsNominalMetres": 10,
+    "file": "beijing-region-hd.webp",
+    "bytes": 4913520,
+    "projection": "Orthographic, sphere R=6371 km, north up",
+    "provider": "EOxCloudless by EOX IT Services GmbH (contains modified Copernicus Sentinel data 2016), CC BY 4.0",
+    "endpoint": "https://tiles.maps.eox.at/wms",
+    "layer": "s2cloudless_3857",
+    "serverCRS": "EPSG:3857",
+    "wmsBlockCount": 25,
+    "sha256": "2d0b561e4ecf8c6c10d89c8a01a80ed790b4da4f474d9a15b7197d2af0ce2e5e",
+    "sourceDownsampleCorrelation": 0.99871
+  },
+  {
+    "city": "santiago",
+    "centreLatLon": [
+      -33.417,
+      -70.607
+    ],
+    "spanKm": 17,
+    "width": 1700,
+    "height": 1700,
+    "wmtsEquivalentZoom": 14,
+    "nativeWebMercatorWindow": [
+      2143,
+      2141
+    ],
+    "mercatorSampleMetresAtCentre": 7.97,
+    "outputGroundSampleMetresAtCentre": 10.0,
+    "sourceBandsNominalMetres": 10,
+    "file": "santiago-17-hd.webp",
+    "bytes": 584474,
+    "projection": "Orthographic, sphere R=6371 km, north up",
+    "provider": "EOxCloudless by EOX IT Services GmbH (contains modified Copernicus Sentinel data 2016), CC BY 4.0",
+    "endpoint": "https://tiles.maps.eox.at/wms",
+    "layer": "s2cloudless_3857",
+    "serverCRS": "EPSG:3857",
+    "wmsBlockCount": 4,
+    "sha256": "047089bcb0033b072d761ecc84ea1ba4713decbb9f01a0bd288dff9c452f3f09",
+    "sourceDownsampleCorrelation": 0.99721
+  },
+  {
+    "city": "santiago",
+    "centreLatLon": [
+      -33.417,
+      -70.607
+    ],
+    "spanKm": 460,
+    "width": 4096,
+    "height": 4096,
+    "wmtsEquivalentZoom": 11,
+    "nativeWebMercatorWindow": [
+      7406,
+      7271
+    ],
+    "mercatorSampleMetresAtCentre": 63.73,
+    "outputGroundSampleMetresAtCentre": 112.3,
+    "sourceBandsNominalMetres": 10,
+    "file": "santiago-460-hd.webp",
+    "bytes": 4729088,
+    "projection": "Orthographic, sphere R=6371 km, north up",
+    "provider": "EOxCloudless by EOX IT Services GmbH (contains modified Copernicus Sentinel data 2016), CC BY 4.0",
+    "endpoint": "https://tiles.maps.eox.at/wms",
+    "layer": "s2cloudless_3857",
+    "serverCRS": "EPSG:3857",
+    "wmsBlockCount": 36,
+    "sha256": "596381e2e4b38f196ba15b69e958318e8137fa6ff3a2189c931b33350079b477",
+    "sourceDownsampleCorrelation": 0.97952
+  },
+  {
+    "city": "santiago",
+    "centreLatLon": [
+      -33.417,
+      -70.607
+    ],
+    "spanKm": 88,
+    "width": 4096,
+    "height": 4096,
+    "wmtsEquivalentZoom": 13,
+    "nativeWebMercatorWindow": [
+      5555,
+      5537
+    ],
+    "mercatorSampleMetresAtCentre": 15.93,
+    "outputGroundSampleMetresAtCentre": 21.48,
+    "sourceBandsNominalMetres": 10,
+    "file": "santiago-88-hd.webp",
+    "bytes": 4836770,
+    "projection": "Orthographic, sphere R=6371 km, north up",
+    "provider": "EOxCloudless by EOX IT Services GmbH (contains modified Copernicus Sentinel data 2016), CC BY 4.0",
+    "endpoint": "https://tiles.maps.eox.at/wms",
+    "layer": "s2cloudless_3857",
+    "serverCRS": "EPSG:3857",
+    "wmsBlockCount": 25,
+    "sha256": "7beb2b6750cb39dc3ddc20eb27de571283916595eeaf3e7a8295ae5248b00468",
+    "sourceDownsampleCorrelation": 0.99556
+  },
+  {
+    "city": "santiago",
+    "centreLatLon": [
+      -33.417,
+      -70.607
+    ],
+    "spanKm": 2400,
+    "width": 4096,
+    "height": 4096,
+    "wmtsEquivalentZoom": 8,
+    "nativeWebMercatorWindow": [
+      5485,
+      4919
+    ],
+    "mercatorSampleMetresAtCentre": 509.84,
+    "outputGroundSampleMetresAtCentre": 585.94,
+    "sourceBandsNominalMetres": 10,
+    "file": "santiago-region-hd.webp",
+    "bytes": 2478430,
+    "projection": "Orthographic, sphere R=6371 km, north up",
+    "provider": "EOxCloudless by EOX IT Services GmbH (contains modified Copernicus Sentinel data 2016), CC BY 4.0",
+    "endpoint": "https://tiles.maps.eox.at/wms",
+    "layer": "s2cloudless_3857",
+    "serverCRS": "EPSG:3857",
+    "wmsBlockCount": 20,
+    "sha256": "1b340c336b603c36eb2e54afd1cf9b3368347d27d22492be0e9c81cb9e41a4c5",
+    "sourceDownsampleCorrelation": 0.99857
+  }
+]

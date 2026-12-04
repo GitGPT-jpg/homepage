@@ -1,0 +1,149 @@
+// Orthographic Earth. The surface is sampled at the drawing buffer's resolution.
+(function (global) {
+  'use strict';
+  const vertex = `#version 300 es
+in vec2 position;
+void main() { gl_Position=vec4(position,0.,1.); }`;
+  const fragment = `#version 300 es
+precision highp float;
+uniform vec2 resolution, centre;
+uniform float radius, latitude, longitude, digital;
+uniform sampler2D surfaceMap, cloudMap, lightMap;
+out vec4 color;
+const float PI=3.14159265359;
+void main() {
+  vec2 p=(gl_FragCoord.xy-centre)/radius;
+  float distance=length(p);
+  float aa=1.2/radius;
+  vec3 sun=normalize(vec3(-.69,.65,.32));
+  if (distance>1.+aa) {
+    float limb=dot(normalize(vec3(p,0.)),sun);
+    float day=smoothstep(.04,.83,limb);
+    float falloff=distance-1.;
+    float blue=(.13*exp(-falloff/.0042)+.04*exp(-falloff/.013))*day;
+    float amber=exp(-falloff/.0028)*exp(-pow((limb-.045)/.17,2.))*smoothstep(-.6,.25,p.y);
+    vec3 halo=blue*vec3(.32,.65,1.)+amber*vec3(.40,.16,.035);
+    float alpha=clamp(max(halo.r,max(halo.g,halo.b))*3.,0.,1.)*(1.-digital);
+    color=vec4(halo*alpha,alpha);
+    return;
+  }
+  float z=sqrt(max(0.,1.-dot(p,p)));
+  float lat=asin(clamp(p.y*cos(latitude)+z*sin(latitude),-1.,1.));
+  float lon=longitude+atan(p.x,z*cos(latitude)-p.y*sin(latitude));
+  vec2 uv=vec2(lon/(2.*PI)+.5,.5-lat/PI);
+  vec2 wrapped=vec2(fract(uv.x),uv.y);
+  // Continuous derivatives at the longitude seam prevent a low-mipmap stripe.
+  vec2 dx=dFdx(uv),dy=dFdy(uv);
+  dx.x-=round(dx.x);dy.x-=round(dy.x);
+  vec3 ground=textureGrad(surfaceMap,wrapped,dx,dy).rgb;
+  float clouds=pow(textureGrad(cloudMap,wrapped,dx,dy).r,1.15)*.87;
+  float lights=textureGrad(lightMap,wrapped,dx,dy).r;
+  float water=smoothstep(.015,.105,ground.b-max(ground.r,ground.g));
+  vec3 land=ground*vec3(.89,.92,.85)+vec3(.029,.020,.021);
+  vec3 ocean=ground*vec3(.59,.69,.73)+vec3(.027,.084,.136);
+  vec3 surface=mix(land,ocean,water);
+  vec3 normal=vec3(p,z);
+  float facing=dot(normal,sun),day=smoothstep(-.10,.16,facing);
+  float lit=(.12+1.16*pow(max(facing,0.),.45))*day;
+  float specular=pow(max(dot(normal,normalize(sun+vec3(0.,0.,1.))),0.),43.);
+  vec3 daytime=surface*lit+specular*water*day*vec3(.27,.34,.39);
+  float cloudLight=(.106+1.01*pow(max(facing,0.),.42))*day;
+  vec3 cloudy=cloudLight*vec3(.91,.96,1.)+vec3(.023,.038,.060)*(1.-day);
+  vec3 earth=mix(daytime,cloudy,clamp(clouds,0.,.94));
+  earth+=(1.-day)*(surface*.07+vec3(.009,.016,.029));
+  earth+=(1.-day)*(1.-.8*clouds)*pow(clamp((lights-.03)/.97,0.,1.),.76)*vec3(1.14,.77,.41);
+  float twilight=exp(-pow((facing-.025)/.15,2.));
+  earth+=twilight*(.4+.6*clouds)*vec3(.051,.024,.015);
+  earth+=pow(1.-z,4.6)*(.035+.35*smoothstep(.01,.75,facing))*vec3(.33,.65,.96);
+  earth+=exp(-pow((1.-distance)/.006,2.))*twilight*smoothstep(-.6,.25,p.y)*vec3(.58,.26,.055);
+  float luminance=dot(earth,vec3(.2126,.7152,.0722));
+  earth=mix(earth,luminance*vec3(.50,.78,1.1),digital*.85);
+  float alpha=(1.-smoothstep(1.-aa,1.+aa,distance))*(1.-digital);
+  color=vec4(earth*alpha,alpha);
+}`;
+
+  function create(onReady) {
+    const canvas=document.createElement('canvas');
+    const gl=canvas.getContext('webgl2',{alpha:true,premultipliedAlpha:true,antialias:false,powerPreference:'high-performance'});
+    if (!gl) return null;
+    let alive=true, ready=false, lost=false, pixelRatio=1, logicalWidth=1;
+    const textures=[],maximum=gl.getParameter(gl.MAX_TEXTURE_SIZE);
+    function shader(type,source) {
+      const s=gl.createShader(type);
+      gl.shaderSource(s,source);gl.compileShader(s);
+      if(!gl.getShaderParameter(s,gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+      return s;
+    }
+    const program=gl.createProgram();
+    for(const [type,source] of [[gl.VERTEX_SHADER,vertex],[gl.FRAGMENT_SHADER,fragment]]) {
+      const s=shader(type,source);gl.attachShader(program,s);gl.deleteShader(s);
+    }
+    gl.linkProgram(program);
+    if(!gl.getProgramParameter(program,gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program));
+    gl.useProgram(program);
+    const buffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
+    gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
+    const position=gl.getAttribLocation(program,'position');
+    gl.enableVertexAttribArray(position);gl.vertexAttribPointer(position,2,gl.FLOAT,false,0,0);
+    const uniforms={};
+    for(const name of ['resolution','centre','radius','latitude','longitude','digital']) uniforms[name]=gl.getUniformLocation(program,name);
+    const aniso=gl.getExtension('EXT_texture_filter_anisotropic');
+    canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();lost=true;ready=false;onReady?.();});
+
+    async function texture(file,unit) {
+      const image=new Image();image.decoding='async';
+      await new Promise((resolve,reject)=>{image.onload=resolve;image.onerror=reject;image.src=file;});
+      try {await image.decode();} catch (_) { /* The completed load can still be uploaded. */ }
+      if(!alive || lost || image.naturalWidth>maximum) return false;
+      const tex=textures[unit] || gl.createTexture();textures[unit]=tex;
+      gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTURE_2D,tex);
+      gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL,gl.NONE);
+      gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB8,gl.RGB,gl.UNSIGNED_BYTE,image);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.REPEAT);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+      gl.generateMipmap(gl.TEXTURE_2D);
+      if(aniso) gl.texParameterf(gl.TEXTURE_2D,aniso.TEXTURE_MAX_ANISOTROPY_EXT,Math.min(16,gl.getParameter(aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
+      gl.uniform1i(gl.getUniformLocation(program,['surfaceMap','cloudMap','lightMap'][unit]),unit);
+      return gl.getError()===gl.NO_ERROR;
+    }
+    async function load() {
+      const big=maximum>=8192;
+      const day=big?'assets/atmosphere/hd/earth-day-8192.webp':'assets/earth-day-4096.webp';
+      const cloud=big?'assets/atmosphere/hd/earth-clouds-8192.webp':'assets/earth-clouds-4096.webp';
+      const night=big?'assets/atmosphere/hd/earth-lights-8192.webp':'assets/earth-night-4096.webp';
+      const results=await Promise.allSettled([texture(day,0),texture(cloud,1),texture(night,2)]);
+      ready=alive && !lost && results.every(v=>v.status==='fulfilled' && v.value);
+      if(ready) onReady?.();
+      if(ready && logicalWidth>=1000 && maximum>=16384 && (navigator.deviceMemory||8)>=8 && !navigator.connection?.saveData) {
+        texture('assets/atmosphere/hd/earth-day-16384.jpg',0).then(ok=>{if(ok)onReady?.();}).catch(()=>{});
+      }
+      return ready;
+    }
+    function resize(width,height,ratio) {
+      logicalWidth=width;
+      pixelRatio=ratio;
+      canvas.width=Math.max(1,Math.round(width*ratio));canvas.height=Math.max(1,Math.round(height*ratio));
+      gl.viewport(0,0,canvas.width,canvas.height);
+      gl.uniform2f(uniforms.resolution,canvas.width,canvas.height);
+    }
+    function draw(context,width,height,cx,cy,radius,lat,lon,digital=0) {
+      if(!ready || lost || !alive) return false;
+      gl.uniform2f(uniforms.centre,cx*pixelRatio,canvas.height-cy*pixelRatio);
+      gl.uniform1f(uniforms.radius,radius*pixelRatio);
+      gl.uniform1f(uniforms.latitude,lat*Math.PI/180);gl.uniform1f(uniforms.longitude,lon*Math.PI/180);
+      gl.uniform1f(uniforms.digital,digital);
+      gl.drawArrays(gl.TRIANGLES,0,3);
+      context.drawImage(canvas,0,0,width,height);
+      return true;
+    }
+    function dispose() {
+      alive=false;ready=false;
+      textures.forEach(t=>gl.deleteTexture(t));gl.deleteBuffer(buffer);gl.deleteProgram(program);
+      gl.getExtension('WEBGL_lose_context')?.loseContext();canvas.width=canvas.height=1;
+    }
+    return {load,resize,draw,dispose,isReady:()=>ready&&!lost};
+  }
+  global.ZTOrbitHD={create};
+})(window);

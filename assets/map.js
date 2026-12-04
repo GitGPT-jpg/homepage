@@ -37,6 +37,7 @@ function create(o) {
   let cam = {x: VIEW.x, y: VIEW.y, k: 1, ax: 0, ay: 0};      // 世界点 (x, y) 落在屏幕 (ax, ay)，k 是每度多少像素
   let view = 'overview', fly = null, inset = {right: 0, bottom: 0};
   let dirty = true, hover = null, raf = 0, born = 0, minute = 0;
+  const pointer = {x:0,y:0,tx:0,ty:0,alpha:0,inside:false,last:0};
   let beam = null, lit = [], chile = [], pulses = [], bursts = [], nextPulse = 0, reveal = 0;
   let hold = 0, spots = {chile: CHIPS.chile, beijing: CHIPS.beijing};
   let dots = {n: 0, x: new Float32Array(4096), y: new Float32Array(4096), r: new Float32Array(4096), wx: new Float32Array(4096), wy: new Float32Array(4096), a: new Float32Array(4096)};
@@ -55,10 +56,10 @@ function create(o) {
   function measure() {
     const r = stage.getBoundingClientRect();
     W = Math.max(1, Math.round(r.width)); H = Math.max(1, Math.round(r.height));
-    dpr = Math.min(G.devicePixelRatio || 1, 2);
+    dpr = Math.min(G.devicePixelRatio || 1, 3, Math.sqrt(16777216 / (W * H)));
     wide = !!o.wide();
     k0 = Math.min(H / VIEW.h, W / VIEW.minW);
-    pitch = wide ? clamp(H / 118, 6.4, 10) : clamp(W / 84, 4.4, 7);
+    pitch = wide ? clamp(H / 162, 4.6, 7) : clamp(W / 108, 3.6, 5);
     for (const cv of [base, fx]) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
     fly = null; cam = target(view); dirty = true;
     // 自我介绍落在光弧右下方、印度洋开阔海域：左边让开马达加斯加（55°E），底部锚在南纬 50°，文字往上自然生长
@@ -93,11 +94,11 @@ function create(o) {
     dots.x[dots.n] = px; dots.y[dots.n] = py; dots.r[dots.n] = r; dots.wx[dots.n] = wx; dots.wy[dots.n] = wy; dots.a[dots.n] = a; dots.n++;
   }
   // 扫一级三角点阵。onlyNew：只画这一级比上一级多出来的点（它们随着镜头拉近渐渐显现）。
-  function scan(paths, sp, onlyNew, a, sunNow) {
+  function scan(paths, sp, onlyNew, a, sunNow, wholeWorld=false) {
     const rowH = sp * .8660254, foot = pitch / cam.k, r0 = pitch * .225, mid = ux(W / 2);
-    const xa = Math.max(ux(-pitch), mid - 180), xb = Math.min(ux(W + pitch), mid + 180);      // 画面比一整圈还宽时，世界只画一遍
+    const xa = wholeWorld ? mid-180 : Math.max(ux(-pitch), mid - 180), xb = wholeWorld ? mid+180 : Math.min(ux(W + pitch), mid + 180);      // 画面比一整圈还宽时，世界只画一遍
     const sinS = Math.sin(sunNow.lat * D2R), cosS = Math.cos(sunNow.lat * D2R);
-    for (let j = Math.floor(uy(H + pitch) / rowH), j1 = Math.ceil(uy(-pitch) / rowH); j <= j1; j++) {
+    for (let j = Math.floor((wholeWorld ? geo.millerY(-60) : uy(H + pitch)) / rowH), j1 = Math.ceil((wholeWorld ? geo.millerY(84) : uy(-pitch)) / rowH); j <= j1; j++) {
       const y = j * rowH, lat = geo.millerLat(y);
       if (lat >= land.latTop || lat <= land.latBottom) continue;
       const odd = j & 1, off = odd ? sp / 2 : 0, shift = (j >> 1) & 1, py = sy(y);
@@ -117,6 +118,23 @@ function create(o) {
       }
     }
   }
+  function coasts(c) {
+    const data=G.ZT_COAST;
+    if (!data) return;
+    const projectLine = line => {
+      let lastX;
+      for (let i=0;i<line.length;i+=2) {
+        const lon=line[i]/data.scale, lat=line[i+1]/data.scale;
+        const x=sx(lon), y=sy(geo.millerY(lat));
+        if (i===0 || Math.abs(x-lastX)>cam.k*180) c.moveTo(x,y); else c.lineTo(x,y);
+        lastX=x;
+      }
+    };
+    c.lineWidth=.65;c.strokeStyle='rgba(137,177,215,.30)';c.beginPath();
+    data.world.forEach(projectLine);c.stroke();
+    c.lineWidth=.8;c.strokeStyle='rgba('+mix([137,177,215],WARM,chileLit)+','+(.32+.4*chileLit)+')';c.beginPath();
+    data.chile.forEach(projectLine);c.stroke();
+  }
   function drawBase() {
     const c = bc, z = cam.k / k0, lg = Math.log2(z), lv = Math.floor(lg + .001), f = clamp(lg - lv, 0, 1);
     const sp = pitch / k0 / Math.pow(2, lv), fine = smooth(.1, .9, f), sunNow = geo.sun(Date.now());
@@ -124,6 +142,7 @@ function create(o) {
     c.setTransform(dpr, 0, 0, dpr, 0, 0);
     c.clearRect(0, 0, W, H);
     graticule(c);
+    coasts(c);
     dots.n = 0; chile = [];
     scan(paths, sp, false, 1, sunNow);
     if (fine > 0) scan(paths, sp / 2, true, fine, sunNow);
@@ -232,6 +251,27 @@ function create(o) {
     c.clearRect(0, 0, W, H);
 
     c.globalCompositeOperation = 'lighter';
+    // A nearby land point catches the pointer's light; the map never follows the cursor.
+    if (!opening && !still()) {
+      const dt=pointer.last ? Math.min((now-pointer.last)/1000,.1) : .016;
+      pointer.last=now;
+      const follow=1-Math.exp(-dt*12);
+      pointer.x+=(pointer.tx-pointer.x)*follow;pointer.y+=(pointer.ty-pointer.y)*follow;
+      pointer.alpha+=((pointer.inside?1:0)-pointer.alpha)*follow;
+      if (pointer.alpha>.005) {
+        const radius=wide?90:60;
+        c.fillStyle=hover==='chile'?'#ffd19b':'#c2edff';
+        c.beginPath();
+        for(let i=0;i<dots.n;i++) {
+          const distance=Math.hypot(dots.x[i]-pointer.x,dots.y[i]-pointer.y);
+          if(distance>=radius) continue;
+          const strength=(1-distance/radius)**2*pointer.alpha;
+          const r=dots.r[i]*(1+.65*strength);
+          c.globalAlpha=strength*.85;c.beginPath();c.arc(dots.x[i],dots.y[i],r,0,TAU);c.fill();
+        }
+        c.globalAlpha=1;
+      }
+    }
     // 智利在呼吸；指上去更亮
     const breath = ((still() ? .12 : .1 + .08 * Math.sin(t * 1.8)) + (hover === 'chile' ? .24 : view === 'chile' ? .08 : 0)) * chileLit;
     c.fillStyle = 'rgba(255,179,71,' + breath.toFixed(3) + ')';
@@ -368,10 +408,11 @@ function create(o) {
   const local = e => { const r = stage.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
   stage.addEventListener('pointermove', e => {
     if (e.pointerType === 'touch') return;
+    [pointer.tx,pointer.ty]=local(e);pointer.inside=true;
     const chip = e.target.closest && e.target.closest('.chip');
     setHover(chip ? chip.dataset.go : view === 'overview' ? pick(...local(e), 7) : null);
   });
-  stage.addEventListener('pointerleave', () => setHover(null));
+  stage.addEventListener('pointerleave', () => {pointer.inside=false;setHover(null);});
   stage.addEventListener('click', e => {
     if (e.target.closest('.chip') || view !== 'overview') return;
     const id = pick(...local(e), matchMedia('(pointer:coarse)').matches ? 16 : 7);
@@ -379,6 +420,26 @@ function create(o) {
   });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { hold = 900; kick(); } });
 
+  function finishOpening() {
+    opening = false; litT0 = 0; chileLit = 1; reveal = 1; pulses = []; bursts = [];
+    dirty = true; place(); kick(); fireReveal();
+  }
+  function snapshot(wholeWorld=false) {
+    if (dirty) {project();drawBase();dirty=false;place();}
+    const saved=dots, savedChile=chile;
+    if (wholeWorld) {
+      dots={n:0};
+      for (const k of ['x','y','r','wx','wy','a']) dots[k]=new Float32Array(32768);
+      chile=[];
+      const paths=Array.from({length:LEVELS*2},()=>new Path2D());
+      scan(paths,pitch/cam.k,false,1,geo.sun(Date.now()),true);
+    }
+    const rect=stage.getBoundingClientRect();
+    const result={n:dots.n,projection:{...cam},rect:{left:rect.left,top:rect.top,width:W,height:H}};
+    for (const k of ['x','y','r','wx','wy','a']) result[k]=dots[k].slice(0,dots.n);
+    dots=saved;chile=savedChile;
+    return result;
+  }
   measure(); kick();
   return {
     flyTo, setHover, kick,
@@ -395,12 +456,9 @@ function create(o) {
       nextPulse = t + 2500 + 5600;
       kick();
     },
-    finishOpening() {                                    // 跳过动画 / 减少动态效果：直接呈现最终画面
-      opening = false; litT0 = 0; chileLit = 1; reveal = 1; pulses = []; bursts = [];
-      dirty = true; place(); kick(); fireReveal();
-    },
+    finishOpening,
     w2s(lon, lat) { return [sx(lon), sy(geo.millerY(lat))]; },
-    dots() { return {n: dots.n, x: dots.x.slice(0, dots.n), y: dots.y.slice(0, dots.n), r: dots.r.slice(0, dots.n), wx: dots.wx.slice(0, dots.n), wy: dots.wy.slice(0, dots.n), a: dots.a.slice(0, dots.n)}; }
+    dots: snapshot
   };
 }
 

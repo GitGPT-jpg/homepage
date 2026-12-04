@@ -21,3 +21,31 @@
 python tools/bake-flight-planes.py
 python tools/bake-flight-orbit.py --assets assets --out assets/atmosphere
 ```
+
+## 高清版本（2026-12）
+
+- 地球采用逐像素 WebGL 采样，基础昼面为 8192×4096；支持 16384 纹理、至少 8 GB 设备内存且宽屏的设备继续加载 16384×8192 昼面。原始昼面为 NASA Blue Marble 2004 年 7 月 21600×10800 数据。云与夜灯为 8192×4096。无 WebGL 时使用 4096×4096 正射端点及 768×768 单帧轨道图集；节省流量模式保留原来的小图路径。
+- 两地 2400、460、88 公里范围的卫星裁片从 EOX 2016 原始服务重新生成至 4096×4096；17 公里城区裁片为 1700×1700，对应 Sentinel 约 10 米源像元。并未把这些城区影像描述成可分辨每栋建筑的摄影测量数据。完整投影与采样元数据见 [hd/regions.json](hd/regions.json)。
+- 圣地亚哥与安第斯绘景使用 Real-ESRGAN General x4v3 重建高频细节并校正色彩至原图，再生成 4096×2305 画面和对应的透明分层。这是数字绘景的细节重建，不是原生 4K 实地摄影。逻辑坐标保持 1672×941，高清图层使用独立的物理像素与逻辑矩形，避免缩放后错位。[Real-ESRGAN](https://github.com/xinntao/Real-ESRGAN)（BSD-3-Clause）。
+- 地图改用 Natural Earth v5.1.2 1:10m 地形与海岸线。陆地掩码步长为 0.125°，海岸线以矢量描绘；智利海岸保留更细的岛屿与峡湾。只绘制海岸线，不绘制国家边界。[Natural Earth](https://www.naturalearthdata.com/about/terms-of-use/)（公有领域）。
+- 大标题使用 Noto Sans CJK SC Bold 的字符子集，依 SIL Open Font License 1.1 使用，许可见 [flight-font-LICENSE.txt](../flight-font-LICENSE.txt)。
+
+高清卫星影像可复现：
+
+```sh
+python tools/bake-region-hd.py --out assets/atmosphere/hd --cache /tmp/flight-eox --workers 6
+```
+
+高清绘景在恢复后的 `santiago-4k.png`、`andes-4k.png` 目录上重建图层：
+
+```sh
+python tools/restore-flight-detail.py --model /path/to/realesr-general-x4v3.onnx --input /path/to/santiago.png /path/to/andes.png --output /tmp/flight-restored/santiago-4k.png /tmp/flight-restored/andes-4k.png
+python tools/bake-flight-planes-hd.py --restored /tmp/flight-restored
+```
+
+地图原始 GeoJSON 位于 `https://raw.githubusercontent.com/nvkelso/natural-earth-vector/v5.1.2/geojson/`。将 `ne_10m_land.geojson`、`ne_10m_admin_0_countries.geojson`、`ne_10m_lakes.geojson`、`ne_10m_coastline.geojson` 下载到 `/tmp/flight-ne/`，去掉文件名中的 `ne_10m_` 前缀，然后运行：
+
+```sh
+node tools/make-land.mjs /tmp/flight-ne
+python tools/make-coastlines.py --input /tmp/flight-ne/coastline.geojson
+```

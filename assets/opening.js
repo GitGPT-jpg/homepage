@@ -16,11 +16,11 @@
   const controls=[pause,time,skip];
   const background=Array.from(document.querySelectorAll('body > .stage,body > .top,body > main,body > footer'));
   const events=new AbortController(), listen={signal:events.signal};
-  const labels={santiago:['圣地亚哥','Río Mapocho'],andes:['安第斯','Cordillera de los Andes'],beijing:['北京','天坛 · 祈年殿']};
+  const labels={santiago:['圣地亚哥','SANTIAGO  /  33° S · 70° W'],andes:['安第斯','ACROSS THE ANDES'],beijing:['北京','BEIJING  /  39° N · 116° E'],digital:['一束光','ACROSS THE WORLD · INTO THE FUTURE']};
   const duration=window.ZTAtmosphere.duration;
   time.max=duration;
   let renderer,frame=0,last=0,t=0,playing=true,dragging=false,ready=false,closed=false;
-  let targetX=0,targetY=0,lookX=0,lookY=0,captionId='',lastUI=-1,deadline,waiting=false;
+  let targetX=0,targetY=0,lookX=0,lookY=0,velocityX=0,velocityY=0,captionId='',lastUI=-1,deadline,waiting=false;
   const status=opening.querySelector('.flight-status');
   window.ZT_openingReady=true;
   root.classList.add('is-opening');
@@ -53,9 +53,9 @@
     const slice=Math.floor(t*10);
     if (slice===lastUI && !force) return;
     lastUI=slice;
-    const id=t>4.62 && t<7.30 ? 'santiago' : t>9.87 && t<11.92 ? 'andes' : t>18.22 && t<21.38 ? 'beijing' : '';
+    const id=t>4.62 && t<7.30 ? 'santiago' : t>9.87 && t<11.92 ? 'andes' : t>18.22 && t<21.38 ? 'beijing' : t>26.85 && t<28.6 ? 'digital' : '';
     if (id!==captionId) {
-      captionId=id;
+      captionId=id;caption.dataset.scene=id;
       if (id) {
         const [name,subtitle]=labels[id];
         caption.querySelector('strong').textContent=name;
@@ -88,12 +88,16 @@
     if (closed) return;
     const elapsed=last ? Math.min((now-last)/1000,.12) : 0;
     last=now;
-    const ease=1-Math.exp(-elapsed*8);
-    lookX+=(targetX-lookX)*ease;lookY+=(targetY-lookY)*ease;
+    // Analytic critically damped spring: the camera has weight without overshoot.
+    const omega=7,decay=Math.exp(-omega*elapsed);
+    const dx=lookX-targetX,dy=lookY-targetY;
+    const jx=velocityX+omega*dx,jy=velocityY+omega*dy;
+    lookX=targetX+(dx+jx*elapsed)*decay;lookY=targetY+(dy+jy*elapsed)*decay;
+    velocityX=(velocityX-omega*jx*elapsed)*decay;velocityY=(velocityY-omega*jy*elapsed)*decay;
     if (playing && !dragging && !waiting) t=Math.min(duration,t+elapsed);
     if (t>=duration && playing && !dragging) {draw();finish(false);return;}
     draw();
-    if (playing || dragging || Math.abs(targetX-lookX)+Math.abs(targetY-lookY)>.003) frame=requestAnimationFrame(tick);
+    if (playing || dragging || Math.abs(targetX-lookX)+Math.abs(targetY-lookY)+Math.abs(velocityX)+Math.abs(velocityY)>.003) frame=requestAnimationFrame(tick);
     else frame=0;
   }
   function wake() {
@@ -115,6 +119,7 @@
     draw();
   }
   function aim(e) {
+    if(e.pointerType==='touch') return;
     const r=canvas.getBoundingClientRect();
     targetX=Math.max(-1,Math.min(1,2*(e.clientX-r.left)/r.width-1));
     targetY=Math.max(-1,Math.min(1,2*(e.clientY-r.top)/r.height-1));
