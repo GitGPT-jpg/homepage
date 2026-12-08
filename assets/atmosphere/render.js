@@ -222,6 +222,16 @@
         for(const [name,t] of [['santiago',5.5],['andes',10.7],[temple(),19.5]])photo.warm(photoPlanes(name,t),name);
       }
       finale?.prepare?.();
+      // Move the first cache fill and point-pipeline draw out of the movie.
+      // Both waits run concurrently and have their own bounded deadline. Slow
+      // or unsupported drivers retain the full-quality normal rendering path.
+      if(!saver){
+        await Promise.allSettled([
+          Promise.resolve().then(()=>orbit?.prewarmStationary?.(w,h)),
+          Promise.resolve().then(()=>finale?.prewarm?.(w,h,canvas.width,canvas.height))
+        ]);
+      }
+      if(!alive)return false;
       return Boolean(images.has('earth-west.webp') || images.has('hd/earth-west-4k.webp') || orbit?.isReady());
     }
 

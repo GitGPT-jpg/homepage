@@ -352,7 +352,7 @@ void main(){
       gl.uniform2f(uniforms.resolution,canvas.width,canvas.height);
       allocateCache();
     }
-    let mounted=false,directFrame=false,shown=false,directFrames=0,copyFrames=0;
+    let mounted=false,directFrame=false,shown=false,directFrames=0,copyFrames=0,cacheWarmups=0,preflightGpu={status:'not-run',ms:0};
     const timer=global.ZTFlightGpuTimer?.create(gl,'orbit');
     function mount(before){
       if(!before?.parentNode||!canvas.style)return false;
@@ -361,7 +361,7 @@ void main(){
     }
     function beginFrame(){directFrame=false;}
     function endFrame(){if(mounted&&shown!==directFrame){shown=directFrame;canvas.hidden=!shown;}}
-    function draw(context,width,height,cx,cy,radius,lat,lon,digital=0,direct=false,stationary=false) {
+    function draw(context,width,height,cx,cy,radius,lat,lon,digital=0,direct=false,stationary=false,preflight=false) {
       if(!ready || lost || !alive) return false;
       gl.uniform2f(uniforms.centre,cx*pixelRatio,canvas.height-cy*pixelRatio);
       gl.uniform1f(uniforms.radius,radius*pixelRatio);
@@ -374,11 +374,12 @@ void main(){
       const right=Math.min(canvas.width,Math.ceil((cx+margin)*pixelRatio));
       const bottom=Math.max(0,Math.floor(canvas.height-(cy+margin)*pixelRatio));
       const top=Math.min(canvas.height,Math.ceil(canvas.height-(cy-margin)*pixelRatio));
-      timer?.begin();
+      if(!preflight)timer?.begin();
       const visible=right>left&&top>bottom;
       function clear(){gl.disable(gl.SCISSOR_TEST);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);}
       function shade(){if(visible){gl.enable(gl.SCISSOR_TEST);gl.scissor(left,bottom,right-left,top-bottom);gl.drawArrays(gl.TRIANGLES,0,3);gl.disable(gl.SCISSOR_TEST);}}
       const useCache=stationary&&direct&&cacheEnabled&&Boolean(cacheFbo)&&visible;
+      if(preflight&&!useCache)return false;
       const eligibleDay=!useCache&&digital===0&&lightingMode==='analytic'&&fullyLitViewport(canvas.width,canvas.height,cx*pixelRatio,canvas.height-cy*pixelRatio,radius*pixelRatio);
       if(eligibleDay)dayEligibleFrames++;
       const useDay=eligibleDay&&dayEnabled&&Boolean(dayProgram);
@@ -387,8 +388,11 @@ void main(){
         if(cacheKey!==key){
           gl.bindFramebuffer(gl.FRAMEBUFFER,cacheFbo);gl.uniform1f(uniforms.digital,0);
           clear();shade();gl.bindFramebuffer(gl.FRAMEBUFFER,null);
-          cacheKey=key;cacheMisses++;
-        }else cacheHits++;
+          cacheKey=key;if(preflight)cacheWarmups++;else cacheMisses++;
+        }else if(!preflight)cacheHits++;
+        // Preflight only fills the persistent FBO. Never overwrite an Earth
+        // preview already presented on the default framebuffer.
+        if(preflight)return true;
         clear();gl.useProgram(cacheProgram);
         gl.uniform2f(cacheUniforms.centre,cx*pixelRatio,canvas.height-cy*pixelRatio);
         gl.uniform1f(cacheUniforms.radius,radius*pixelRatio);gl.uniform1f(cacheUniforms.digital,digital);
@@ -411,6 +415,15 @@ void main(){
       }
       return true;
     }
+    async function prewarmStationary(width,height){
+      if(!ready||lost||!alive||!cacheFbo){preflightGpu={status:'unavailable',ms:0};return preflightGpu;}
+      try{
+        const radius=Math.min(width,height)*.432;
+        const ok=draw(null,width,height,width*.5,height*.49,radius,39.8837,116.4066,0,true,true,true);
+        preflightGpu=ok?(await global.ZTFlightGpuReady?.wait(gl,450,()=>alive&&!lost))||{status:'submitted',ms:0}:{status:'unavailable',ms:0};
+      }catch(_){preflightGpu={status:'failed',ms:0};cacheKey='';}
+      return preflightGpu;
+    }
     function rendererInfo(){
       try{const ext=gl.getExtension('WEBGL_debug_renderer_info'),value=ext?gl.getParameter(ext.UNMASKED_RENDERER_WEBGL):gl.getParameter(gl.RENDERER);return typeof value==='string'?value:'';}catch(_){return '';}
     }
@@ -419,7 +432,7 @@ void main(){
       timer?.dispose();releaseCache();if(cacheProgram)gl.deleteProgram(cacheProgram);if(dayProgram)gl.deleteProgram(dayProgram);gl.deleteTexture(lightingTexture);textures.forEach(t=>gl.deleteTexture(t));gl.deleteBuffer(buffer);gl.deleteProgram(program);
       gl.getExtension('WEBGL_lose_context')?.loseContext();canvas.width=canvas.height=1;
     }
-    return {load,seal,resize,draw,dispose,mount,beginFrame,endFrame,setLightingMode,setTextureAnisotropy,setDayOptimization,canPresent:()=>mounted&&ready&&!lost,diagnostics:()=>({directOrbitFrames:directFrames,orbitCopyFrames:copyFrames,gpuRenderer:rendererInfo(),gpuTiming:timer?.report()||null,lightingMode,lightingTableWidth:tableWidth,textureAniso,maxAniso,dayOptimization:{supported:Boolean(dayProgram),enabled:dayEnabled,frames:dayFrames,eligibleFrames:dayEligibleFrames},staticCache:{supported:Boolean(cacheFbo),bytes:cacheBytes,hits:cacheHits,misses:cacheMisses}}),isReady:()=>ready&&!lost};
+    return {load,seal,resize,draw,dispose,mount,beginFrame,endFrame,setLightingMode,setTextureAnisotropy,setDayOptimization,prewarmStationary,canPresent:()=>mounted&&ready&&!lost,diagnostics:()=>({directOrbitFrames:directFrames,orbitCopyFrames:copyFrames,gpuRenderer:rendererInfo(),gpuTiming:timer?.report()||null,lightingMode,lightingTableWidth:tableWidth,textureAniso,maxAniso,dayOptimization:{supported:Boolean(dayProgram),enabled:dayEnabled,frames:dayFrames,eligibleFrames:dayEligibleFrames},staticCache:{supported:Boolean(cacheFbo),bytes:cacheBytes,hits:cacheHits,misses:cacheMisses,warmups:cacheWarmups,preflightGpu}}),isReady:()=>ready&&!lost};
   }
   global.ZTOrbitHD={create,lightingFactors,makeLightingTable,fullyLitViewport};
 })(window);

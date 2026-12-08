@@ -18,7 +18,7 @@ jobs:
           path: candidate
       - uses: actions/checkout@v4
         with:
-          ref: a250606e977b95421c7c83a1fded2494ad9e9d0c
+          ref: ff0a806d63b36a25a57a6aa0ce36a3bd316e3e44
           persist-credentials: false
           path: baseline
       - uses: actions/setup-node@v4
@@ -35,6 +35,7 @@ jobs:
           node --check assets/atmosphere/titles.js
           node --check assets/atmosphere/photos.js
           node --check assets/atmosphere/perf-gate.js
+          node --check assets/atmosphere/gpu-ready.js
           node --check assets/atmosphere/gpu-timer.js
           node --check assets/atmosphere/font-choice.js
           node --check assets/map.js

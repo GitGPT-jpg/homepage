@@ -217,7 +217,14 @@ assert(candidate.internal.rendering.photography.regionalFrames>0,'native regiona
 assert(candidate.internal.rendering.coveredGlassFrames>0,'must exercise occlusion-aware glass composition');
 assert(candidate.internal.rendering.hiddenRidgeFrames>0,'must exercise transparent ridge culling');
 assert.equal(candidate.internal.rendering.orbit.lightingMode,'analytic','production lighting must use measured default');
-if(candidate.internal.rendering.orbit.staticCache.supported)assert(candidate.internal.rendering.orbit.staticCache.hits>0,'stationary Earth must reuse native pixels');
+if(candidate.internal.rendering.orbit.staticCache.supported){
+  const cache=candidate.internal.rendering.orbit.staticCache;
+  assert(cache.hits>0,'stationary Earth must reuse native pixels');
+  assert(cache.warmups>0,'stationary Earth cache must be filled during preparation');
+  assert(cache.misses===0,'unchanged stationary camera must not rebuild its cache during playback');
+}
+assert(candidate.internal.rendering.pointCloud.warmups>0,'point pipeline must be prewarmed before playback');
+assert(candidate.internal.rendering.pointCloud.gpuFrames===candidate.internal.rendering.pointCloud.directPointFrames+candidate.internal.rendering.pointCloud.pointCopyFrames,'preflight draws must not inflate displayed point frames');
 const repeats=Math.max(1,Math.min(5,Number(process.env.FLIGHT_REPEATS||1)));
 const trials=[candidate];
 for(let i=1;i<repeats;i++)trials.push(await fullPlayback(root,'candidate-'+(i+1)));

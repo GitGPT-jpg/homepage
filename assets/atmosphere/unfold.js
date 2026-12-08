@@ -35,6 +35,16 @@
       try{gpuReady=Boolean(gpu?.prepare(points));}catch(_){gpuReady=false;}
       return true;
     }
+    function prewarm(w,h,pixelWidth,pixelHeight){
+      if(!prepare()||!gpuReady||!gpu?.prewarm)return null;
+      const radius=Math.min(w,h)*.432,cx=w*.5,cy=h*.49;
+      const cam=data.projection,rect=data.rect,latitude=39.8837*rad;
+      // The exact initial stationary digital globe (unfold=rotate=0).
+      return gpu.prewarm({w,h,pixelWidth,pixelHeight,cx,cy,radius,lonRad:116.4066*rad,
+        sinLatitude:Math.sin(latitude),cosLatitude:Math.cos(latitude),unfold:0,centreX:cx,R:radius,
+        mapY:rect.top+cam.y*cam.k+cam.ay,mapK:cam.k,flattenVisibility:0,
+        sphereDot:Math.max(.65,Math.min(1.6,radius*.0037)),direct:false,alpha:0});
+    }
     function draw(c,t,w,h,orbit,fallback,direct=false) {
       const radius=Math.min(w,h)*.432, cx=w*.5,cy=h*.49;
       const digit=smooth(25.65,27.45,t), rotate=smooth(27.5,28.65,t);
@@ -129,7 +139,7 @@
         c.restore();
       }
     }
-    return {draw,prepare,invalidate,mount:before=>gpu?.mount?.(before),beginFrame:()=>gpu?.beginFrame?.(),endFrame:()=>gpu?.endFrame?.(),canPresent:t=>t>=25.65&&t<32.6&&gpuReady&&Boolean(gpu?.canPresent?.()),diagnostics:()=>({backend:gpuReady?'webgl2-points':'canvas-paths',pointCount:points.length,gpuFrames,cpuFrames,...gpu?.diagnostics?.()}),dispose(){invalidate();gpu?.dispose();}};
+    return {draw,prepare,prewarm,invalidate,mount:before=>gpu?.mount?.(before),beginFrame:()=>gpu?.beginFrame?.(),endFrame:()=>gpu?.endFrame?.(),canPresent:t=>t>=25.65&&t<32.6&&gpuReady&&Boolean(gpu?.canPresent?.()),diagnostics:()=>({backend:gpuReady?'webgl2-points':'canvas-paths',pointCount:points.length,gpuFrames,cpuFrames,...gpu?.diagnostics?.()}),dispose(){invalidate();gpu?.dispose();}};
   }
   global.ZTUnfold={create};
 })(window);
