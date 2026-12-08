@@ -82,7 +82,7 @@ function setupOrbit(dpr=2) {
     MAX_TEXTURE_SIZE:1,NO_ERROR:0,
     getParameter:()=>16384,getShaderParameter:()=>true,getProgramParameter:()=>true,
     getError:()=>0,getExtension:()=>null,getAttribLocation:()=>0,
-    texImage2D(...args){uploads.push(args.at(-1).file);}
+    texImage2D(...args){if(args.at(-1)?.file)uploads.push(args.at(-1).file);}
   },{get:(o,k)=>k in o?o[k]:typeof k==='string'&&k===k.toUpperCase()?2:()=>({})});
   const canvas={width:1,height:1,getContext:()=>gl,addEventListener(){}};
   const window={};

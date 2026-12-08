@@ -18,7 +18,7 @@ jobs:
           path: candidate
       - uses: actions/checkout@v4
         with:
-          ref: 86e89fa4bcf1d9a97f7867c4d4b95586d2c46b7d
+          ref: 0688271080036715986c50b5b42f87982f154cde
           persist-credentials: false
           path: baseline
       - uses: actions/setup-node@v4

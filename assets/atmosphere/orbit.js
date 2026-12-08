@@ -1,6 +1,21 @@
 // Orthographic Earth. The surface is sampled at the drawing buffer's resolution.
 (function (global) {
   'use strict';
+  // Only smooth, geographically invariant lighting terms are tabulated.
+  // Signed square-root spacing resolves the steep response near the terminator.
+  function lightingFactors(facing) {
+    const u=Math.max(0,Math.min(1,(facing+.10)/.26)),day=u*u*(3-2*u);
+    const sun=Math.max(facing,0),twilight=(facing-.025)/.15;
+    return [day,(.12+1.16*sun**.45)*day,(.106+1.01*sun**.42)*day,Math.exp(-twilight*twilight)];
+  }
+  function makeLightingTable(width) {
+    const out=new Float32Array(width*4);
+    for(let i=0;i<width;i++){
+      const u=2*i/(width-1)-1;
+      out.set(lightingFactors(u*Math.abs(u)),i*4);
+    }
+    return out;
+  }
   const vertex = `#version 300 es
 in vec2 position;
 void main() { gl_Position=vec4(position,0.,1.); }`;
@@ -9,13 +24,18 @@ precision highp float;
 uniform vec2 resolution, centre;
 uniform float radius, longitude, digital;
 uniform vec2 cameraLat;
-uniform sampler2D surfaceMap, cloudMap, lightMap;
+uniform sampler2D surfaceMap, cloudMap, lightMap, lightingMap;
+uniform float lightingWidth;
 out vec4 color;
 const float PI=3.14159265359;
 void main() {
   vec2 p=(gl_FragCoord.xy-centre)/radius;
-  float distance=length(p);
+  float d2=dot(p,p);
   float aa=1.2/radius;
+  // At this falloff the original halo is below half of one 8-bit alpha level.
+  float cutoff=1.10+aa;
+  if(d2>cutoff*cutoff){color=vec4(0.);return;}
+  float distance=sqrt(d2);
   vec3 sun=normalize(vec3(-.69,.65,.32));
   if (distance>1.+aa) {
     float limb=dot(normalize(vec3(p,0.)),sun);
@@ -29,7 +49,7 @@ void main() {
     color=vec4(halo*alpha,alpha);
     return;
   }
-  float z=sqrt(max(0.,1.-dot(p,p)));
+  float z=sqrt(max(0.,1.-d2));
   float lat=asin(clamp(p.y*cameraLat.y+z*cameraLat.x,-1.,1.));
   float lon=longitude+atan(p.x,z*cameraLat.y-p.y*cameraLat.x);
   vec2 uv=vec2(lon/(2.*PI)+.5,.5-lat/PI);
@@ -41,35 +61,50 @@ void main() {
   float clouds=pow(textureGrad(cloudMap,wrapped,dx,dy).r,1.15)*.87;
   vec3 normal=vec3(p,z);
   float facing=dot(normal,sun),day=smoothstep(-.10,.16,facing);
-  // Daylight extinguishes the night texture completely; avoid fetching it.
-  float lights=day<.9999?textureGrad(lightMap,wrapped,dx,dy).r:0.;
   float water=smoothstep(.015,.105,ground.b-max(ground.r,ground.g));
   vec3 land=ground*vec3(.89,.92,.85)+vec3(.029,.020,.021);
   vec3 ocean=ground*vec3(.59,.69,.73)+vec3(.027,.084,.136);
   vec3 surface=mix(land,ocean,water);
-  float lit=(.12+1.16*pow(max(facing,0.),.45))*day;
-  float specular=pow(max(dot(normal,normalize(sun+vec3(0.,0.,1.))),0.),43.);
+  float lit,cloudLight,twilight;
+  if(lightingWidth>1.){
+    float q=sign(facing)*sqrt(abs(clamp(facing,-1.,1.)));
+    float x=((q*.5+.5)*(lightingWidth-1.)+.5)/lightingWidth;
+    vec4 factors=textureLod(lightingMap,vec2(x,.5),0.);
+    lit=factors.g;cloudLight=factors.b;twilight=factors.a;
+  }else{
+    lit=(.12+1.16*pow(max(facing,0.),.45))*day;
+    cloudLight=(.106+1.01*pow(max(facing,0.),.42))*day;
+    float angle=(facing-.025)/.15;twilight=exp(-angle*angle);
+  }
+  // No specular calculation on fully dark pixels or non-water surfaces.
+  float specular=0.;
+  if(day>0.&&water>0.)specular=pow(max(dot(normal,normalize(sun+vec3(0.,0.,1.))),0.),43.);
   vec3 daytime=surface*lit+specular*water*day*vec3(.27,.34,.39);
-  float cloudLight=(.106+1.01*pow(max(facing,0.),.42))*day;
   vec3 cloudy=cloudLight*vec3(.91,.96,1.)+vec3(.023,.038,.060)*(1.-day);
   vec3 earth=mix(daytime,cloudy,clamp(clouds,0.,.94));
-  earth+=(1.-day)*(surface*.07+vec3(.009,.016,.029));
-  earth+=(1.-day)*(1.-.8*clouds)*pow(clamp((lights-.03)/.97,0.,1.),.76)*vec3(1.14,.77,.41);
-  float twilightAngle=(facing-.025)/.15;
-  float twilight=exp(-twilightAngle*twilightAngle);
+  if(day<1.){
+    earth+=(1.-day)*(surface*.07+vec3(.009,.016,.029));
+    // Avoid the night texture sample and its power operation on the day side.
+    if(day<.9999){
+      float lights=textureGrad(lightMap,wrapped,dx,dy).r;
+      earth+=(1.-day)*(1.-.8*clouds)*pow(clamp((lights-.03)/.97,0.,1.),.76)*vec3(1.14,.77,.41);
+    }
+  }
   earth+=twilight*(.4+.6*clouds)*vec3(.051,.024,.015);
   earth+=pow(1.-z,4.6)*(.035+.35*smoothstep(.01,.75,facing))*vec3(.33,.65,.96);
   float rim=(1.-distance)/.006;
   earth+=exp(-rim*rim)*twilight*smoothstep(-.6,.25,p.y)*vec3(.58,.26,.055);
-  float luminance=dot(earth,vec3(.2126,.7152,.0722));
-  earth=mix(earth,luminance*vec3(.50,.78,1.1),digital*.85);
+  if(digital>0.){
+    float luminance=dot(earth,vec3(.2126,.7152,.0722));
+    earth=mix(earth,luminance*vec3(.50,.78,1.1),digital*.85);
+  }
   float alpha=(1.-smoothstep(1.-aa,1.+aa,distance))*(1.-digital);
   color=vec4(earth*alpha,alpha);
 }`;
 
-  function create(onReady) {
+  function create(onReady,options={}) {
     const canvas=document.createElement('canvas');
-    const gl=canvas.getContext('webgl2',{alpha:true,premultipliedAlpha:true,antialias:false,powerPreference:'high-performance'});
+    const gl=canvas.getContext('webgl2',{alpha:true,premultipliedAlpha:true,antialias:false,depth:false,stencil:false,powerPreference:'high-performance',preserveDrawingBuffer:options.preserveDrawingBuffer===true});
     if (!gl) return null;
     let alive=true, ready=false, lost=false, sealed=false, pixelRatio=1, logicalWidth=1;
     const textures=[],maximum=gl.getParameter(gl.MAX_TEXTURE_SIZE);
@@ -91,7 +126,29 @@ void main() {
     const position=gl.getAttribLocation(program,'position');
     gl.enableVertexAttribArray(position);gl.vertexAttribPointer(position,2,gl.FLOAT,false,0,0);
     const uniforms={};
-    for(const name of ['resolution','centre','radius','cameraLat','longitude','digital']) uniforms[name]=gl.getUniformLocation(program,name);
+    for(const name of ['resolution','centre','radius','cameraLat','longitude','digital','lightingWidth']) uniforms[name]=gl.getUniformLocation(program,name);
+    // 4096 x 1 RGBA16F = 32 KiB. Original globe textures remain unchanged.
+    // RGBA16F is filterable in WebGL2; an incomplete texture or driver error
+    // falls back to the exact analytic formula with a complete dummy sampler.
+    const lightingTexture=gl.createTexture();
+    let tableWidth=Math.min(4096,maximum),lightingMode='analytic';
+    gl.activeTexture(gl.TEXTURE0+3);gl.bindTexture(gl.TEXTURE_2D,lightingTexture);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA16F,tableWidth,1,0,gl.RGBA,gl.FLOAT,makeLightingTable(tableWidth));
+    if(gl.getError()!==gl.NO_ERROR){
+      tableWidth=1;
+      gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(4));
+    }
+    gl.uniform1i(gl.getUniformLocation(program,'lightingMap'),3);
+    function setLightingMode(mode){
+      lightingMode=mode==='analytic'||tableWidth<=1?'analytic':'lut';
+      gl.uniform1f(uniforms.lightingWidth,lightingMode==='lut'?tableWidth:1);
+      return lightingMode;
+    }
+    setLightingMode(options.analytic?'analytic':'lut');
     const aniso=gl.getExtension('EXT_texture_filter_anisotropic');
     canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();lost=true;ready=false;onReady?.();});
 
@@ -168,7 +225,7 @@ void main() {
       gl.uniform1f(uniforms.digital,digital);
       // Clear outside the visible atmospheric limb and shade only its bounding box.
       // At deep zoom the scissor naturally expands to the full drawing buffer.
-      const margin=radius*1.16+3/pixelRatio;
+      const margin=radius*1.10+3/pixelRatio;
       const left=Math.max(0,Math.floor((cx-margin)*pixelRatio));
       const right=Math.min(canvas.width,Math.ceil((cx+margin)*pixelRatio));
       const bottom=Math.max(0,Math.floor(canvas.height-(cy+margin)*pixelRatio));
@@ -194,10 +251,10 @@ void main() {
     }
     function dispose() {
       alive=false;sealed=true;ready=false;if(mounted)canvas.remove();
-      timer?.dispose();textures.forEach(t=>gl.deleteTexture(t));gl.deleteBuffer(buffer);gl.deleteProgram(program);
+      timer?.dispose();gl.deleteTexture(lightingTexture);textures.forEach(t=>gl.deleteTexture(t));gl.deleteBuffer(buffer);gl.deleteProgram(program);
       gl.getExtension('WEBGL_lose_context')?.loseContext();canvas.width=canvas.height=1;
     }
-    return {load,seal,resize,draw,dispose,mount,beginFrame,endFrame,canPresent:()=>mounted&&ready&&!lost,diagnostics:()=>({directOrbitFrames:directFrames,orbitCopyFrames:copyFrames,gpuRenderer:rendererInfo(),gpuTiming:timer?.report()||null}),isReady:()=>ready&&!lost};
+    return {load,seal,resize,draw,dispose,mount,beginFrame,endFrame,setLightingMode,canPresent:()=>mounted&&ready&&!lost,diagnostics:()=>({directOrbitFrames:directFrames,orbitCopyFrames:copyFrames,gpuRenderer:rendererInfo(),gpuTiming:timer?.report()||null,lightingMode,lightingTableWidth:tableWidth}),isReady:()=>ready&&!lost};
   }
-  global.ZTOrbitHD={create};
+  global.ZTOrbitHD={create,lightingFactors,makeLightingTable};
 })(window);

@@ -14,6 +14,10 @@ async function serve(root){
   const server=createServer((req,res)=>{
     try{
       const pathname=decodeURIComponent(new URL(req.url,'http://localhost').pathname);
+      if(pathname==='/__orbit_check'){
+        res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'});
+        res.end('<!doctype html><meta charset="utf-8"><canvas id="stage" width="960" height="540"></canvas><script src="/assets/atmosphere/orbit.js"></script>');return;
+      }
       const file=resolve(root,'.'+(pathname==='/'?'/index.html':pathname));
       if(!file.startsWith(root+sep)||!statSync(file).isFile()){res.writeHead(404).end();return;}
       res.writeHead(200,{'Content-Type':types[extname(file)]||'application/octet-stream','Cache-Control':'no-store'});
@@ -120,6 +124,74 @@ async function seekChecks(root,viewport,dpr,name){
     assert.equal(errors.length,0,errors.join('\n'));
   }finally{await b.close();await site.close();}
 }
+// Controlled A/B: same GPU, textures, camera and backing dimensions.
+// Readback is confined to this isolated test; normal playback never synchronizes.
+async function orbitLightingCheck(root){
+  const site=await serve(root),b=await browser();
+  try{
+    const page=await b.newPage({viewport:{width:960,height:540},deviceScaleFactor:1});
+    await page.goto(site.url+'/__orbit_check',{waitUntil:'domcontentloaded'});
+    const report=await page.evaluate(async()=>{
+      const w=960,h=540,stage=document.getElementById('stage'),ctx=stage.getContext('2d',{willReadFrequently:true});
+      const orbit=window.ZTOrbitHD.create(null,{preserveDrawingBuffer:true});
+      if(!orbit)throw Error('WebGL2 unavailable');
+      try{
+        orbit.resize(w,h,1);orbit.mount(stage);
+        if(!await orbit.load())throw Error('Earth textures did not load');
+        orbit.seal();
+        const canvas=document.querySelector('.flight-gpu-layer'),gl=canvas.getContext('webgl2');
+        if(orbit.setLightingMode('lut')!=='lut')throw Error('lighting table unavailable');
+        const views=[
+          {name:'arrival',args:[w*.5,h*.49,235,-33.417,-70.607,0]},
+          {name:'deep-zoom',args:[w*.5,h*.49,1120,39.8837,116.4066,0]},
+          {name:'digital',args:[w*.5,h*.49,235,39.8837,116.4066,.54]}
+        ];
+        const draw=(mode,args)=>{
+          orbit.setLightingMode(mode);orbit.beginFrame();orbit.draw(ctx,w,h,...args,true);orbit.endFrame();
+        };
+        function image(mode,args){
+          draw(mode,args);
+          ctx.fillStyle='#000';ctx.fillRect(0,0,w,h);ctx.drawImage(canvas,0,0,w,h);
+          return ctx.getImageData(0,0,w,h).data;
+        }
+        const ext=gl.getExtension('EXT_disjoint_timer_query_webgl2');
+        async function measure(mode,args){
+          if(!ext)return null;
+          const q=gl.createQuery();if(!q)return null;
+          try{
+            gl.beginQuery(ext.TIME_ELAPSED_EXT,q);draw(mode,args);gl.endQuery(ext.TIME_ELAPSED_EXT);gl.flush();
+            const limit=performance.now()+10000;
+            while(!gl.getQueryParameter(q,gl.QUERY_RESULT_AVAILABLE)){
+              if(performance.now()>limit)return null;
+              await new Promise(resolve=>requestAnimationFrame(resolve));
+            }
+            if(gl.getParameter(ext.GPU_DISJOINT_EXT))return null;
+            return gl.getQueryParameter(q,gl.QUERY_RESULT)/1e6;
+          }finally{gl.deleteQuery(q);}
+        }
+        const report=[];
+        for(const view of views){
+          const a=image('analytic',view.args),b=image('lut',view.args);
+          let total=0,max=0,beyond3=0,n=0;
+          for(let i=0;i<a.length;i++){if(i%4===3)continue;const d=Math.abs(a[i]-b[i]);total+=d;max=Math.max(max,d);beyond3+=Number(d>3);n++;}
+          const gpu={analytic:[],lut:[]};
+          for(let i=0;i<4;i++)for(const mode of (i%2?['lut','analytic']:['analytic','lut'])){
+            const ms=await measure(mode,view.args);if(Number.isFinite(ms)&&ms>0)gpu[mode].push(ms);
+          }
+          report.push({scene:view.name,meanAbsoluteRgb:total/n,maxRgb:max,fractionBeyond3:beyond3/n,gpu});
+        }
+        return {renderer:orbit.diagnostics().gpuRenderer,tableWidth:orbit.diagnostics().lightingTableWidth,views:report};
+      }finally{orbit.dispose();}
+    });
+    writeFileSync(resolve(out,'orbit-lighting-comparison.json'),JSON.stringify(report,null,2));
+    console.log('ORBIT LIGHTING A/B',JSON.stringify(report));
+    for(const v of report.views){
+      assert(v.meanAbsoluteRgb<.5,'lighting mean RGB deviation: '+v.scene);
+      assert(v.fractionBeyond3<.001,'lighting visible pixel deviations: '+v.scene);
+      assert(v.maxRgb<=8,'lighting max RGB deviation: '+v.scene);
+    }
+  }finally{await b.close();await site.close();}
+}
 const root=resolve('.');
 let baseline=null;
 if(process.argv[2]){
@@ -142,6 +214,7 @@ writeFileSync(resolve(out,'performance-gate.json'),JSON.stringify(performance,nu
 console.log('FRAME BUDGET AUDIT',JSON.stringify(performance));
 await seekChecks(root,{width:1440,height:900},2,'desktop');
 await seekChecks(root,{width:390,height:844},3,'mobile');
+await orbitLightingCheck(root);
 writeFileSync(resolve(out,'comparison.json'),JSON.stringify({baseline,candidate},null,2));
 console.log('Real browser playback, native DPR, scene seeks, captions and skip passed.');
 if(strict)assert(performance.accepted,'Native 60/120 FPS acceptance failed; see performance-gate.json');
