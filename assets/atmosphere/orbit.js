@@ -134,7 +134,18 @@ void main() {
       gl.uniform1f(uniforms.radius,radius*pixelRatio);
       gl.uniform1f(uniforms.latitude,lat*Math.PI/180);gl.uniform1f(uniforms.longitude,lon*Math.PI/180);
       gl.uniform1f(uniforms.digital,digital);
-      gl.drawArrays(gl.TRIANGLES,0,3);
+      // Clear outside the visible atmospheric limb and shade only its bounding box.
+      // At deep zoom the scissor naturally expands to the full drawing buffer.
+      const margin=radius*1.16+3/pixelRatio;
+      const left=Math.max(0,Math.floor((cx-margin)*pixelRatio));
+      const right=Math.min(canvas.width,Math.ceil((cx+margin)*pixelRatio));
+      const bottom=Math.max(0,Math.floor(canvas.height-(cy+margin)*pixelRatio));
+      const top=Math.min(canvas.height,Math.ceil(canvas.height-(cy-margin)*pixelRatio));
+      gl.disable(gl.SCISSOR_TEST);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);
+      if(right>left && top>bottom) {
+        gl.enable(gl.SCISSOR_TEST);gl.scissor(left,bottom,right-left,top-bottom);
+        gl.drawArrays(gl.TRIANGLES,0,3);gl.disable(gl.SCISSOR_TEST);
+      }
       context.drawImage(canvas,0,0,width,height);
       return true;
     }
