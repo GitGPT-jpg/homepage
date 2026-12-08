@@ -19,12 +19,19 @@
   const labels={santiago:['圣地亚哥','SANTIAGO  /  33° S · 70° W'],andes:['安第斯','ACROSS THE ANDES'],beijing:['北京','BEIJING  /  39° N · 116° E'],digital:['一束光','ACROSS THE WORLD · INTO THE FUTURE']};
   const duration=window.ZTAtmosphere.duration;
   // Opt-in telemetry: ?flightProfile=1. No frame-by-frame logging or network requests.
-  const profile=new URLSearchParams(location.search).has('flightProfile') ? {frames:[],draws:[],waits:[],started:performance.now()} : null;
+  const profile=new URLSearchParams(location.search).has('flightProfile') ? {frames:[],draws:[],waits:[],scenes:{},longTasks:[],started:performance.now(),firstFrame:null} : null;
+  let observer;
+  if(profile && window.PerformanceObserver?.supportedEntryTypes?.includes('longtask')) {
+    observer=new PerformanceObserver(list=>{for(const e of list.getEntries())profile.longTasks.push({start:Math.round(e.startTime),ms:Math.round(e.duration)});});
+    observer.observe({type:'longtask',buffered:false});
+  }
   let waitStart=0;
   function reportProfile(){
     if(!profile)return;
     const stats=values=>{const sorted=values.slice().sort((a,b)=>a-b);const pick=p=>sorted.length?+sorted[Math.min(sorted.length-1,Math.floor((sorted.length-1)*p))].toFixed(2):null;return {count:sorted.length,p50:pick(.5),p95:pick(.95),p99:pick(.99),max:pick(1)};};
-    window.ZTFlightProfile={frameMs:stats(profile.frames),drawCpuMs:stats(profile.draws),waits:profile.waits.slice(),elapsedMs:Math.round(performance.now()-profile.started),framesOver33ms:profile.frames.filter(x=>x>33.4).length};
+    observer?.disconnect();
+    const scenes=Object.fromEntries(Object.entries(profile.scenes).map(([name,frames])=>[name,stats(frames)]));
+    window.ZTFlightProfile={frameMs:stats(profile.frames),drawCpuMs:stats(profile.draws),scenes,waits:profile.waits.slice(),longTasks:profile.longTasks.slice(),firstFrameMs:profile.firstFrame===null?null:Math.round(profile.firstFrame-profile.started),elapsedMs:Math.round(performance.now()-profile.started),filmSeconds:t,completed:t>=duration&&!waiting,framesOver33ms:profile.frames.filter(x=>x>33.4).length};
     console.info('Flight profile',window.ZTFlightProfile);
   }
   time.max=duration;
@@ -95,12 +102,16 @@
     }
     const begin=profile?performance.now():0;
     renderer.render(t,lookX,lookY);
-    if(profile)profile.draws.push(performance.now()-begin);
+    if(profile){profile.draws.push(performance.now()-begin);if(profile.firstFrame===null)profile.firstFrame=begin;}
     updateControls();
   }
   function tick(now) {
     if (closed) return;
-    if(profile && last && playing && !dragging && !waiting)profile.frames.push(now-last);
+    frame=0;
+    if(profile && last && playing && !dragging && !waiting){
+      const ms=now-last,scene=t<4.55?'arrival':t<7.55?'santiago':t<9.73?'glass':t<12.02?'andes':t<14.4?'ridge':t<18.08?'travel':t<21.86?'beijing':t<25.4?'departure':'unfold';
+      profile.frames.push(ms);(profile.scenes[scene] ||= []).push(ms);
+    }
     const elapsed=last ? Math.min((now-last)/1000,.12) : 0;
     last=now;
     // Analytic critically damped spring: the camera has weight without overshoot.
@@ -110,10 +121,10 @@
     lookX=targetX+(dx+jx*elapsed)*decay;lookY=targetY+(dy+jy*elapsed)*decay;
     velocityX=(velocityX-omega*jx*elapsed)*decay;velocityY=(velocityY-omega*jy*elapsed)*decay;
     if (playing && !dragging && !waiting) t=Math.min(duration,t+elapsed);
-    if (t>=duration && playing && !dragging) {draw();finish(false);return;}
     draw();
-    if (playing || dragging || waiting || Math.abs(targetX-lookX)+Math.abs(targetY-lookY)+Math.abs(velocityX)+Math.abs(velocityY)>.003) frame=requestAnimationFrame(tick);
-    else frame=0;
+    if(waiting)return; // image completion/error will wake the clock; no busy RAF while stalled
+    if(t>=duration && playing && !dragging){finish(false);return;}
+    if (playing || dragging || Math.abs(targetX-lookX)+Math.abs(targetY-lookY)+Math.abs(velocityX)+Math.abs(velocityY)>.003) frame=requestAnimationFrame(tick);
   }
   function wake() {
     if (ready && !closed && !frame) {last=0;frame=requestAnimationFrame(tick);}
@@ -127,7 +138,7 @@
   }
   function seek(seconds) {
     t=Math.max(0,Math.min(seconds,duration));
-    last=0;draw();updateControls(true);wake();
+    last=0;updateControls(true);wake();
   }
   function size() {
     renderer?.resize(opening.clientWidth||innerWidth,opening.clientHeight||innerHeight,devicePixelRatio||1);
@@ -170,7 +181,8 @@
   window.addEventListener('hashchange',()=>finish(true),listen);
   document.addEventListener('visibilitychange',()=>{if(document.hidden) finish(true);},listen);
 
-  deadline=setTimeout(()=>finish(true),5500);
+  status.textContent='正在准备高清场景';opening.classList.add('is-waiting');
+  deadline=setTimeout(()=>finish(true),12000);
   try {
     renderer=window.ZTAtmosphere.create(canvas,wake);
     size();
@@ -178,7 +190,8 @@
       if(closed) return;
       clearTimeout(deadline);
       if(!ok){finish(true);return;}
-      ready=true;draw();wake();
+      status.textContent='';opening.classList.remove('is-waiting');
+      ready=true;draw();if(!waiting)wake();
     },()=>finish(true));
   } catch (_) {finish(true);}
 })();
