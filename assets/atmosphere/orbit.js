@@ -146,7 +146,15 @@ void main() {
       gl.viewport(0,0,canvas.width,canvas.height);
       gl.uniform2f(uniforms.resolution,canvas.width,canvas.height);
     }
-    function draw(context,width,height,cx,cy,radius,lat,lon,digital=0) {
+    let mounted=false,directFrame=false,shown=false,directFrames=0,copyFrames=0;
+    function mount(before){
+      if(!before?.parentNode||!canvas.style)return false;
+      canvas.className='flight-gpu-layer';canvas.hidden=true;canvas.setAttribute('aria-hidden','true');
+      before.parentNode.insertBefore(canvas,before);mounted=true;return true;
+    }
+    function beginFrame(){directFrame=false;}
+    function endFrame(){if(mounted&&shown!==directFrame){shown=directFrame;canvas.hidden=!shown;}}
+    function draw(context,width,height,cx,cy,radius,lat,lon,digital=0,direct=false) {
       if(!ready || lost || !alive) return false;
       gl.uniform2f(uniforms.centre,cx*pixelRatio,canvas.height-cy*pixelRatio);
       gl.uniform1f(uniforms.radius,radius*pixelRatio);
@@ -164,7 +172,8 @@ void main() {
         gl.enable(gl.SCISSOR_TEST);gl.scissor(left,bottom,right-left,top-bottom);
         gl.drawArrays(gl.TRIANGLES,0,3);gl.disable(gl.SCISSOR_TEST);
       }
-      // Copy only the visible rectangle, keeping the exact native-pixel mapping.
+      if(direct&&mounted){directFrame=true;directFrames++;return true;}
+      copyFrames++;
       if(right>left && top>bottom) {
         const sy=canvas.height-top,sw=right-left,sh=top-bottom;
         const sxScale=width/canvas.width,syScale=height/canvas.height;
@@ -173,11 +182,11 @@ void main() {
       return true;
     }
     function dispose() {
-      alive=false;sealed=true;ready=false;
+      alive=false;sealed=true;ready=false;if(mounted)canvas.remove();
       textures.forEach(t=>gl.deleteTexture(t));gl.deleteBuffer(buffer);gl.deleteProgram(program);
       gl.getExtension('WEBGL_lose_context')?.loseContext();canvas.width=canvas.height=1;
     }
-    return {load,seal,resize,draw,dispose,isReady:()=>ready&&!lost};
+    return {load,seal,resize,draw,dispose,mount,beginFrame,endFrame,canPresent:()=>mounted&&ready&&!lost,diagnostics:()=>({directOrbitFrames:directFrames,orbitCopyFrames:copyFrames}),isReady:()=>ready&&!lost};
   }
   global.ZTOrbitHD={create};
 })(window);

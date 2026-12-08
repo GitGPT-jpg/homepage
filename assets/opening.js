@@ -9,7 +9,7 @@
     return;
   }
 
-  const canvas=opening.querySelector('canvas');
+  const canvas=opening.querySelector('.flight-stage');
   const caption=opening.querySelector('.flight-caption');
   const pause=document.getElementById('flight-pause'), time=document.getElementById('flight-time');
   const skip=document.getElementById('opening-skip');
@@ -31,7 +31,7 @@
     const stats=values=>{const sorted=values.slice().sort((a,b)=>a-b);const pick=p=>sorted.length?+sorted[Math.min(sorted.length-1,Math.floor((sorted.length-1)*p))].toFixed(2):null;return {count:sorted.length,p50:pick(.5),p95:pick(.95),p99:pick(.99),max:pick(1)};};
     observer?.disconnect();
     const scenes=Object.fromEntries(Object.entries(profile.scenes).map(([name,frames])=>[name,stats(frames)]));
-    window.ZTFlightProfile={frameMs:stats(profile.frames),drawCpuMs:stats(profile.draws),scenes,rendering:renderer?.diagnostics?.()||null,waits:profile.waits.slice(),longTasks:profile.longTasks.slice(),firstFrameMs:profile.firstFrame===null?null:Math.round(profile.firstFrame-profile.started),elapsedMs:Math.round(performance.now()-profile.started),filmSeconds:t,completed:t>=duration&&!waiting,framesOver33ms:profile.frames.filter(x=>x>33.4).length};
+    window.ZTFlightProfile={frameMs:stats(profile.frames),drawCpuMs:stats(profile.draws),scenes,rendering:renderer?.diagnostics?.()||null,waits:profile.waits.slice(),longTasks:profile.longTasks.slice(),firstFrameMs:profile.firstFrame===null?null:Math.round(profile.firstFrame-profile.started),elapsedMs:Math.round(performance.now()-profile.started),filmSeconds:t,completed:t>=duration&&!waiting,framesOver33ms:profile.frames.filter(x=>x>33.4).length,budget:{samples:profile.frames.length,at60:profile.frames.filter(x=>x<=17.2).length,at120:profile.frames.filter(x=>x<=8.7).length,effectiveFps:profile.frames.length?+(1000*profile.frames.length/profile.frames.reduce((a,b)=>a+b,0)).toFixed(1):null}};
     console.info('Flight profile',window.ZTFlightProfile);
   }
   time.max=duration;
@@ -109,7 +109,7 @@
       waitStart=0;waiting=false;clearTimeout(deadline);status.textContent='';opening.classList.remove('is-waiting');
     }
     const begin=profile?performance.now():0;
-    renderer.render(t,lookX,lookY);
+    renderer.render(t,lookX,lookY,playing||dragging||Math.abs(velocityX)+Math.abs(velocityY)>.003);
     updateCaption();
     if(profile){profile.draws.push(performance.now()-begin);if(profile.firstFrame===null)profile.firstFrame=begin;}
     updateControls();

@@ -70,7 +70,7 @@
   }
 
   function create(canvas, onImageReady) {
-    const ctx = canvas.getContext('2d', {alpha:false});
+    const ctx = canvas.getContext('2d', {alpha:true});
     if (!ctx) throw new Error('Canvas unavailable');
     const incoming = document.createElement('canvas');
     const inc = incoming.getContext('2d');
@@ -82,6 +82,9 @@
     let orbit = null, finale = null;
     try { orbit = global.ZTOrbitHD?.create(onImageReady); } catch (_) { /* The 4K orthographic plates remain available. */ }
     finale = global.ZTUnfold?.create();
+    const photo=global.ZTPhotos?.create(canvas);
+    orbit?.mount?.(canvas);finale?.mount?.(canvas);
+    let renderQuality='medium',canvasPhotoFrames=0;
     const enhanced = file => 'hd/'+file.replace('.webp','-hd.webp');
     const imageFor = file => images.get(enhanced(file)) || images.get(file);
     function planesFor(name) {
@@ -191,7 +194,7 @@
       warmScenes();warmRegion('santiago',4);warmRegion('beijing',25);
       load('earth-east.webp',20);
       if(!saver)load('hd/earth-east-4k.webp',24);
-      load(saver?'earth-turn-small.webp':'earth-turn.webp',17);
+      if(saver)load('earth-turn-small.webp',17);
       load('mist.webp',9);
       details=loadDetail();
       const orbitLoad=!saver&&orbit?orbit.load().catch(()=>false):Promise.resolve(false);
@@ -201,7 +204,7 @@
       await Promise.race([Promise.allSettled([first,high,orbitLoad]),
         new Promise(resolve=>{releasePreflight=resolve;preflightTimer=setTimeout(resolve,6500);})]);
       clearTimeout(preflightTimer);orbit?.seal?.();
-      if(!saver && !orbit?.isReady())load('hd/earth-turn-hd.webp',16);
+      if(!saver && !orbit?.isReady()){load('earth-turn.webp',16);load('hd/earth-turn-hd.webp',17);}
       if(!images.has('earth-west.webp') && !images.has('hd/earth-west-4k.webp') && !orbit?.isReady()) {
         await Promise.allSettled([first,high]);
       }
@@ -222,12 +225,17 @@
         el.width = Math.max(1,Math.round(w*density));
         el.height = Math.max(1,Math.round(h*density));
         c.setTransform(el.width/w,0,0,el.height/h,0,0);
-        c.imageSmoothingEnabled=true; c.imageSmoothingQuality='high';
+        c.imageSmoothingEnabled=true; c.imageSmoothingQuality=renderQuality;
+      }
+      if(canvas.parentElement?.style){
+        const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+w+' '+h+'"><rect width="100%" height="100%" fill="'+space+'"/>'+stars.map(([x,y,light,size])=>'<rect x="'+(x*w).toFixed(2)+'" y="'+(y*h).toFixed(2)+'" width="'+(.55+size*.57).toFixed(2)+'" height="'+(.55+size*.57).toFixed(2)+'" fill="#c1d1df" opacity="'+(.14+.4*light).toFixed(3)+'"/>').join('')+'</svg>';
+        canvas.parentElement.style.backgroundImage='url("data:image/svg+xml,'+encodeURIComponent(svg)+'")';
       }
       if (details) warmScenes();
     }
 
-    function background(c,t) {
+    function background(c,t,direct=false) {
+      if(direct){c.clearRect(0,0,w,h);return;}
       c.fillStyle=space; c.fillRect(0,0,w,h);
       c.fillStyle='#c1d1df';
       for (const [x,y,light,size] of stars) {
@@ -253,7 +261,6 @@
     }
 
     function earth(c,t,mode,anchor) {
-      background(c,t);
       const small=Math.min(w,h), big=Math.max(w,h);
       const nearest=navigator.connection?.saveData ? 88 : 17;
       const orbitSide=small*.96, groundSide=big*6371/nearest/.45*2;
@@ -291,8 +298,11 @@
         const km=mapLevels[i],size=side*.45*km/6371;
         if(size>=coverage*1.45 && imageFor(regionalFile(regional,km))) opaqueLevel=i;
       }
-      const realTime=opaqueLevel>=0 || orbit?.draw(c,w,h,cx,cy,side*.45,centre[0]-py*2.8*look,centre[1]+px*4.5*look);
+      const direct=c===ctx && opaqueLevel<0 && Boolean(orbit?.canPresent?.());
+      background(c,t,direct);
+      const realTime=opaqueLevel>=0 || orbit?.draw(c,w,h,cx,cy,side*.45,centre[0]-py*2.8*look,centre[1]+px*4.5*look,0,direct);
       if (!realTime) {
+      if(direct)background(c,t);
       if (p<=.00001 || p>=.99999 || !atlas) {
         if (!atlas && p>.00001 && p<.99999) {
           square(c,west,cx,cy,side); square(c,east,cx,cy,side,smooth(.32,.68,p));
@@ -371,6 +381,23 @@
     function point(cam,uv) {return {x:cam.x+cam.iw*cam.s*uv[0],y:cam.y+cam.ih*cam.s*uv[1]};}
     function landmark(name,t,uv) {return point(transform(name,t,name==='andes' ? .48 : .55),uv);}
 
+    function mistPlanes(t,name){
+      const tex=images.get('mist.webp');if(!tex)return [];
+      const m=Math.min(w,h),andes=name==='andes',base=andes ? .55 : name==='santiago' ? .62 : .74;
+      return [0,1].map(i=>({image:tex,mode:'mist',alpha:andes ? .32 : .16,x:w*(i*.70-.37)+Math.sin(t*(.17+i*.045)+i)*w*.12+px*m*.013,y:h*base-m*(.12+i*.055)+Math.sin(t*.28+i)*m*.01,width:w*(andes?1.22:1.06),height:m*(andes ? .29 : .20)}));
+    }
+    function photoPlanes(name,t){
+      const result=[],im=imageFor(name+'.webp');
+      if(hasPlanes(name)){
+        const info=planesFor(name),list=info.planes;
+        for(let i=0;i<list.length;i++){
+          if(i===list.length-1)result.push(...mistPlanes(t,name));
+          const p=list[i],image=images.get((info===hdSpec[name]?'hd/':'')+p.file),d=list.length===4?[.08,.3,.56,1][i]:[.08,.55,1][i],cam=transform(name,t,d);
+          result.push({image,x:cam.x+p.x*cam.s,y:cam.y+p.y*cam.s,width:(p.w||image.naturalWidth)*cam.s,height:(p.h||image.naturalHeight)*cam.s});
+        }
+      }else if(im){const cam=transform(name,t,.4);result.push({image:im,x:cam.x,y:cam.y,width:cam.iw*cam.s,height:cam.ih*cam.s});result.push(...mistPlanes(t,name));}
+      return result;
+    }
     function mist(c,t,name) {
       const tex=images.get('mist.webp');
       if (!tex) return;
@@ -486,9 +513,12 @@
       c.restore();
     }
 
-    function scenery(c,name,t,omitCrest=false) {
+    function scenery(c,name,t,omitCrest=false,present=false) {
       const im=imageFor(name+'.webp');
-      if (hasPlanes(name)) {
+      const direct=present&&c===ctx&&photo?.draw(photoPlanes(name,t));
+      if(direct)c.clearRect(0,0,w,h);
+      else if (hasPlanes(name)) {
+        canvasPhotoFrames++;
         const last=planesFor(name).planes.length-1;
         for (let i=0;i<=last;i++) {
           if (i===last) {
@@ -498,6 +528,7 @@
           layer(c,name,t,i);
         }
       } else if(im) {
+        canvasPhotoFrames++;
         const cam=transform(name,t,.4);
         c.drawImage(im,cam.x,cam.y,cam.iw*cam.s,cam.ih*cam.s);
         mist(c,t,name);
@@ -606,8 +637,9 @@
     function flight(t) {
       const name=temple();
       if (t>=25.4 && finale) {
-        background(ctx,t);
-        finale.draw(ctx,t,w,h,orbit,images.get('hd/earth-east-4k.webp') || images.get('earth-east.webp'));
+        const direct=Boolean(finale.canPresent?.(t));
+        background(ctx,t,direct);
+        finale.draw(ctx,t,w,h,orbit,images.get('hd/earth-east-4k.webp') || images.get('earth-east.webp'),direct);
         return;
       }
       if (t<3.02) {earth(ctx,t,'arrival');return;}
@@ -615,9 +647,9 @@
         earth(ctx,t,'arrival');buffer();scenery(inc,'santiago',t);
         lightFront(ctx,{x:w*.50,y:h*.48},smooth(3.02,4.55,t),.53);return;
       }
-      if (t<7.55) {scenery(ctx,'santiago',t);return;}
+      if (t<7.55) {scenery(ctx,'santiago',t,false,true);return;}
       if (t<9.73) {glassPass(t);return;}
-      if (t<12.02) {scenery(ctx,'andes',t);return;}
+      if (t<12.02) {scenery(ctx,'andes',t,false,true);return;}
       if (t<14.40) {riseOverRidge(t);return;}
       if (t<16.96) {earth(ctx,t,'travel');return;}
       if (t<18.08) {
@@ -626,7 +658,7 @@
         else scenery(ctx,name,t);
         cloudPass(u,{x:mix(w*.465,p.x,u),y:mix(h*.48,p.y,u)});return;
       }
-      if (t<21.86) {scenery(ctx,name,t);return;}
+      if (t<21.86) {scenery(ctx,name,t,false,true);return;}
       if (t<22.96) {
         const u=(t-21.86)/1.10,p=landmark(name,t,sites[name].gold);
         if(u<.5) scenery(ctx,name,t);
@@ -660,14 +692,18 @@
       return t<12.02 || orbit?.isReady() || images.has('earth-turn.webp') || images.has('earth-turn-small.webp') || images.has('earth-east.webp') || images.has('hd/earth-east-4k.webp');
     }
 
+    function present(t){
+      orbit?.beginFrame?.();finale?.beginFrame?.();photo?.beginFrame?.();
+      try{flight(t);}finally{orbit?.endFrame?.();finale?.endFrame?.();photo?.endFrame?.();}
+    }
     function preview() {
       const quality=orbit?.isReady()?3:images.has('hd/earth-west-4k.webp')?2:images.has('earth-west.webp')?1:0;
-      if(alive && quality>previewed){previewed=quality;flight(0);}
+      if(alive && quality>previewed){previewed=quality;present(0);}
     }
     return {ready,resize,preview,duration,beats,canRender,
-      diagnostics:()=>({pointCloud:finale?.diagnostics?.()||null,decodedImages:images.size,webglEarth:Boolean(orbit?.isReady())}),
-      render(t,x,y){ px=x;py=y;flight(clamp(t,0,duration)); },
-      dispose(){alive=false;clearTimeout(preflightTimer);releasePreflight?.();orbit?.dispose();finale?.dispose();
+      diagnostics:()=>({pointCloud:finale?.diagnostics?.()||null,photography:photo?.diagnostics?.()||null,canvasPhotoFrames,orbit:orbit?.diagnostics?.()||null,decodedImages:images.size,webglEarth:Boolean(orbit?.isReady())}),
+      render(t,x,y,animated=true){px=x;py=y;const quality=animated?'medium':'high';if(quality!==renderQuality){renderQuality=quality;ctx.imageSmoothingQuality=inc.imageSmoothingQuality=quality;}present(clamp(t,0,duration));},
+      dispose(){alive=false;clearTimeout(preflightTimer);releasePreflight?.();orbit?.dispose();finale?.dispose();photo?.dispose();
         for(const job of [...queue,...active]){job.resolve(false);if(job.image){job.image.onload=job.image.onerror=null;job.image.removeAttribute('src');}}
         queue.length=0;active.clear();jobs.clear();images.clear();loads.clear();incoming.width=incoming.height=1;}
     };

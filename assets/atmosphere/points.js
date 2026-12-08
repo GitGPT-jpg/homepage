@@ -47,7 +47,10 @@ void main(){
     const canvas=document.createElement('canvas');
     const gl=canvas.getContext('webgl2',{alpha:true,premultipliedAlpha:true,depth:false,stencil:false,antialias:false,powerPreference:'high-performance'});
     if(!gl)return null;
-    let alive=true,lost=false,count=0;
+    let alive=true,lost=false,count=0,mounted=false,directFrame=false,shown=false,directFrames=0,copyFrames=0;
+    function mount(before){if(!before?.parentNode||!canvas.style)return false;canvas.className='flight-gpu-layer';canvas.hidden=true;canvas.setAttribute('aria-hidden','true');before.parentNode.insertBefore(canvas,before);mounted=true;return true;}
+    function beginFrame(){directFrame=false;}
+    function endFrame(){if(mounted&&shown!==directFrame){shown=directFrame;canvas.hidden=!shown;}}
     function compile(type,source){
       const s=gl.createShader(type);gl.shaderSource(s,source);gl.compileShader(s);
       if(!gl.getShaderParameter(s,gl.COMPILE_STATUS)){const error=gl.getShaderInfoLog(s);gl.deleteShader(s);throw new Error(error);}
@@ -92,15 +95,16 @@ void main(){
       gl.uniform2f(u.flatten,s.flattenVisibility,s.sphereDot);
       gl.clear(gl.COLOR_BUFFER_BIT);gl.drawArrays(gl.POINTS,0,count);
       if(gl.isContextLost())return false;
-      c.drawImage(canvas,0,0,s.w,s.h);
+      if(s.direct&&mounted){directFrame=true;directFrames++;const opacity=String(s.alpha??1);if(canvas.style.opacity!==opacity)canvas.style.opacity=opacity;return true;}
+      copyFrames++;c.drawImage(canvas,0,0,s.w,s.h);
       return true;
     }
     function dispose(){
       if(!alive)return;
-      alive=false;count=0;gl.deleteVertexArray(vao);gl.deleteBuffer(buffer);gl.deleteProgram(program);
+      alive=false;count=0;if(mounted)canvas.remove();gl.deleteVertexArray(vao);gl.deleteBuffer(buffer);gl.deleteProgram(program);
       gl.getExtension('WEBGL_lose_context')?.loseContext();canvas.width=canvas.height=1;
     }
-    return {prepare,draw,dispose};
+    return {prepare,draw,dispose,mount,beginFrame,endFrame,canPresent:()=>mounted&&!lost&&alive&&count>0,diagnostics:()=>({directPointFrames:directFrames,pointCopyFrames:copyFrames})};
   }
   global.ZTPoints={create};
 })(window);

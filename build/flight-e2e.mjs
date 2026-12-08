@@ -90,20 +90,24 @@ async function seekChecks(root,viewport,dpr,name){
       await page.waitForFunction(()=>!document.querySelector('#opening')?.classList.contains('is-waiting'));
       await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
       const actual=await page.evaluate(()=>{
-        const canvas=document.querySelector('.flight-stage'),small=document.createElement('canvas');
-        small.width=small.height=32;
-        const c=small.getContext('2d',{willReadFrequently:true});
-        c.drawImage(canvas,0,0,32,32);
-        const pixels=c.getImageData(0,0,32,32).data;
-        let bright=0;for(let i=0;i<pixels.length;i+=4)if(pixels[i]+pixels[i+1]+pixels[i+2]>100)bright++;
-        const caption=document.querySelector('.flight-caption');
-        return {width:canvas.width,height:canvas.height,bright,title:caption.querySelector('strong').textContent,show:caption.classList.contains('show'),brush:caption.querySelector('strong').classList.contains('flight-brush-title'),font:getComputedStyle(caption.querySelector('strong')).fontFamily,overflow:caption.querySelector('strong').getBoundingClientRect().right>innerWidth+2};
+        const canvas=document.querySelector('.flight-stage'),caption=document.querySelector('.flight-caption');
+        return {width:canvas.width,height:canvas.height,title:caption.querySelector('strong').textContent,show:caption.classList.contains('show'),brush:caption.querySelector('strong').classList.contains('flight-brush-title'),font:getComputedStyle(caption.querySelector('strong')).fontFamily,overflow:caption.querySelector('strong').getBoundingClientRect().right>innerWidth+2,photo:!!document.querySelector('.flight-photo-layer:not([hidden])'),gpu:document.querySelectorAll('.flight-gpu-layer:not([hidden])').length};
       });
       assert.equal(actual.width,Math.round(viewport.width*dpr));
       assert.equal(actual.height,Math.round(viewport.height*dpr));
-      assert(actual.bright>5,'blank frame at '+t);
       if(title){assert(actual.show);assert.equal(actual.title,title);assert(actual.brush,'brush title must be displayed');assert(actual.font.includes('FlightYuWeiLocal')&&actual.font.includes('FlightBrushFallback'));await page.evaluate(async title=>{await document.fonts.load('400 64px FlightBrushFallback',title);if(!document.fonts.check('400 64px FlightBrushFallback',title))throw Error('embedded brush subset not loaded');},title);assert(!actual.overflow,'title overflows at '+t);}
-      await page.screenshot({path:resolve(out,name+'-'+String(t).replace('.','_')+'.png')});
+      const shot=await page.screenshot({path:resolve(out,name+'-'+String(t).replace('.','_')+'.png')});
+      const bright=await page.evaluate(async encoded=>{
+        const im=new Image();im.src='data:image/png;base64,'+encoded;await im.decode();
+        const small=document.createElement('canvas');small.width=small.height=32;
+        const c=small.getContext('2d',{willReadFrequently:true});c.drawImage(im,0,0,32,32);
+        const pixels=c.getImageData(0,0,32,32).data;let n=0;
+        for(let i=0;i<pixels.length;i+=4)if(pixels[i]+pixels[i+1]+pixels[i+2]>100)n++;
+        return n;
+      },shot.toString('base64'));
+      assert(bright>5,'blank composited frame at '+t);
+      if([5.5,10.7,19.5].includes(t))assert(actual.photo,'compositor photo plane not active');
+      if(t===30.3)assert(actual.gpu>0,'direct GPU presentation not active');
       console.log(name,t,actual);
     }
     await page.locator('#opening-skip').click();
@@ -119,6 +123,8 @@ if(process.argv[2]){
 }
 const candidate=await fullPlayback(root,'candidate');
 assert(candidate.internal?.rendering?.pointCloud?.gpuFrames>0,'real browser must execute the accelerated point renderer, not silently fall back');
+assert(candidate.internal.rendering.pointCloud.directPointFrames>0,'GPU points must be presented directly');
+assert(candidate.internal.rendering.photography.directPhotoFrames>0,'native photo compositor must run');
 await seekChecks(root,{width:1440,height:900},2,'desktop');
 await seekChecks(root,{width:390,height:844},3,'mobile');
 writeFileSync(resolve(out,'comparison.json'),JSON.stringify({baseline,candidate},null,2));

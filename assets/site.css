@@ -491,3 +491,13 @@ html.ready .intro{opacity:1;transform:none;visibility:visible}
 .flight-caption::before{height:1px;width:clamp(38px,4vw,76px);background:linear-gradient(90deg,#e4d2ab,rgba(228,210,171,.15));margin-bottom:12px}
 .flight-caption small{color:#e5dac6;font-size:clamp(10px,1vw,15px);letter-spacing:.25em}
 @media(max-width:600px){.flight-caption strong.flight-brush-title{font-size:clamp(37px,17vw,71px);letter-spacing:.015em}.flight-caption[data-scene="beijing"] strong.flight-brush-title,.flight-caption[data-scene="digital"] strong.flight-brush-title{font-size:clamp(56px,23vw,94px);letter-spacing:.02em}.flight-caption small{font-size:10px;letter-spacing:.12em}}
+
+/* Native compositor layers: full intrinsic image size and GPU direct presentation. */
+html.is-opening .opening{background-size:100% 100%;background-position:center;background-repeat:no-repeat}
+.flight-gpu-layer,.flight-photo-layer{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:hidden}
+.flight-gpu-layer[hidden],.flight-photo-layer[hidden]{display:none}
+.flight-photo-layer{isolation:isolate;contain:layout paint style}
+.flight-photo-plane{position:absolute;left:0;top:0;max-width:none;max-height:none;transform-origin:0 0;will-change:transform;pointer-events:none;user-select:none}
+.flight-photo-mist{mix-blend-mode:screen}
+.flight-stage{z-index:1}
+.flight-caption,.flight-controls,.flight-status{z-index:2}

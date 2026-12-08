@@ -35,7 +35,7 @@
       try{gpuReady=Boolean(gpu?.prepare(points));}catch(_){gpuReady=false;}
       return true;
     }
-    function draw(c,t,w,h,orbit,fallback) {
+    function draw(c,t,w,h,orbit,fallback,direct=false) {
       const radius=Math.min(w,h)*.432, cx=w*.5,cy=h*.49;
       const digit=smooth(25.65,27.45,t), rotate=smooth(27.5,28.65,t);
       const unfold=smooth(28.65,31.8,t),handoff=smooth(31.8,32.6,t);
@@ -90,7 +90,7 @@
       // Canvas is used only when WebGL2 initialization or context fails.
       let rendered=false;
       if(gpuReady && c.canvas) {
-        try{rendered=gpu.draw(c,{w,h,pixelWidth:c.canvas.width,pixelHeight:c.canvas.height,cx,cy,radius,lonRad,sinLatitude,cosLatitude,unfold,centreX,R,mapY:rect.top+cam.y*cam.k+cam.ay,mapK:cam.k,flattenVisibility,sphereDot});}
+        try{rendered=gpu.draw(c,{w,h,pixelWidth:c.canvas.width,pixelHeight:c.canvas.height,cx,cy,radius,lonRad,sinLatitude,cosLatitude,unfold,centreX,R,mapY:rect.top+cam.y*cam.k+cam.ay,mapK:cam.k,flattenVisibility,sphereDot,direct,alpha:digit*(1-handoff)});}
         catch(_){rendered=false;}
         if(!rendered)gpuReady=false;
       }
@@ -129,7 +129,7 @@
         c.restore();
       }
     }
-    return {draw,prepare,invalidate,diagnostics:()=>({backend:gpuReady?'webgl2-points':'canvas-paths',pointCount:points.length,gpuFrames,cpuFrames}),dispose(){invalidate();gpu?.dispose();}};
+    return {draw,prepare,invalidate,mount:before=>gpu?.mount?.(before),beginFrame:()=>gpu?.beginFrame?.(),endFrame:()=>gpu?.endFrame?.(),canPresent:t=>t>=27.45&&t<32.6&&gpuReady&&Boolean(gpu?.canPresent?.()),diagnostics:()=>({backend:gpuReady?'webgl2-points':'canvas-paths',pointCount:points.length,gpuFrames,cpuFrames,...gpu?.diagnostics?.()}),dispose(){invalidate();gpu?.dispose();}};
   }
   global.ZTUnfold={create};
 })(window);
