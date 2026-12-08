@@ -18,7 +18,7 @@ jobs:
           path: candidate
       - uses: actions/checkout@v4
         with:
-          ref: d738c0a74c36e73af31177fb2fdbfebc6cf97b83
+          ref: 86e89fa4bcf1d9a97f7867c4d4b95586d2c46b7d
           persist-credentials: false
           path: baseline
       - uses: actions/setup-node@v4
@@ -35,6 +35,7 @@ jobs:
           node --check assets/atmosphere/titles.js
           node --check assets/atmosphere/photos.js
           node --check assets/atmosphere/perf-gate.js
+          node --check assets/atmosphere/gpu-timer.js
           node --check assets/map.js
           node --test
       - name: Install browser test runtime

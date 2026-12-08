@@ -42,7 +42,7 @@
       const hasData=prepare();
       // Preserve the photographed sphere until the digital surface has taken over.
       if(digit<1 || !hasData) {
-        const didDraw=orbit?.draw(c,w,h,cx,cy,radius,39.8837,116.4066,hasData?digit:0);
+        const didDraw=orbit?.draw(c,w,h,cx,cy,radius,39.8837,116.4066,hasData?digit:0,direct&&Boolean(orbit?.canPresent?.()));
         if(!didDraw && fallback) {
           c.save();c.globalAlpha=hasData?1-digit:1;
           c.drawImage(fallback,cx-radius/.9,cy-radius/.9,radius/.45,radius/.45);c.restore();
@@ -90,7 +90,7 @@
       // Canvas is used only when WebGL2 initialization or context fails.
       let rendered=false;
       if(gpuReady && c.canvas) {
-        try{rendered=gpu.draw(c,{w,h,pixelWidth:c.canvas.width,pixelHeight:c.canvas.height,cx,cy,radius,lonRad,sinLatitude,cosLatitude,unfold,centreX,R,mapY:rect.top+cam.y*cam.k+cam.ay,mapK:cam.k,flattenVisibility,sphereDot,direct,alpha:digit*(1-handoff)});}
+        try{rendered=gpu.draw(c,{w,h,pixelWidth:c.canvas.width,pixelHeight:c.canvas.height,cx,cy,radius,lonRad,sinLatitude,cosLatitude,unfold,centreX,R,mapY:rect.top+cam.y*cam.k+cam.ay,mapK:cam.k,flattenVisibility,sphereDot,direct:direct&&(digit>=1||Boolean(orbit?.canPresent?.())),alpha:digit*(1-handoff)});}
         catch(_){rendered=false;}
         if(!rendered)gpuReady=false;
       }
@@ -129,7 +129,7 @@
         c.restore();
       }
     }
-    return {draw,prepare,invalidate,mount:before=>gpu?.mount?.(before),beginFrame:()=>gpu?.beginFrame?.(),endFrame:()=>gpu?.endFrame?.(),canPresent:t=>t>=27.45&&t<32.6&&gpuReady&&Boolean(gpu?.canPresent?.()),diagnostics:()=>({backend:gpuReady?'webgl2-points':'canvas-paths',pointCount:points.length,gpuFrames,cpuFrames,...gpu?.diagnostics?.()}),dispose(){invalidate();gpu?.dispose();}};
+    return {draw,prepare,invalidate,mount:before=>gpu?.mount?.(before),beginFrame:()=>gpu?.beginFrame?.(),endFrame:()=>gpu?.endFrame?.(),canPresent:t=>t>=25.65&&t<32.6&&gpuReady&&Boolean(gpu?.canPresent?.()),diagnostics:()=>({backend:gpuReady?'webgl2-points':'canvas-paths',pointCount:points.length,gpuFrames,cpuFrames,...gpu?.diagnostics?.()}),dispose(){invalidate();gpu?.dispose();}};
   }
   global.ZTUnfold={create};
 })(window);

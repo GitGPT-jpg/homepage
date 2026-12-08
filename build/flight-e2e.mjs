@@ -131,6 +131,8 @@ assert(candidate.internal.rendering.pointCloud.directPointFrames>0,'GPU points m
 assert(candidate.internal.rendering.photography.directPhotoFrames>0,'native photo compositor must run');
 assert(candidate.internal.rendering.photography.nativeTransitions>0,'native masked transition must run');
 assert(candidate.internal.rendering.photography.regionalFrames>0,'native regional maps must run');
+assert(candidate.internal.rendering.coveredGlassFrames>0,'must exercise occlusion-aware glass composition');
+assert(candidate.internal.rendering.hiddenRidgeFrames>0,'must exercise transparent ridge culling');
 const repeats=Math.max(1,Math.min(5,Number(process.env.FLIGHT_REPEATS||1)));
 const trials=[candidate];
 for(let i=1;i<repeats;i++)trials.push(await fullPlayback(root,'candidate-'+(i+1)));

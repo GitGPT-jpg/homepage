@@ -22,7 +22,8 @@ void main() {
     float day=smoothstep(.04,.83,limb);
     float falloff=distance-1.;
     float blue=(.13*exp(-falloff/.0042)+.04*exp(-falloff/.013))*day;
-    float amber=exp(-falloff/.0028)*exp(-pow((limb-.045)/.17,2.))*smoothstep(-.6,.25,p.y);
+    float haloAngle=(limb-.045)/.17;
+    float amber=exp(-falloff/.0028)*exp(-haloAngle*haloAngle)*smoothstep(-.6,.25,p.y);
     vec3 halo=blue*vec3(.32,.65,1.)+amber*vec3(.40,.16,.035);
     float alpha=clamp(max(halo.r,max(halo.g,halo.b))*3.,0.,1.)*(1.-digital);
     color=vec4(halo*alpha,alpha);
@@ -54,10 +55,12 @@ void main() {
   vec3 earth=mix(daytime,cloudy,clamp(clouds,0.,.94));
   earth+=(1.-day)*(surface*.07+vec3(.009,.016,.029));
   earth+=(1.-day)*(1.-.8*clouds)*pow(clamp((lights-.03)/.97,0.,1.),.76)*vec3(1.14,.77,.41);
-  float twilight=exp(-pow((facing-.025)/.15,2.));
+  float twilightAngle=(facing-.025)/.15;
+  float twilight=exp(-twilightAngle*twilightAngle);
   earth+=twilight*(.4+.6*clouds)*vec3(.051,.024,.015);
   earth+=pow(1.-z,4.6)*(.035+.35*smoothstep(.01,.75,facing))*vec3(.33,.65,.96);
-  earth+=exp(-pow((1.-distance)/.006,2.))*twilight*smoothstep(-.6,.25,p.y)*vec3(.58,.26,.055);
+  float rim=(1.-distance)/.006;
+  earth+=exp(-rim*rim)*twilight*smoothstep(-.6,.25,p.y)*vec3(.58,.26,.055);
   float luminance=dot(earth,vec3(.2126,.7152,.0722));
   earth=mix(earth,luminance*vec3(.50,.78,1.1),digital*.85);
   float alpha=(1.-smoothstep(1.-aa,1.+aa,distance))*(1.-digital);
@@ -149,6 +152,7 @@ void main() {
       gl.uniform2f(uniforms.resolution,canvas.width,canvas.height);
     }
     let mounted=false,directFrame=false,shown=false,directFrames=0,copyFrames=0;
+    const timer=global.ZTFlightGpuTimer?.create(gl,'orbit');
     function mount(before){
       if(!before?.parentNode||!canvas.style)return false;
       canvas.className='flight-gpu-layer';canvas.hidden=true;canvas.setAttribute('aria-hidden','true');
@@ -169,11 +173,13 @@ void main() {
       const right=Math.min(canvas.width,Math.ceil((cx+margin)*pixelRatio));
       const bottom=Math.max(0,Math.floor(canvas.height-(cy+margin)*pixelRatio));
       const top=Math.min(canvas.height,Math.ceil(canvas.height-(cy-margin)*pixelRatio));
+      timer?.begin();
       gl.disable(gl.SCISSOR_TEST);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);
       if(right>left && top>bottom) {
         gl.enable(gl.SCISSOR_TEST);gl.scissor(left,bottom,right-left,top-bottom);
         gl.drawArrays(gl.TRIANGLES,0,3);gl.disable(gl.SCISSOR_TEST);
       }
+      timer?.end();
       if(direct&&mounted){directFrame=true;directFrames++;return true;}
       copyFrames++;
       if(right>left && top>bottom) {
@@ -188,10 +194,10 @@ void main() {
     }
     function dispose() {
       alive=false;sealed=true;ready=false;if(mounted)canvas.remove();
-      textures.forEach(t=>gl.deleteTexture(t));gl.deleteBuffer(buffer);gl.deleteProgram(program);
+      timer?.dispose();textures.forEach(t=>gl.deleteTexture(t));gl.deleteBuffer(buffer);gl.deleteProgram(program);
       gl.getExtension('WEBGL_lose_context')?.loseContext();canvas.width=canvas.height=1;
     }
-    return {load,seal,resize,draw,dispose,mount,beginFrame,endFrame,canPresent:()=>mounted&&ready&&!lost,diagnostics:()=>({directOrbitFrames:directFrames,orbitCopyFrames:copyFrames,gpuRenderer:rendererInfo()}),isReady:()=>ready&&!lost};
+    return {load,seal,resize,draw,dispose,mount,beginFrame,endFrame,canPresent:()=>mounted&&ready&&!lost,diagnostics:()=>({directOrbitFrames:directFrames,orbitCopyFrames:copyFrames,gpuRenderer:rendererInfo(),gpuTiming:timer?.report()||null}),isReady:()=>ready&&!lost};
   }
   global.ZTOrbitHD={create};
 })(window);

@@ -509,3 +509,7 @@ html.is-opening .opening{background-size:100% 100%;background-position:center;ba
 /* Only visible in opt-in performance diagnostics after playback. */
 .flight-profile-report{position:fixed;right:12px;bottom:12px;z-index:80;max-width:min(440px,calc(100vw - 24px));background:#101820f5;color:#ece7db;border:1px solid #667581;border-radius:8px;padding:10px 14px;font:12px/1.6 system-ui,sans-serif}
 .flight-profile-report summary{cursor:pointer;font-weight:600}.flight-profile-report p{margin:6px 0}.flight-profile-report button{padding:6px 10px;background:transparent;border:1px solid #a4aab0;color:inherit;border-radius:4px;cursor:pointer}.flight-profile-report textarea{display:block;width:100%;height:100px}
+
+/* Scene camera transforms now operate on source planes rather than enlarging a
+   full viewport intermediate. Confine group paint to the final view. */
+.flight-photo-group{overflow:hidden;contain:paint;will-change:opacity}

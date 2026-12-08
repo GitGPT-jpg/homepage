@@ -48,6 +48,7 @@ void main(){
     const gl=canvas.getContext('webgl2',{alpha:true,premultipliedAlpha:true,depth:false,stencil:false,antialias:false,powerPreference:'high-performance'});
     if(!gl)return null;
     let alive=true,lost=false,count=0,mounted=false,directFrame=false,shown=false,directFrames=0,copyFrames=0;
+    const timer=global.ZTFlightGpuTimer?.create(gl,'points');
     function mount(before){if(!before?.parentNode||!canvas.style)return false;canvas.className='flight-gpu-layer';canvas.hidden=true;canvas.setAttribute('aria-hidden','true');before.parentNode.insertBefore(canvas,before);mounted=true;return true;}
     function beginFrame(){directFrame=false;}
     function endFrame(){if(mounted&&shown!==directFrame){shown=directFrame;canvas.hidden=!shown;}}
@@ -93,7 +94,7 @@ void main(){
       gl.uniform4f(u.phase,s.unfold,0,0,0);
       gl.uniform4f(u.mapping,s.centreX,s.R,s.mapY,s.mapK);
       gl.uniform2f(u.flatten,s.flattenVisibility,s.sphereDot);
-      gl.clear(gl.COLOR_BUFFER_BIT);gl.drawArrays(gl.POINTS,0,count);
+      timer?.begin();gl.clear(gl.COLOR_BUFFER_BIT);gl.drawArrays(gl.POINTS,0,count);timer?.end();
       if(gl.isContextLost())return false;
       if(s.direct&&mounted){directFrame=true;directFrames++;const opacity=String(s.alpha??1);if(canvas.style.opacity!==opacity)canvas.style.opacity=opacity;return true;}
       copyFrames++;c.drawImage(canvas,0,0,s.w,s.h);
@@ -101,10 +102,10 @@ void main(){
     }
     function dispose(){
       if(!alive)return;
-      alive=false;count=0;if(mounted)canvas.remove();gl.deleteVertexArray(vao);gl.deleteBuffer(buffer);gl.deleteProgram(program);
+      timer?.dispose();alive=false;count=0;if(mounted)canvas.remove();gl.deleteVertexArray(vao);gl.deleteBuffer(buffer);gl.deleteProgram(program);
       gl.getExtension('WEBGL_lose_context')?.loseContext();canvas.width=canvas.height=1;
     }
-    return {prepare,draw,dispose,mount,beginFrame,endFrame,canPresent:()=>mounted&&!lost&&alive&&count>0,diagnostics:()=>({directPointFrames:directFrames,pointCopyFrames:copyFrames})};
+    return {prepare,draw,dispose,mount,beginFrame,endFrame,canPresent:()=>mounted&&!lost&&alive&&count>0,diagnostics:()=>({directPointFrames:directFrames,pointCopyFrames:copyFrames,gpuTiming:timer?.report()||null})};
   }
   global.ZTPoints={create};
 })(window);

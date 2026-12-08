@@ -85,7 +85,7 @@
     orbit?.mount?.(canvas);
     const photo=global.ZTPhotos?.create(canvas);
     finale?.mount?.(canvas);
-    let renderQuality='medium',canvasPhotoFrames=0,preloadTimer=0;
+    let renderQuality='medium',canvasPhotoFrames=0,preloadTimer=0,coveredGlassFrames=0,hiddenRidgeFrames=0;
     const lockedScenes=new Map();
     const enhanced = file => 'hd/'+file.replace('.webp','-hd.webp');
     const imageFor = file => images.get(enhanced(file)) || images.get(file);
@@ -230,7 +230,7 @@
     function resize(width,height,dpr) {
       const nextDensity=Math.min(dpr || 1,3,Math.sqrt(((navigator.deviceMemory || 8) < 4 ? 8388608 : 16777216)/(width*height)));
       if(width===w && height===h && nextDensity===density && canvas.width===Math.round(width*nextDensity) && canvas.height===Math.round(height*nextDensity))return;
-      w=width;h=height;density=nextDensity;previewed=0;lockedScenes.clear();
+      w=width;h=height;density=nextDensity;previewed=0;lockedScenes.clear();photo?.resize?.(w,h);
       orbit?.resize(w,h,density);
       finale?.invalidate();
       for (const [el,c] of [[canvas,ctx],[incoming,inc]]) {
@@ -602,22 +602,25 @@
       const corners=verts.map(p=>({x:aimX+(p.x-pane.x)*zoom,y:aimY+(p.y-pane.y)*zoom}));
       const alpha=smooth(0,.42,u),clip='polygon('+corners.map(p=>p.x.toFixed(2)+'px '+p.y.toFixed(2)+'px').join(',')+')';
       lockScene('santiago');lockScene('andes');
-      const native=photo?.draw(photoPlanes('santiago',t),{key:'santiago',z:1,transform:'translate('+aimX+'px,'+aimY+'px) scale('+zoom+') translate('+(-pane.x)+'px,'+(-pane.y)+'px)'})&&photo.draw(photoPlanes('andes',t),{key:'andes',z:2,clip,opacity:alpha});
+      const covered=alpha>=1&&Boolean(global.ZTPhotos?.coversViewport(corners,w,h));
+      const city=covered?[]:global.ZTPhotos?.zoomPlanes(photoPlanes('santiago',t),pane,{x:aimX,y:aimY},zoom);
+      const mountain=photoPlanes('andes',t);
+      const native=photo&&mountain.length>0&&(covered||(city?.length>0&&photo.draw(city,{key:'santiago',z:1,transition:true})))&&photo.draw(mountain,{key:'andes',z:2,clip:covered?null:clip,opacity:alpha,transition:true});
+      if(native&&covered)coveredGlassFrames++;
       if(native){
         ctx.clearRect(0,0,w,h);
-        ctx.save();ctx.globalAlpha=1-alpha;ctx.translate(aimX,aimY);ctx.scale(zoom,zoom);ctx.translate(-pane.x,-pane.y);effects(ctx,'santiago',t);ctx.restore();
+        if(alpha<1){ctx.save();ctx.globalAlpha=1-alpha;ctx.translate(aimX,aimY);ctx.scale(zoom,zoom);ctx.translate(-pane.x,-pane.y);effects(ctx,'santiago',t);ctx.restore();}
       }else{
         ctx.save();ctx.translate(aimX,aimY);ctx.scale(zoom,zoom);ctx.translate(-pane.x,-pane.y);scenery(ctx,'santiago',t);ctx.restore();
         buffer();scenery(inc,'andes',t);
       }
-      ctx.save();ctx.beginPath();
-      corners.forEach((p,i)=>i ? ctx.lineTo(p.x,p.y) : ctx.moveTo(p.x,p.y));
-      ctx.closePath();ctx.clip();
-      ctx.globalAlpha=alpha;if(native)effects(ctx,'andes',t);else blit(ctx);
+      ctx.save();
+      if(!covered){ctx.beginPath();corners.forEach((p,i)=>i ? ctx.lineTo(p.x,p.y) : ctx.moveTo(p.x,p.y));ctx.closePath();ctx.clip();}
+      ctx.globalAlpha=alpha;if(alpha>0){if(native)effects(ctx,'andes',t);else blit(ctx);}
       const reflection=Math.sin(Math.PI*u)*(1-smooth(.30,.91,u));
-      ctx.fillStyle='rgba(99,145,177,'+(.32*reflection)+')';ctx.fillRect(0,0,w,h);
+      if(reflection>0){ctx.fillStyle='rgba(99,145,177,'+(.32*reflection)+')';ctx.fillRect(0,0,w,h);}
       // The last crossbars pass the lens before the reflection fills the frame.
-      for (let i=1;i<6;i++) {
+      for (let i=1;reflection>0&&i<6;i++) {
         const v=i/6;
         ctx.strokeStyle='rgba(39,54,70,'+(.47*reflection)+')';ctx.lineWidth=Math.max(.75,zoom*.80);
         ctx.beginPath();ctx.moveTo(mix(corners[0].x,corners[3].x,v),mix(corners[0].y,corners[3].y,v));
@@ -637,10 +640,12 @@
         earth(ctx,t,'travel');
         const feather=h*.21,edge=mix(-feather,h+feather,u);
         const mask=u<=0?'none':u>=1?'linear-gradient(transparent,transparent)':'linear-gradient(184deg,transparent '+(edge-feather).toFixed(2)+'px,black '+(edge+feather).toFixed(2)+'px)';
-        const behind=photo.draw(photoPlanes('andes',t,true),{key:'andes',z:2,mask});
-        const last=photoPlanes('andes',t).at(-1),crest=smooth(12.70,14.30,t),scale=1+.28*crest;
-        if(last)photo.draw([{...last,x:w*.45-.22*w*crest+scale*(last.x-w*.45),y:h*.45+.95*h*crest+scale*(last.y-h*.45),width:last.width*scale,height:last.height*scale}],{key:'ridge-crest',z:3});
-        if(behind){effects(ctx,'andes',t);const light=landmark('andes',t,[.70,.27]);glow(ctx,light.x,light.y,Math.min(w,h)*.126,Math.sin(Math.PI*u)*.42);return;}
+        const planes=photoPlanes('andes',t),last=planes.at(-1),crest=smooth(12.70,14.30,t),scale=1+.28*crest;
+        const behind=u>=1||photo.draw(planes.slice(0,-1),{key:'andes',z:2,mask});
+        if(u>=1)hiddenRidgeFrames++;
+        const front=last&&{...last,x:w*.45-.22*w*crest+scale*(last.x-w*.45),y:h*.45+.95*h*crest+scale*(last.y-h*.45),width:last.width*scale,height:last.height*scale};
+        if(front&&global.ZTPhotos?.intersectsViewport(front,w,h))photo.draw([front],{key:'ridge-crest',z:3});
+        if(behind){effects(ctx,'andes',t);if(u<1){const light=landmark('andes',t,[.70,.27]);glow(ctx,light.x,light.y,Math.min(w,h)*.126,Math.sin(Math.PI*u)*.42);}return;}
       }
       scenery(ctx,'andes',t,true);buffer();earth(inc,t,'travel');
       if (u>=1) blit(ctx);
@@ -679,7 +684,7 @@
     function flight(t) {
       const name=temple();
       if (t>=25.4 && finale) {
-        const direct=Boolean(finale.canPresent?.(t));
+        const direct=Boolean(finale.canPresent?.(t)||(t<27.45&&orbit?.canPresent?.()));
         background(ctx,t,direct);
         finale.draw(ctx,t,w,h,orbit,images.get('hd/earth-east-4k.webp') || images.get('earth-east.webp'),direct);
         return;
@@ -747,7 +752,7 @@
       if(alive && quality>previewed){previewed=quality;present(0);}
     }
     return {ready,resize,preview,duration,beats,canRender,
-      diagnostics:()=>({pointCloud:finale?.diagnostics?.()||null,photography:photo?.diagnostics?.()||null,canvasPhotoFrames,orbit:orbit?.diagnostics?.()||null,decodedImages:images.size,webglEarth:Boolean(orbit?.isReady())}),
+      diagnostics:()=>({pointCloud:finale?.diagnostics?.()||null,photography:photo?.diagnostics?.()||null,canvasPhotoFrames,coveredGlassFrames,hiddenRidgeFrames,orbit:orbit?.diagnostics?.()||null,decodedImages:images.size,webglEarth:Boolean(orbit?.isReady())}),
       render(t,x,y,animated=true){px=x;py=y;const quality=animated?'medium':'high';if(quality!==renderQuality){renderQuality=quality;ctx.imageSmoothingQuality=inc.imageSmoothingQuality=quality;}present(clamp(t,0,duration));},
       dispose(){alive=false;clearTimeout(preflightTimer);clearTimeout(preloadTimer);releasePreflight?.();orbit?.dispose();finale?.dispose();photo?.dispose();
         for(const job of [...queue,...active]){job.resolve(false);if(job.image){job.image.onload=job.image.onerror=null;job.image.removeAttribute('src');}}
