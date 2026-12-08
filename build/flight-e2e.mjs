@@ -140,6 +140,7 @@ async function orbitLightingCheck(root){
         if(!await orbit.load())throw Error('Earth textures did not load');
         orbit.seal();
         const canvas=document.querySelector('.flight-gpu-layer'),gl=canvas.getContext('webgl2');
+        const nativeCache=orbit.diagnostics().staticCache.supported;
         if(orbit.setLightingMode('lut')!=='lut')throw Error('lighting table unavailable');
         const views=[
           {name:'arrival',args:[w*.5,h*.49,235,-33.417,-70.607,0]},
@@ -147,7 +148,8 @@ async function orbitLightingCheck(root){
           {name:'digital',args:[w*.5,h*.49,235,39.8837,116.4066,.54]}
         ];
         const draw=(mode,args)=>{
-          orbit.setLightingMode(mode);orbit.beginFrame();orbit.draw(ctx,w,h,...args,true);orbit.endFrame();
+          orbit.setLightingMode(mode==='lut'?'lut':'analytic');orbit.setTextureAnisotropy(mode==='aniso4'?4:mode==='aniso8'?8:16);
+          orbit.beginFrame();orbit.draw(ctx,w,h,...args,true,mode==='cache');orbit.endFrame();
         };
         function image(mode,args){
           draw(mode,args);
@@ -171,16 +173,20 @@ async function orbitLightingCheck(root){
         }
         const report=[];
         for(const view of views){
-          const a=image('analytic',view.args),b=image('lut',view.args);
-          let total=0,max=0,beyond3=0,n=0;
-          for(let i=0;i<a.length;i++){if(i%4===3)continue;const d=Math.abs(a[i]-b[i]);total+=d;max=Math.max(max,d);beyond3+=Number(d>3);n++;}
-          const gpu={analytic:[],lut:[]};
-          for(let i=0;i<4;i++)for(const mode of (i%2?['lut','analytic']:['analytic','lut'])){
+          const a=image('analytic',view.args),modes=['lut','aniso4','aniso8',...(nativeCache?['cache']:[])],differences={};
+          for(const mode of modes){
+            const b=image(mode,view.args);let total=0,max=0,beyond3=0,n=0;
+            for(let i=0;i<a.length;i++){if(i%4===3)continue;const d=Math.abs(a[i]-b[i]);total+=d;max=Math.max(max,d);beyond3+=Number(d>3);n++;}
+            differences[mode]={meanAbsoluteRgb:total/n,maxRgb:max,fractionBeyond3:beyond3/n};
+          }
+          const gpu=Object.fromEntries(['analytic',...modes].map(m=>[m,[]]));
+          for(let i=0;i<4;i++)for(const mode of (i%2?[...modes,'analytic']:['analytic',...modes])){
+            if(mode==='cache')draw(mode,view.args);
             const ms=await measure(mode,view.args);if(Number.isFinite(ms)&&ms>0)gpu[mode].push(ms);
           }
-          report.push({scene:view.name,meanAbsoluteRgb:total/n,maxRgb:max,fractionBeyond3:beyond3/n,gpu});
+          report.push({scene:view.name,...differences.lut,differences,gpu});
         }
-        return {renderer:orbit.diagnostics().gpuRenderer,tableWidth:orbit.diagnostics().lightingTableWidth,views:report};
+        return {renderer:orbit.diagnostics().gpuRenderer,tableWidth:orbit.diagnostics().lightingTableWidth,staticCache:orbit.diagnostics().staticCache,maxAniso:orbit.diagnostics().maxAniso,views:report};
       }finally{orbit.dispose();}
     });
     writeFileSync(resolve(out,'orbit-lighting-comparison.json'),JSON.stringify(report,null,2));
@@ -189,6 +195,7 @@ async function orbitLightingCheck(root){
       assert(v.meanAbsoluteRgb<.5,'lighting mean RGB deviation: '+v.scene);
       assert(v.fractionBeyond3<.001,'lighting visible pixel deviations: '+v.scene);
       assert(v.maxRgb<=8,'lighting max RGB deviation: '+v.scene);
+      if(v.differences.cache){const c=v.differences.cache;assert(c.meanAbsoluteRgb<.5&&c.fractionBeyond3<.001&&c.maxRgb<=8,'native static cache image equivalence: '+v.scene);}
     }
   }finally{await b.close();await site.close();}
 }
@@ -206,6 +213,8 @@ assert(candidate.internal.rendering.photography.nativeTransitions>0,'native mask
 assert(candidate.internal.rendering.photography.regionalFrames>0,'native regional maps must run');
 assert(candidate.internal.rendering.coveredGlassFrames>0,'must exercise occlusion-aware glass composition');
 assert(candidate.internal.rendering.hiddenRidgeFrames>0,'must exercise transparent ridge culling');
+assert.equal(candidate.internal.rendering.orbit.lightingMode,'analytic','production lighting must use measured default');
+if(candidate.internal.rendering.orbit.staticCache.supported)assert(candidate.internal.rendering.orbit.staticCache.hits>0,'stationary Earth must reuse native pixels');
 const repeats=Math.max(1,Math.min(5,Number(process.env.FLIGHT_REPEATS||1)));
 const trials=[candidate];
 for(let i=1;i<repeats;i++)trials.push(await fullPlayback(root,'candidate-'+(i+1)));

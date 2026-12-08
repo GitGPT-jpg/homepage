@@ -42,7 +42,7 @@
       const hasData=prepare();
       // Preserve the photographed sphere until the digital surface has taken over.
       if(digit<1 || !hasData) {
-        const didDraw=orbit?.draw(c,w,h,cx,cy,radius,39.8837,116.4066,hasData?digit:0,direct&&Boolean(orbit?.canPresent?.()));
+        const didDraw=orbit?.draw(c,w,h,cx,cy,radius,39.8837,116.4066,hasData?digit:0,direct&&Boolean(orbit?.canPresent?.()),true);
         if(!didDraw && fallback) {
           c.save();c.globalAlpha=hasData?1-digit:1;
           c.drawImage(fallback,cx-radius/.9,cy-radius/.9,radius/.45,radius/.45);c.restore();

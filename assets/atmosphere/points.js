@@ -47,7 +47,7 @@ void main(){
     const canvas=document.createElement('canvas');
     const gl=canvas.getContext('webgl2',{alpha:true,premultipliedAlpha:true,depth:false,stencil:false,antialias:false,powerPreference:'high-performance'});
     if(!gl)return null;
-    let alive=true,lost=false,count=0,mounted=false,directFrame=false,shown=false,directFrames=0,copyFrames=0;
+    let alive=true,lost=false,count=0,mounted=false,directFrame=false,shown=false,directFrames=0,copyFrames=0,heldFrames=0,lastGeometry='';
     const timer=global.ZTFlightGpuTimer?.create(gl,'points');
     function mount(before){if(!before?.parentNode||!canvas.style)return false;canvas.className='flight-gpu-layer';canvas.hidden=true;canvas.setAttribute('aria-hidden','true');before.parentNode.insertBefore(canvas,before);mounted=true;return true;}
     function beginFrame(){directFrame=false;}
@@ -80,13 +80,16 @@ void main(){
       const attributes=new Float32Array(points.length*6);
       points.forEach((p,i)=>{const j=i*6;attributes[j]=p.lonRad;attributes[j+1]=p.sinLat;attributes[j+2]=p.cosLat;attributes[j+3]=p.y;attributes[j+4]=p.r;attributes[j+5]=p.a;});
       gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,attributes,gl.STATIC_DRAW);
-      count=points.length;
+      count=points.length;lastGeometry='';
       return gl.getError()===gl.NO_ERROR;
     }
     function draw(c,s){
       if(!alive||lost||!count)return false;
       const width=Math.max(1,Math.round(s.pixelWidth)),height=Math.max(1,Math.round(s.pixelHeight));
-      if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height;}
+      if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height;lastGeometry='';}
+      // The stationary digital globe changes only compositor opacity.
+      const key=[width,height,s.w,s.h,s.cx,s.cy,s.radius,s.lonRad,s.sinLatitude,s.cosLatitude,s.unfold,s.centreX,s.R,s.mapY,s.mapK,s.flattenVisibility,s.sphereDot].join('|');
+      if(s.direct&&mounted&&shown&&key===lastGeometry){directFrame=true;directFrames++;heldFrames++;const opacity=String(s.alpha??1);if(canvas.style.opacity!==opacity)canvas.style.opacity=opacity;return true;}
       gl.viewport(0,0,width,height);gl.useProgram(program);gl.bindVertexArray(vao);
       gl.uniform2f(u.view,s.w,s.h);gl.uniform2f(u.density,width/s.w,height/s.h);
       gl.uniform2f(u.centre,s.cx,s.cy);
@@ -96,8 +99,8 @@ void main(){
       gl.uniform2f(u.flatten,s.flattenVisibility,s.sphereDot);
       timer?.begin();gl.clear(gl.COLOR_BUFFER_BIT);gl.drawArrays(gl.POINTS,0,count);timer?.end();
       if(gl.isContextLost())return false;
-      if(s.direct&&mounted){directFrame=true;directFrames++;const opacity=String(s.alpha??1);if(canvas.style.opacity!==opacity)canvas.style.opacity=opacity;return true;}
-      copyFrames++;c.drawImage(canvas,0,0,s.w,s.h);
+      if(s.direct&&mounted){lastGeometry=key;directFrame=true;directFrames++;const opacity=String(s.alpha??1);if(canvas.style.opacity!==opacity)canvas.style.opacity=opacity;return true;}
+      lastGeometry='';copyFrames++;c.drawImage(canvas,0,0,s.w,s.h);
       return true;
     }
     function dispose(){
@@ -105,7 +108,7 @@ void main(){
       timer?.dispose();alive=false;count=0;if(mounted)canvas.remove();gl.deleteVertexArray(vao);gl.deleteBuffer(buffer);gl.deleteProgram(program);
       gl.getExtension('WEBGL_lose_context')?.loseContext();canvas.width=canvas.height=1;
     }
-    return {prepare,draw,dispose,mount,beginFrame,endFrame,canPresent:()=>mounted&&!lost&&alive&&count>0,diagnostics:()=>({directPointFrames:directFrames,pointCopyFrames:copyFrames,gpuTiming:timer?.report()||null})};
+    return {prepare,draw,dispose,mount,beginFrame,endFrame,canPresent:()=>mounted&&!lost&&alive&&count>0,diagnostics:()=>({directPointFrames:directFrames,pointCopyFrames:copyFrames,heldPointFrames:heldFrames,gpuTiming:timer?.report()||null})};
   }
   global.ZTPoints={create};
 })(window);

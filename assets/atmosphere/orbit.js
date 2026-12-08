@@ -17,7 +17,7 @@
     return out;
   }
   const vertex = `#version 300 es
-in vec2 position;
+layout(location=0) in vec2 position;
 void main() { gl_Position=vec4(position,0.,1.); }`;
   const fragment = `#version 300 es
 precision highp float;
@@ -102,12 +102,30 @@ void main() {
   color=vec4(earth*alpha,alpha);
 }`;
 
+  // Recolor the exact, premultiplied stationary Earth image. Native-resolution
+  // texelFetch avoids spatial resampling.
+  const cacheFragment=`#version 300 es
+precision highp float;
+uniform sampler2D cachedEarth;
+uniform vec2 centre;
+uniform float radius,digital;
+out vec4 color;
+void main(){
+  vec4 base=texelFetch(cachedEarth,ivec2(gl_FragCoord.xy),0);
+  vec2 p=(gl_FragCoord.xy-centre)/radius;
+  if(length(p)<=1.+1.2/radius&&digital>0.){
+    float luminance=dot(base.rgb,vec3(.2126,.7152,.0722));
+    base.rgb=mix(base.rgb,luminance*vec3(.50,.78,1.1),digital*.85);
+  }
+  color=base*(1.-digital);
+}`;
   function create(onReady,options={}) {
     const canvas=document.createElement('canvas');
     const gl=canvas.getContext('webgl2',{alpha:true,premultipliedAlpha:true,antialias:false,depth:false,stencil:false,powerPreference:'high-performance',preserveDrawingBuffer:options.preserveDrawingBuffer===true});
     if (!gl) return null;
     let alive=true, ready=false, lost=false, sealed=false, pixelRatio=1, logicalWidth=1;
     const textures=[],maximum=gl.getParameter(gl.MAX_TEXTURE_SIZE);
+    let cacheKey='',cacheHits=0,cacheMisses=0,cacheEnabled=options.cache!==false,cacheTexture=null,cacheFbo=null,cacheBytes=0,cacheProgram=null,cacheUniforms=null;
     function shader(type,source) {
       const s=gl.createShader(type);
       gl.shaderSource(s,source);gl.compileShader(s);
@@ -144,12 +162,61 @@ void main() {
     }
     gl.uniform1i(gl.getUniformLocation(program,'lightingMap'),3);
     function setLightingMode(mode){
-      lightingMode=mode==='analytic'||tableWidth<=1?'analytic':'lut';
+      const next=mode==='analytic'||tableWidth<=1?'analytic':'lut';
+      if(next!==lightingMode)cacheKey='';lightingMode=next;
       gl.uniform1f(uniforms.lightingWidth,lightingMode==='lut'?tableWidth:1);
       return lightingMode;
     }
-    setLightingMode(options.analytic?'analytic':'lut');
+    // Same-GPU A/B did not establish a LUT speedup. Keep analytic as default.
+    setLightingMode(options.lut?'lut':'analytic');
     const aniso=gl.getExtension('EXT_texture_filter_anisotropic');
+    const maxAniso=aniso?Math.min(16,gl.getParameter(aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT)):1;
+    let textureAniso=maxAniso;
+    function setTextureAnisotropy(value){
+      const next=Math.max(1,Math.min(maxAniso,Number(value)||maxAniso));
+      if(next===textureAniso)return next;
+      textureAniso=next;cacheKey='';
+      if(aniso)textures.forEach((tex,i)=>{gl.activeTexture(gl.TEXTURE0+i);gl.bindTexture(gl.TEXTURE_2D,tex);gl.texParameterf(gl.TEXTURE_2D,aniso.TEXTURE_MAX_ANISOTROPY_EXT,next);});
+      return next;
+    }
+    function releaseCache(){
+      cacheKey='';cacheBytes=0;
+      if(cacheFbo)gl.deleteFramebuffer(cacheFbo);
+      if(cacheTexture)gl.deleteTexture(cacheTexture);
+      cacheFbo=cacheTexture=null;
+    }
+    function allocateCache(){
+      releaseCache();
+      // Native half-float backing; hard 64 MiB ceiling and feature fallback.
+      const cw=canvas.width,ch=canvas.height;
+      if(!cacheEnabled||cw*ch*8>64*1024*1024||!gl.getExtension('EXT_color_buffer_float'))return;
+      try{
+        if(!cacheProgram){
+          const cp=gl.createProgram();
+          try{
+            for(const [type,src] of [[gl.VERTEX_SHADER,vertex],[gl.FRAGMENT_SHADER,cacheFragment]]){
+              const s=shader(type,src);gl.attachShader(cp,s);gl.deleteShader(s);
+            }
+            gl.linkProgram(cp);
+            if(!gl.getProgramParameter(cp,gl.LINK_STATUS))throw Error('static Earth cache shader');
+            cacheProgram=cp;
+          }catch(e){gl.deleteProgram(cp);throw e;}
+          cacheUniforms=Object.fromEntries(['cachedEarth','centre','radius','digital'].map(n=>[n,gl.getUniformLocation(cacheProgram,n)]));
+          gl.useProgram(cacheProgram);gl.uniform1i(cacheUniforms.cachedEarth,4);gl.useProgram(program);
+        }
+        cacheTexture=gl.createTexture();gl.activeTexture(gl.TEXTURE0+4);gl.bindTexture(gl.TEXTURE_2D,cacheTexture);
+        gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA16F,cw,ch,0,gl.RGBA,gl.HALF_FLOAT,null);
+        gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);
+        gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);
+        gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+        cacheFbo=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,cacheFbo);
+        gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,cacheTexture,0);
+        if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE||gl.getError()!==gl.NO_ERROR)throw Error('static Earth cache allocation');
+        cacheBytes=cw*ch*8;
+      }catch(_){releaseCache();}
+      finally{gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.useProgram(program);}
+    }
     canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();lost=true;ready=false;onReady?.();});
 
     async function decode(file) {
@@ -175,7 +242,7 @@ void main() {
       gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
       gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
       gl.generateMipmap(gl.TEXTURE_2D);
-      if(aniso) gl.texParameterf(gl.TEXTURE_2D,aniso.TEXTURE_MAX_ANISOTROPY_EXT,Math.min(16,gl.getParameter(aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
+      if(aniso) gl.texParameterf(gl.TEXTURE_2D,aniso.TEXTURE_MAX_ANISOTROPY_EXT,textureAniso);
       gl.uniform1i(gl.getUniformLocation(program,['surfaceMap','cloudMap','lightMap'][unit]),unit);
       return gl.getError()===gl.NO_ERROR;
     }
@@ -207,6 +274,7 @@ void main() {
       canvas.width=Math.max(1,Math.round(width*ratio));canvas.height=Math.max(1,Math.round(height*ratio));
       gl.viewport(0,0,canvas.width,canvas.height);
       gl.uniform2f(uniforms.resolution,canvas.width,canvas.height);
+      allocateCache();
     }
     let mounted=false,directFrame=false,shown=false,directFrames=0,copyFrames=0;
     const timer=global.ZTFlightGpuTimer?.create(gl,'orbit');
@@ -217,7 +285,7 @@ void main() {
     }
     function beginFrame(){directFrame=false;}
     function endFrame(){if(mounted&&shown!==directFrame){shown=directFrame;canvas.hidden=!shown;}}
-    function draw(context,width,height,cx,cy,radius,lat,lon,digital=0,direct=false) {
+    function draw(context,width,height,cx,cy,radius,lat,lon,digital=0,direct=false,stationary=false) {
       if(!ready || lost || !alive) return false;
       gl.uniform2f(uniforms.centre,cx*pixelRatio,canvas.height-cy*pixelRatio);
       gl.uniform1f(uniforms.radius,radius*pixelRatio);
@@ -231,11 +299,22 @@ void main() {
       const bottom=Math.max(0,Math.floor(canvas.height-(cy+margin)*pixelRatio));
       const top=Math.min(canvas.height,Math.ceil(canvas.height-(cy-margin)*pixelRatio));
       timer?.begin();
-      gl.disable(gl.SCISSOR_TEST);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);
-      if(right>left && top>bottom) {
-        gl.enable(gl.SCISSOR_TEST);gl.scissor(left,bottom,right-left,top-bottom);
-        gl.drawArrays(gl.TRIANGLES,0,3);gl.disable(gl.SCISSOR_TEST);
-      }
+      const visible=right>left&&top>bottom;
+      function clear(){gl.disable(gl.SCISSOR_TEST);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);}
+      function shade(){if(visible){gl.enable(gl.SCISSOR_TEST);gl.scissor(left,bottom,right-left,top-bottom);gl.drawArrays(gl.TRIANGLES,0,3);gl.disable(gl.SCISSOR_TEST);}}
+      const useCache=stationary&&direct&&cacheEnabled&&Boolean(cacheFbo)&&visible;
+      if(useCache){
+        const key=[cx,cy,radius,lat,lon,lightingMode,textureAniso].join('|');
+        if(cacheKey!==key){
+          gl.bindFramebuffer(gl.FRAMEBUFFER,cacheFbo);gl.uniform1f(uniforms.digital,0);
+          clear();shade();gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+          cacheKey=key;cacheMisses++;
+        }else cacheHits++;
+        clear();gl.useProgram(cacheProgram);
+        gl.uniform2f(cacheUniforms.centre,cx*pixelRatio,canvas.height-cy*pixelRatio);
+        gl.uniform1f(cacheUniforms.radius,radius*pixelRatio);gl.uniform1f(cacheUniforms.digital,digital);
+        shade();gl.useProgram(program);
+      }else{clear();shade();}
       timer?.end();
       if(direct&&mounted){directFrame=true;directFrames++;return true;}
       copyFrames++;
@@ -251,10 +330,10 @@ void main() {
     }
     function dispose() {
       alive=false;sealed=true;ready=false;if(mounted)canvas.remove();
-      timer?.dispose();gl.deleteTexture(lightingTexture);textures.forEach(t=>gl.deleteTexture(t));gl.deleteBuffer(buffer);gl.deleteProgram(program);
+      timer?.dispose();releaseCache();if(cacheProgram)gl.deleteProgram(cacheProgram);gl.deleteTexture(lightingTexture);textures.forEach(t=>gl.deleteTexture(t));gl.deleteBuffer(buffer);gl.deleteProgram(program);
       gl.getExtension('WEBGL_lose_context')?.loseContext();canvas.width=canvas.height=1;
     }
-    return {load,seal,resize,draw,dispose,mount,beginFrame,endFrame,setLightingMode,canPresent:()=>mounted&&ready&&!lost,diagnostics:()=>({directOrbitFrames:directFrames,orbitCopyFrames:copyFrames,gpuRenderer:rendererInfo(),gpuTiming:timer?.report()||null,lightingMode,lightingTableWidth:tableWidth}),isReady:()=>ready&&!lost};
+    return {load,seal,resize,draw,dispose,mount,beginFrame,endFrame,setLightingMode,setTextureAnisotropy,canPresent:()=>mounted&&ready&&!lost,diagnostics:()=>({directOrbitFrames:directFrames,orbitCopyFrames:copyFrames,gpuRenderer:rendererInfo(),gpuTiming:timer?.report()||null,lightingMode,lightingTableWidth:tableWidth,textureAniso,maxAniso,staticCache:{supported:Boolean(cacheFbo),bytes:cacheBytes,hits:cacheHits,misses:cacheMisses}}),isReady:()=>ready&&!lost};
   }
   global.ZTOrbitHD={create,lightingFactors,makeLightingTable};
 })(window);
