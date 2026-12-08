@@ -118,7 +118,7 @@ async function seekChecks(root,viewport,dpr,name){
       },shot.toString('base64'));
       assert(bright>5,'blank composited frame at '+t);
       if([5.5,10.7,19.5].includes(t))assert(actual.photo,'compositor photo plane not active');
-      if(t===5.5){assert(actual.cinema,'new Santiago photo must be rendered');assert(actual.weatherCity.includes('santiago'));assert.equal(actual.weatherLive,'true');}
+      if(t===5.5){assert(actual.cinema,'new Santiago photo must be rendered');assert(actual.weatherCity?.includes('santiago'),'Santiago weather layer must be active');assert.equal(actual.weatherLive,'true');}
       if(t===19.5){assert(actual.cinema,'new licensed Beijing photo must be active');assert.equal(actual.weather,'snow');assert.equal(actual.weatherLive,'true');}
       if(t===30.3)assert(actual.gpu>0,'direct GPU presentation not active');
       console.log(name,t,actual);

@@ -641,7 +641,7 @@
     // available for the original layered illustration fallback.
     function santiagoLightPass(t){
       lockScene('santiago');lockScene('andes');
-      const u=smooth(7.55,9.55,t),anchor=cityLightAnchor('santiago',t);
+      const u=smooth(7.55,9.35,t),anchor=cityLightAnchor('santiago',t);
       const feather=Math.min(w,h)*.16,far=Math.max(...[[0,0],[w,0],[w,h],[0,h]].map(([x,y])=>Math.hypot(x-anchor.x,y-anchor.y)));
       const front=mix(-feather,far+feather,u),inner=Math.max(0,front-feather),outer=Math.max(.1,front+feather);
       const mask=u<=0?'linear-gradient(transparent,transparent)':u>=1?null:'radial-gradient(circle at '+anchor.x+'px '+anchor.y+'px,black '+inner+'px,rgba(0,0,0,.75) '+mix(inner,outer,.42)+'px,transparent '+outer+'px)';

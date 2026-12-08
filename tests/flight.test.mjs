@@ -50,12 +50,12 @@ test('image queue bounds in-flight decodes, promotes seeks, and retains native b
     assert.equal(s.renderer.canRender(19),false);
     s.complete('earth-west.webp');await flush();
     assert.equal(s.pending.length,3);
-    assert(s.started.at(-1).endsWith('beijing.webp'),'seek promotes the essential target scene');
+    assert(s.started.at(-1).endsWith('beijing-cinema.webp'),'seek promotes the actual primary photograph for the target scene');
     s.complete('earth-west-4k.webp');await flush();
     assert.equal(await ready,true);
     assert.equal(s.flags().sealed,true);
     assert.equal(s.flags().prepared,1);
-    s.complete('beijing.webp');await flush();
+    s.complete('beijing-cinema.webp');await flush();
     assert.equal(s.renderer.canRender(19),true);
     assert(s.pending.length<=3);
   } finally{s.renderer.dispose();}
