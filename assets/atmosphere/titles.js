@@ -19,7 +19,7 @@
     target.dataset.fontSource='fallback';
     const original=images.get(text);
     if(!original)return true;
-    const image=original.cloneNode(false);
+    const image=original; // Reuse the already decoded image, including on reverse seeks.
     const accessible=document.createElement('span');
     accessible.className='flight-title-text';accessible.textContent=text;
     function show(){

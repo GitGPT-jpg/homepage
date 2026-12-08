@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 
 const out=resolve('flight-artifacts');
 mkdirSync(out,{recursive:true});
-const types={'.html':'text/html','.js':'application/javascript','.css':'text/css','.json':'application/json','.webp':'image/webp','.jpg':'image/jpeg','.woff':'font/woff','.woff2':'font/woff2','.mp4':'video/mp4'};
+const types={'.html':'text/html','.js':'application/javascript','.css':'text/css','.json':'application/json','.webp':'image/webp','.jpg':'image/jpeg','.woff':'font/woff','.woff2':'font/woff2','.mp4':'video/mp4','.svg':'image/svg+xml'};
 async function serve(root){
   root=resolve(root);
   const server=createServer((req,res)=>{
