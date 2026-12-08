@@ -49,3 +49,9 @@ python tools/bake-flight-planes-hd.py --restored /tmp/flight-restored
 node tools/make-land.mjs /tmp/flight-ne
 python tools/make-coastlines.py --input /tmp/flight-ne/coastline.geojson
 ```
+
+## 开场中文标题设计（非商业个人主页）
+- 禹卫书法行书简体，作者禹卫；作者自行上传的非商业网站设计说明：https://www.zhaozi.cn/html/fonts/china/yuwei/2018-04-09/24434.html
+- 个人非商用来源：https://www.ziku.net.cn/yuwei/2845.html
+- 原字体文件 MD5：4ee73b2fd6177697ac915e91551bbf2e；PostScript 名称 yuweij。已在构建任务 48059651202 校验原字体身份并生成四组固定成品标题图。
+- 仓库只保留已排版的四组标题 SVG；不包含禹卫原字库、字体子集或可安装字体文件。不得将成品视为对原字库再分发的授权。

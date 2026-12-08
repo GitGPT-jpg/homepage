@@ -4,7 +4,7 @@
   const opening=document.getElementById('opening');
   if (!opening || !map) return;
   const motion=matchMedia('(prefers-reduced-motion: reduce)');
-  if (motion.matches || location.hash || new URLSearchParams(location.search).has('fontSetup') || document.hidden || !window.ZTAtmosphere) {
+  if (motion.matches || location.hash || document.hidden || !window.ZTAtmosphere) {
     map.finishOpening();
     return;
   }
@@ -217,7 +217,7 @@
   try {
     renderer=window.ZTAtmosphere.create(canvas,wake);
     size();
-    Promise.all([renderer.ready(),Promise.race([window.ZTFlightFont?.ready??Promise.resolve(),new Promise(resolve=>setTimeout(resolve,1200))])]).then(([ok])=>{
+    Promise.all([renderer.ready(),Promise.race([window.ZTFlightTitles?.ready??Promise.resolve(),new Promise(resolve=>setTimeout(resolve,1200))])]).then(([ok])=>{
       if(closed) return;
       clearTimeout(deadline);
       if(!ok){finish(true);return;}

@@ -537,3 +537,10 @@ html.is-opening .opening{background-size:100% 100%;background-position:center;ba
   text-shadow:0 2px 4px #04070dcc,0 4px 18px #04070d99
 }
 @media(max-width:600px){.flight-caption small{font-size:clamp(13px,3.9vw,18px);letter-spacing:.115em;line-height:1.45;max-width:84vw;padding-top:12px}}
+
+/* Real Yu Wei caption artwork is resolution independent. It is a fixed
+   design, not a reusable font. Preserve the existing responsive title scale. */
+.flight-caption strong.flight-yuwei-title{position:relative;display:block;width:max-content;max-width:85vw;line-height:1.1;letter-spacing:0}
+.flight-yuwei-art{display:block;height:1.10em;width:auto;max-width:85vw;object-fit:contain;object-position:left center;filter:drop-shadow(0 2px 3px #08090b88) drop-shadow(0 7px 18px #070a12a0)}
+.flight-caption .flight-title-text{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden;white-space:nowrap}
+@media(max-width:600px){.flight-yuwei-art{max-width:84vw}}
