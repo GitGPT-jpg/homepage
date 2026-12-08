@@ -546,11 +546,21 @@ html.is-opening .opening{background-size:100% 100%;background-position:center;ba
 @media(max-width:600px){.flight-yuwei-art{max-width:84vw}}
 
 /* Weather is a separate compositor layer, not a blur over the native photograph. */
-.flight-beijing-weather{position:absolute;inset:0;overflow:hidden;pointer-events:none;contain:layout paint style;isolation:isolate;will-change:opacity}
-.flight-beijing-weather[hidden]{display:none}
+.flight-city-weather{position:absolute;inset:0;overflow:hidden;pointer-events:none;contain:layout paint style;isolation:isolate;will-change:opacity}
+.flight-city-weather[hidden]{display:none}
 .flight-weather-grade{position:absolute;inset:0;background:linear-gradient(155deg,#a4c4e252,transparent 58%,#102b4c80),radial-gradient(ellipse at 52% 38%,transparent 44%,#08152568 100%);pointer-events:none}
 .flight-weather-particles{position:absolute;inset:0;pointer-events:none;background-repeat:repeat;will-change:transform,opacity}
 .flight-weather-meta{position:absolute;top:max(18px,4vh);right:max(18px,4vw);color:#e5eaf0;text-align:right;font:500 clamp(10px,.82vw,13px)/1.65 system-ui,sans-serif;letter-spacing:.045em;text-shadow:0 1px 5px #050a14,0 2px 10px #050a14}
 .flight-weather-meta a{display:block;color:inherit;pointer-events:auto;text-decoration:none;font-size:.86em;opacity:.84}
 .flight-weather-meta a[hidden]{display:none}
 @media(max-width:600px){.flight-weather-meta{top:max(14px,env(safe-area-inset-top));right:14px;max-width:85vw}}
+
+/* Two hemispheres, one restrained cinematic light language. Static gradient
+   textures are moved by the compositor instead of recalculated per pixel. */
+.flight-santiago-weather .flight-weather-grade{background:linear-gradient(160deg,#f8c97e42,transparent 46%,#19292c40),radial-gradient(ellipse at 50% 43%,transparent 42%,#1a201b72 100%)}
+.flight-santiago-weather[data-day=false] .flight-weather-grade{background:linear-gradient(180deg,#0d233baf,#182b4080 46%,#0915239a)}
+.flight-santiago-weather[data-weather=rain] .flight-weather-grade{background:linear-gradient(180deg,#7792a68a,transparent 65%,#172c4260)}
+.flight-city-light{position:absolute;left:0;top:0;width:clamp(120px,32vw,430px);aspect-ratio:1;background:radial-gradient(circle,#fff5cfb0 0%,#ffc56a65 3%,#ffc16b2c 17%,#f6bd6810 37%,transparent 70%);will-change:transform,opacity;mix-blend-mode:screen;pointer-events:none;opacity:0}
+.flight-beijing-weather .flight-city-light{width:clamp(110px,26vw,340px);background:radial-gradient(circle,#fff5c8bd 0%,#ffc4647d 4%,#ffbb5a33 18%,#d9913612 36%,transparent 70%)}
+.flight-city-sweep{position:absolute;inset:-15% -15%;background:linear-gradient(115deg,transparent 29%,#ffd58b0b 39%,#ffe7aa57 48%,#ffdc9b22 53%,transparent 68%);will-change:transform,opacity;mix-blend-mode:screen;pointer-events:none;opacity:0}
+.flight-beijing-weather .flight-city-sweep{background:linear-gradient(78deg,transparent 32%,#fcd39409 42%,#ffd9a237 49%,#ffe3b40d 55%,transparent 68%)}

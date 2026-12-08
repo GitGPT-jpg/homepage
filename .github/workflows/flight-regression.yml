@@ -18,7 +18,7 @@ jobs:
           path: candidate
       - uses: actions/checkout@v4
         with:
-          ref: cd7f0e7e83d703bdae2a2e6cc04da80aeea4dec6
+          ref: 58890a77b73981774d6b1fa702c12cd717c9764e
           persist-credentials: false
           path: baseline
       - uses: actions/setup-node@v4
@@ -51,6 +51,7 @@ jobs:
         run: |
           python3 -m pip install --break-system-packages 'Pillow==11.3.0'
           python3 build/prepare-beijing-photos.py
+          python3 build/prepare-santiago-photo.py
       - name: Compare real playback and capture scenes
         working-directory: candidate
         run: node build/flight-e2e.mjs ../baseline

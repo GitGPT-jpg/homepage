@@ -43,7 +43,7 @@ async function fullPlayback(root,name,options={}){
   const site=await serve(root),b=await browser();
   const context=await b.newContext({viewport:{width:testWidth,height:testHeight},deviceScaleFactor:testDpr});
   const page=await context.newPage(),errors=[];
-  await page.route('https://api.open-meteo.com/**',r=>r.fulfill({contentType:'application/json',body:JSON.stringify({current:{temperature_2m:-3,weather_code:73,snowfall:.2,cloud_cover:90,wind_speed_10m:12,wind_direction_10m:290,time:'2026-12-08T19:00'}})}));
+  await page.route('https://api.open-meteo.com/**',r=>{const chile=new URL(r.request().url()).searchParams.get('latitude')==='-33.417';return r.fulfill({contentType:'application/json',body:JSON.stringify({current:chile?{temperature_2m:28,weather_code:0,snowfall:0,cloud_cover:12,wind_speed_10m:11,wind_direction_10m:220,is_day:1,time:'2026-12-08T15:00'}:{temperature_2m:-3,weather_code:73,snowfall:.2,cloud_cover:90,wind_speed_10m:12,wind_direction_10m:290,is_day:0,time:'2026-12-08T19:00'}})})});
   page.on('pageerror',e=>errors.push(String(e)));
   await page.addInitScript(()=>{
     const samples=[],waits=[],longTasks=[];
@@ -87,7 +87,7 @@ async function seekChecks(root,viewport,dpr,name){
   const site=await serve(root),b=await browser();
   const context=await b.newContext({viewport,deviceScaleFactor:dpr,hasTouch:name==='mobile'});
   const page=await context.newPage(),errors=[];
-  await page.route('https://api.open-meteo.com/**',r=>r.fulfill({contentType:'application/json',body:JSON.stringify({current:{temperature_2m:-3,weather_code:73,snowfall:.2,cloud_cover:90,wind_speed_10m:12,wind_direction_10m:290}})}));
+  await page.route('https://api.open-meteo.com/**',r=>{const chile=new URL(r.request().url()).searchParams.get('latitude')==='-33.417';return r.fulfill({contentType:'application/json',body:JSON.stringify({current:chile?{temperature_2m:28,weather_code:0,snowfall:0,cloud_cover:12,wind_speed_10m:11,wind_direction_10m:220,is_day:1,time:'2026-12-08T15:00'}:{temperature_2m:-3,weather_code:73,snowfall:.2,cloud_cover:90,wind_speed_10m:12,wind_direction_10m:290,is_day:0,time:'2026-12-08T19:00'}})})});
   page.on('pageerror',e=>errors.push(String(e)));
   try{
     await page.goto(site.url+'/?flightProfile=1',{waitUntil:'domcontentloaded'});
@@ -101,7 +101,7 @@ async function seekChecks(root,viewport,dpr,name){
       await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
       const actual=await page.evaluate(()=>{
         const canvas=document.querySelector('.flight-stage'),caption=document.querySelector('.flight-caption');
-        return {width:canvas.width,height:canvas.height,title:caption.querySelector('strong').textContent,show:caption.classList.contains('show'),brush:caption.querySelector('strong').classList.contains('flight-brush-title'),font:getComputedStyle(caption.querySelector('strong')).fontFamily,actualArt:caption.querySelector('strong').dataset.fontSource,artSrc:caption.querySelector('strong img')?.getAttribute('src'),artLoaded:!!caption.querySelector('strong img')?.naturalWidth,englishSize:parseFloat(getComputedStyle(caption.querySelector('small')).fontSize),englishOverflow:caption.querySelector('small').getBoundingClientRect().right>innerWidth+2,overflow:caption.querySelector('strong').getBoundingClientRect().right>innerWidth+2,weather:document.querySelector('.flight-beijing-weather:not([hidden])')?.dataset.weather,weatherLive:document.querySelector('.flight-beijing-weather:not([hidden])')?.dataset.live,cinema:!!document.querySelector('.flight-photo-group[data-active="true"] img[src*="-cinema.webp"]'),photo:!!document.querySelector('.flight-photo-group[data-active="true"]'),gpu:document.querySelectorAll('.flight-gpu-layer:not([hidden])').length};
+        return {width:canvas.width,height:canvas.height,title:caption.querySelector('strong').textContent,show:caption.classList.contains('show'),brush:caption.querySelector('strong').classList.contains('flight-brush-title'),font:getComputedStyle(caption.querySelector('strong')).fontFamily,actualArt:caption.querySelector('strong').dataset.fontSource,artSrc:caption.querySelector('strong img')?.getAttribute('src'),artLoaded:!!caption.querySelector('strong img')?.naturalWidth,englishSize:parseFloat(getComputedStyle(caption.querySelector('small')).fontSize),englishOverflow:caption.querySelector('small').getBoundingClientRect().right>innerWidth+2,overflow:caption.querySelector('strong').getBoundingClientRect().right>innerWidth+2,weather:document.querySelector('.flight-city-weather:not([hidden])')?.dataset.weather,weatherLive:document.querySelector('.flight-city-weather:not([hidden])')?.dataset.live,weatherCity:document.querySelector('.flight-city-weather:not([hidden])')?.className,cinema:!!document.querySelector('.flight-photo-group[data-active="true"] img[src*="-cinema.webp"]'),photo:!!document.querySelector('.flight-photo-group[data-active="true"]'),gpu:document.querySelectorAll('.flight-gpu-layer:not([hidden])').length};
       });
       assert.equal(actual.width,Math.round(viewport.width*dpr));
       assert.equal(actual.height,Math.round(viewport.height*dpr));
@@ -118,6 +118,7 @@ async function seekChecks(root,viewport,dpr,name){
       },shot.toString('base64'));
       assert(bright>5,'blank composited frame at '+t);
       if([5.5,10.7,19.5].includes(t))assert(actual.photo,'compositor photo plane not active');
+      if(t===5.5){assert(actual.cinema,'new Santiago photo must be rendered');assert(actual.weatherCity.includes('santiago'));assert.equal(actual.weatherLive,'true');}
       if(t===19.5){assert(actual.cinema,'new licensed Beijing photo must be active');assert.equal(actual.weather,'snow');assert.equal(actual.weatherLive,'true');}
       if(t===30.3)assert(actual.gpu>0,'direct GPU presentation not active');
       console.log(name,t,actual);
@@ -226,6 +227,10 @@ if(candidate.internal.rendering.orbit.staticCache.supported){
   assert(cache.warmups>0,'stationary Earth cache must be filled during preparation');
   assert(cache.misses===0,'unchanged stationary camera must not rebuild its cache during playback');
 }
+assert(candidate.internal.rendering.santiagoCinemaFrames>0,'new Santiago photo must render');
+assert(candidate.internal.rendering.santiagoPortalFrames>0,'photographed tower-to-mountain light transition must run');
+assert(candidate.internal.rendering.santiagoWeather.frames>0&&candidate.internal.rendering.santiagoWeather.lightFrames>0,'Chile weather and light animation must render');
+assert(candidate.internal.rendering.weather.lightFrames>0,'Beijing animated golden light must render');
 assert(candidate.internal.rendering.cinemaFrames>0,'new Beijing photograph must render');
 assert(candidate.internal.rendering.weather.frames>0,'Beijing weather layer must render');
 assert(candidate.internal.rendering.pointCloud.warmups>0,'point pipeline must be prewarmed before playback');

@@ -22,3 +22,12 @@ test('network failure cannot be falsely reported as live snow',()=>{
   const p=classify(null,cold);assert(!p.valid);assert(p.artistic);assert.equal(p.temperature,null);
   assert.equal(classify(null,hot).kind,'clear');
 });
+
+test('December is summer in Santiago, never Beijing-style artificial snowfall',()=>{
+  const chile=classify({weather_code:0,temperature_2m:28,is_day:1,cloud_cover:12},cold,'santiago');
+  assert(chile.warm);assert(!chile.season);assert(chile.artistic);assert.equal(chile.kind,'dust');
+  assert.equal(classify({weather_code:0,temperature_2m:20,is_day:0},cold,'santiago').kind,'clear');
+  assert.equal(classify({weather_code:61,temperature_2m:15},cold,'santiago').kind,'rain');
+  assert.equal(classify({weather_code:73,temperature_2m:-1},cold,'santiago').kind,'snow');
+  assert(winter(hot,'santiago'));assert.equal(classify(null,hot,'santiago').kind,'clear');
+});
