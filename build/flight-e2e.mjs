@@ -87,6 +87,7 @@ async function seekChecks(root,viewport,dpr,name){
     await page.goto(site.url+'/?flightProfile=1',{waitUntil:'domcontentloaded'});
     await page.waitForFunction(()=>Number(document.querySelector('#flight-time')?.value)>.15,{},{timeout:18000});
     await page.locator('#flight-pause').click();
+    const cdp=await context.newCDPSession(page);await cdp.send('DOM.enable');await cdp.send('CSS.enable');
     for(const [t,title] of [[.6,null],[5.5,'圣地亚哥'],[8.6,null],[10.7,'安第斯'],[15,null],[19.5,'北京'],[27.4,'一束光'],[30.3,null],[31.8,null],[5.5,'圣地亚哥']]){
       await page.evaluate(t=>{
         const slider=document.getElementById('flight-time');slider.value=String(t);slider.dispatchEvent(new Event('input',{bubbles:true}));
@@ -99,7 +100,7 @@ async function seekChecks(root,viewport,dpr,name){
       });
       assert.equal(actual.width,Math.round(viewport.width*dpr));
       assert.equal(actual.height,Math.round(viewport.height*dpr));
-      if(title){assert(actual.show);assert.equal(actual.title,title);assert(actual.brush,'brush title must be displayed');assert(actual.font.includes('FlightYuWeiLocal')&&actual.font.includes('FlightBrushFallback'));await page.evaluate(async title=>{await document.fonts.load('400 64px FlightBrushFallback',title);if(!document.fonts.check('400 64px FlightBrushFallback',title))throw Error('embedded brush subset not loaded');},title);assert(!actual.overflow,'title overflows at '+t);}
+      if(title){assert(actual.show);assert.equal(actual.title,title);assert(actual.brush,'brush title must be displayed');assert(actual.font.includes('FlightYuWeiLocal')&&actual.font.includes('FlightBrushFallback'));await page.evaluate(async title=>{await document.fonts.load('400 64px FlightBrushFallback',title);if(!document.fonts.check('400 64px FlightBrushFallback',title))throw Error('embedded brush subset not loaded');},title);assert(!actual.overflow,'title overflows at '+t);const {root}=await cdp.send('DOM.getDocument');const {nodeId}=await cdp.send('DOM.querySelector',{nodeId:root.nodeId,selector:'.flight-caption strong'});const {fonts}=await cdp.send('CSS.getPlatformFontsForNode',{nodeId});console.log('ACTUAL CAPTION GLYPHS',name,title,JSON.stringify(fonts));assert(fonts.some(f=>f.glyphCount>0&&/zhi\s*mang\s*xing|zhimangxing|yu\s*wei|yuweij|禹卫/i.test(f.familyName+' '+f.postScriptName)),'caption must actually render a brush face, not just declare its CSS family');}
       const shot=await page.screenshot({path:resolve(out,name+'-'+String(t).replace('.','_')+'.png')});
       const bright=await page.evaluate(async encoded=>{
         const im=new Image();im.src='data:image/png;base64,'+encoded;await im.decode();
@@ -116,6 +117,21 @@ async function seekChecks(root,viewport,dpr,name){
     }
     await page.locator('#opening-skip').click();
     await page.waitForFunction(()=>!document.querySelector('#opening'));
+    if(name==='desktop'){
+      // Exercise the local-file route with the existing licensed subset, never Yu Wei bytes.
+      await page.goto(site.url+'/?fontSetup=1',{waitUntil:'domcontentloaded'});
+      await page.locator('#flight-font-dialog').waitFor({state:'visible'});
+      const encoded=await page.evaluate(async()=>{const css=await (await fetch('assets/flight-brush.css')).text();return css.match(/base64,([A-Za-z0-9+/=]+)/)[1];});
+      await page.locator('#flight-font-dialog input').setInputFiles({name:'licensed-test.woff2',mimeType:'font/woff2',buffer:Buffer.from(encoded,'base64')});
+      await page.waitForFunction(()=>document.documentElement.dataset.flightFontSource==='imported');
+      await page.waitForFunction(()=>{const d=document.getElementById('flight-font-dialog');return d?.querySelector('[data-font-status]')?.textContent.includes('已使用');});
+      // Wait for actual IndexedDB persistence before reloading.
+      await page.waitForFunction(()=>new Promise(resolve=>{const q=indexedDB.open('zt-flight-fonts',1);q.onerror=()=>resolve(false);q.onsuccess=()=>{const d=q.result,r=d.transaction('fonts','readonly').objectStore('fonts').get('title');r.onsuccess=()=>{resolve(Boolean(r.result?.bytes));d.close();};r.onerror=()=>{d.close();resolve(false);};};}));
+      await page.reload({waitUntil:'domcontentloaded'});
+      await page.waitForFunction(()=>document.documentElement.dataset.flightFontSource==='imported');
+      await page.locator('[data-font-clear]').click();
+      await page.waitForFunction(()=>document.documentElement.dataset.flightFontSource!=='imported');
+    }
     assert.equal(errors.length,0,errors.join('\n'));
   }finally{await b.close();await site.close();}
 }

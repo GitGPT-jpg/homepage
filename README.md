@@ -46,3 +46,5 @@ python3 -m http.server 47613
 - 本机真实 GPU 三轮门槛：`FLIGHT_NATIVE_GPU=1 FLIGHT_HEADLESS=0 FLIGHT_CHANNEL=chrome FLIGHT_VIEWPORT=1440x900 FLIGHT_DPR=2 FLIGHT_STRICT=1 FLIGHT_REPEATS=3 node build/flight-e2e.mjs`。需本机有 Chrome、Node 和 Playwright。CI 软件 GPU 只输出诊断报告 `flight-artifacts/performance-gate.json`，不能宣布 60 FPS 达标。
 
 - flight15：玻璃穿越的放大变换下沉到各原始图片，避免大尺寸中间合成面；完全被遮挡的旧镜头不再合成，移出视口的图层停止绘制，区域图节点复用。地球数字化阶段直接合成 GPU 图层。可选性能诊断增加异步 GPU timer query（设备支持时），分别记录地球和点阵 GPU 时间；不使用阻塞 GPU 的 readPixels/gl.finish。GPU 时间不包含浏览器最终合成或显示延迟。
+
+- flight16 字体：去除旧工业字体作为电影字幕回退；实际字体使用 Chromium CDP 的 CSS.getPlatformFontsForNode 验证，不再仅检查 CSS 声明。页脚「字幕字体」或 `?fontSetup=1` 可导入自己合法取得的禹卫原字体，文件仅保存于本地浏览器 IndexedDB，不上传；检测不到禹卫时明确显示志莽行书回退。公共访客统一显示禹卫需要版权方允许网页嵌入的许可。

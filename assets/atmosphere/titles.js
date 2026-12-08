@@ -1,4 +1,4 @@
-// Actual Yu Wei when available locally; otherwise a self-hosted OFL brush subset.
+// Actual locally imported or installed Yu Wei, or an explicitly identified OFL fallback.
 (function(global){
   'use strict';
   function render(target,text){
