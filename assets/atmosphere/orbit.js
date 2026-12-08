@@ -158,7 +158,12 @@ void main() {
         gl.enable(gl.SCISSOR_TEST);gl.scissor(left,bottom,right-left,top-bottom);
         gl.drawArrays(gl.TRIANGLES,0,3);gl.disable(gl.SCISSOR_TEST);
       }
-      context.drawImage(canvas,0,0,width,height);
+      // Copy only the visible rectangle, keeping the exact native-pixel mapping.
+      if(right>left && top>bottom) {
+        const sy=canvas.height-top,sw=right-left,sh=top-bottom;
+        const sxScale=width/canvas.width,syScale=height/canvas.height;
+        context.drawImage(canvas,left,sy,sw,sh,left*sxScale,sy*syScale,sw*sxScale,sh*syScale);
+      }
       return true;
     }
     function dispose() {

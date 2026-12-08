@@ -46,12 +46,19 @@
           c.drawImage(fallback,cx-radius/.9,cy-radius/.9,radius/.45,radius/.45);c.restore();
         }
       }
-      if(!hasData) return;
+      if(!hasData || digit<=0) return;
+      if(handoff>=1) {
+        const rect=data.rect,base=document.getElementById('map-base');
+        c.save();c.fillStyle='#04070d';c.fillRect(0,0,w,h);
+        if(base)c.drawImage(base,rect.left,rect.top,rect.width,rect.height);
+        c.restore();return;
+      }
       const cam=data.projection,rect=data.rect;
       const latitude=mix(39.8837,0,rotate)*rad,longitude=mix(116.4066,cam.x,rotate);
       const targetX=rect.left+cam.ax, centreX=mix(cx,targetX,unfold);
       const R=mix(radius,cam.k/rad,unfold),bend=1-unfold;
       const sinLatitude=Math.sin(latitude),cosLatitude=Math.cos(latitude),lonRad=longitude*rad;
+      const flattenVisibility=smooth(0,.58,unfold),sphereDot=Math.max(.65,Math.min(1.6,radius*.0037));
       function project(p) {
         const theta=p.lonRad-lonRad,cosTheta=Math.cos(theta);
         const z=p.sinLat*sinLatitude+p.cosLat*cosLatitude*cosTheta;
@@ -59,7 +66,7 @@
         const x=unfold===0 ? cx+radius*p.cosLat*Math.sin(theta) :
           centreX+R*mix(p.cosLat,1,unfold)*(bend<.0001?theta:Math.sin(theta*bend)/bend);
         const y=mix(globeY,rect.top+(cam.y-p.y)*cam.k+cam.ay,unfold);
-        projected.x=x;projected.y=y;projected.z=z;projected.a=mix(smooth(-.015,.11,z),1,smooth(0,.58,unfold));
+        projected.x=x;projected.y=y;projected.z=z;projected.a=mix(smooth(-.015,.11,z),1,flattenVisibility);
         return projected;
       }
       c.save();
@@ -83,7 +90,7 @@
         if(q.a<.002 || q.x<-8 || q.x>w+8 || q.y<-8 || q.y>h+8)continue;
         const light=mix(.48+.52*Math.max(0,q.z),p.a*.82,unfold);
         const bin=Math.min(15,Math.max(0,Math.round(q.a*light*15)));
-        const r=mix(Math.max(.65,Math.min(1.6,radius*.0037)),p.r,unfold);
+        const r=mix(sphereDot,p.r,unfold);
         paths[bin].moveTo(q.x+r,q.y);paths[bin].arc(q.x,q.y,r,0,tau);
       }
       for(let i=1;i<paths.length;i++) {

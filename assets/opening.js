@@ -67,20 +67,28 @@
     }
   }
 
+  const titleBeats=[['santiago',4.62,7.30],['andes',9.87,11.92],['beijing',18.22,21.38],['digital',26.85,28.6]];
+  const ease=(x)=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x);};
+  function updateCaption(){
+    const beat=titleBeats.find(([,start,end])=>t>start && t<end);
+    const id=beat?.[0]||'';
+    if(id!==captionId){
+      captionId=id;caption.dataset.scene=id;
+      if(id){const [name,subtitle]=labels[id];caption.querySelector('strong').textContent=name;caption.querySelector('small').textContent=subtitle;}
+      caption.classList.toggle('show',Boolean(id));
+      if(!id)caption.style.setProperty('--title-reveal','0');
+    }
+    if(beat){
+      const [,start,end]=beat,enter=ease((t-start)/.65),exit=1-ease((t-end+.48)/.48),reveal=enter*exit;
+      caption.style.setProperty('--title-reveal',reveal.toFixed(3));
+      caption.style.setProperty('--title-offset',((1-enter)*16).toFixed(2)+'px');
+      caption.style.setProperty('--title-rule',enter.toFixed(3));
+    }
+  }
   function updateControls(force=false) {
     const slice=Math.floor(t*10);
     if (slice===lastUI && !force) return;
     lastUI=slice;
-    const id=t>4.62 && t<7.30 ? 'santiago' : t>9.87 && t<11.92 ? 'andes' : t>18.22 && t<21.38 ? 'beijing' : t>26.85 && t<28.6 ? 'digital' : '';
-    if (id!==captionId) {
-      captionId=id;caption.dataset.scene=id;
-      if (id) {
-        const [name,subtitle]=labels[id];
-        caption.querySelector('strong').textContent=name;
-        caption.querySelector('small').textContent=subtitle;
-      }
-      caption.classList.toggle('show',Boolean(id));
-    }
     if (!dragging) time.value=String(t);
     time.style.setProperty('--played', (t/duration*100).toFixed(1)+'%');
     time.setAttribute('aria-valuetext', Math.round(t)+' 秒，共 '+Math.round(duration)+' 秒');
@@ -102,6 +110,7 @@
     }
     const begin=profile?performance.now():0;
     renderer.render(t,lookX,lookY);
+    updateCaption();
     if(profile){profile.draws.push(performance.now()-begin);if(profile.firstFrame===null)profile.firstFrame=begin;}
     updateControls();
   }
@@ -127,7 +136,9 @@
     if (playing || dragging || Math.abs(targetX-lookX)+Math.abs(targetY-lookY)+Math.abs(velocityX)+Math.abs(velocityY)>.003) frame=requestAnimationFrame(tick);
   }
   function wake() {
-    if (ready && !closed && !frame) {last=0;frame=requestAnimationFrame(tick);}
+    if(closed)return;
+    if(!ready){renderer?.preview?.();return;}
+    if(!frame){last=0;frame=requestAnimationFrame(tick);}
   }
   function toggle() {
     playing=!playing;
@@ -142,7 +153,7 @@
   }
   function size() {
     renderer?.resize(opening.clientWidth||innerWidth,opening.clientHeight||innerHeight,devicePixelRatio||1);
-    draw();
+    if(ready)draw();else renderer?.preview?.();
   }
   function aim(e) {
     if(e.pointerType==='touch') return;

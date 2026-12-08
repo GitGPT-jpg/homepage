@@ -466,9 +466,12 @@ html.ready .intro{opacity:1;transform:none;visibility:visible}
 }
 
 /* Cinematic titles: broad industrial silhouettes, restrained warm silver, no neon. */
+/* The film clock owns opacity and movement, including paused/reverse-seek states. */
 .flight-caption{left:max(7vw,22px);bottom:max(17%,105px);text-shadow:0 2px 3px #060a1280,0 8px 32px #060a12a0;transform:translateY(12px);transition:opacity .8s ease,transform 1.2s cubic-bezier(.16,1,.3,1)}
 .flight-caption::before{width:clamp(44px,6vw,96px);height:2px;background:#e3dac9;box-shadow:none;margin-bottom:clamp(14px,2vh,25px)}
-.flight-caption strong{font-size:clamp(40px,7.4vw,126px);font-weight:900;line-height:1.12;letter-spacing:.14em;transform:scaleX(1.12);transform-origin:left center;color:#f4efe5;-webkit-text-stroke:.012em currentColor}
+.flight-caption strong{width:max-content;font-size:clamp(40px,7.4vw,126px);font-weight:900;line-height:1.12;letter-spacing:.14em;transform:scaleX(1.12);transform-origin:left center;color:#f4efe5;-webkit-text-stroke:.012em currentColor}
 .flight-caption[data-scene="beijing"] strong,.flight-caption[data-scene="digital"] strong{font-size:clamp(52px,9.4vw,148px);letter-spacing:.20em}
 .flight-caption small{font-family:Arial,Helvetica,sans-serif;font-weight:700;letter-spacing:.27em;font-size:clamp(10px,1vw,15px);color:#e0d9cc;padding-top:16px}
+.flight-caption,.flight-caption.show{opacity:var(--title-reveal,0);transform:translate3d(0,var(--title-offset,16px),0);transition:none}
+.flight-caption::before,.flight-caption.show::before{transform:scaleX(var(--title-rule,0));transition:none}
 @media(max-width:600px){.flight-caption{left:7vw;bottom:max(17%,100px)}.flight-caption strong{font-size:clamp(32px,8.2vw,54px);letter-spacing:.10em;transform:scaleX(1.08)}.flight-caption[data-scene="beijing"] strong,.flight-caption[data-scene="digital"] strong{font-size:clamp(48px,12vw,74px);letter-spacing:.15em}.flight-caption small{font-size:10px;letter-spacing:.13em;white-space:normal;max-width:85vw}}

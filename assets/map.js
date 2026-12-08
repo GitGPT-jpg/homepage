@@ -111,8 +111,10 @@ function create(o) {
         const r = r0 * (.62 + .38 * cov) * (onlyNew ? .55 + .45 * a : 1) * (isCl ? 1.14 : 1);
         const day = smooth(-.16, .09, sinL + cosL * Math.cos((x - sunNow.lon) * D2R));   // 太阳高度角的正弦：晨昏线附近平滑过渡
         const alpha = (isCl ? 1 : lerp(NIGHT, DAY, day) / DAY) * (.5 + .5 * cov) * a;
-        const p = paths[((isCl && chileLit > .02) ? LEVELS : 0) + clamp(Math.round(alpha * (LEVELS - 1)), 0, LEVELS - 1)];
-        p.moveTo(px + r, py); p.arc(px, py, r, 0, TAU);
+        if (paths) {
+          const p = paths[((isCl && chileLit > .02) ? LEVELS : 0) + clamp(Math.round(alpha * (LEVELS - 1)), 0, LEVELS - 1)];
+          p.moveTo(px + r, py); p.arc(px, py, r, 0, TAU);
+        }
         push(px, py, r, x, y, alpha);
         if (isCl) chile.push(px, py, r);
       }
@@ -435,8 +437,8 @@ function create(o) {
       dots={n:0};
       for (const k of ['x','y','r','wx','wy','a']) dots[k]=new Float32Array(32768);
       chile=[];
-      const paths=Array.from({length:LEVELS*2},()=>new Path2D());
-      scan(paths,pitch/cam.k,false,1,geo.sun(Date.now()),true);
+      // The finale needs geographic samples, not discarded Canvas paths.
+      scan(null,pitch/cam.k,false,1,geo.sun(Date.now()),true);
     }
     const rect=stage.getBoundingClientRect();
     const result={n:dots.n,projection:{...cam},rect:{left:rect.left,top:rect.top,width:W,height:H}};

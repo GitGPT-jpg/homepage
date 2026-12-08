@@ -77,7 +77,7 @@
     const images = new Map(), loads = new Map(), failed = new Set(), stars = starField();
     const queue=[],jobs=new Map(),active=new Set();
     const saver=Boolean(navigator.connection?.saveData);
-    let pumping=false,preflightTimer=0,phase=-1;
+    let pumping=false,preflightTimer=0,releasePreflight,phase=-1,previewed=0;
     let spec = {}, hdSpec = {}, alive = true, w=1, h=1, density=1, px=0, py=0;
     let orbit = null, finale = null;
     try { orbit = global.ZTOrbitHD?.create(onImageReady); } catch (_) { /* The 4K orthographic plates remain available. */ }
@@ -194,7 +194,7 @@
       // Slow devices/network keep the bundled plates rather than uploading a
       // giant texture while playing. The 16K source is never removed.
       await Promise.race([Promise.allSettled([first,high,orbitLoad]),
-        new Promise(resolve=>{preflightTimer=setTimeout(resolve,4500);})]);
+        new Promise(resolve=>{releasePreflight=resolve;preflightTimer=setTimeout(resolve,6500);})]);
       clearTimeout(preflightTimer);orbit?.seal?.();
       if(!saver && !orbit?.isReady())load('hd/earth-turn-hd.webp',16);
       if(!images.has('earth-west.webp') && !images.has('hd/earth-west-4k.webp') && !orbit?.isReady()) {
@@ -210,7 +210,7 @@
     function resize(width,height,dpr) {
       const nextDensity=Math.min(dpr || 1,3,Math.sqrt(((navigator.deviceMemory || 8) < 4 ? 8388608 : 16777216)/(width*height)));
       if(width===w && height===h && nextDensity===density && canvas.width===Math.round(width*nextDensity) && canvas.height===Math.round(height*nextDensity))return;
-      w=width;h=height;density=nextDensity;
+      w=width;h=height;density=nextDensity;previewed=0;
       orbit?.resize(w,h,density);
       finale?.invalidate();
       for (const [el,c] of [[canvas,ctx],[incoming,inc]]) {
@@ -655,9 +655,13 @@
       return t<12.02 || orbit?.isReady() || images.has('earth-turn.webp') || images.has('earth-turn-small.webp') || images.has('earth-east.webp') || images.has('hd/earth-east-4k.webp');
     }
 
-    return {ready,resize,duration,beats,canRender,
+    function preview() {
+      const quality=orbit?.isReady()?3:images.has('hd/earth-west-4k.webp')?2:images.has('earth-west.webp')?1:0;
+      if(alive && quality>previewed){previewed=quality;flight(0);}
+    }
+    return {ready,resize,preview,duration,beats,canRender,
       render(t,x,y){ px=x;py=y;flight(clamp(t,0,duration)); },
-      dispose(){alive=false;clearTimeout(preflightTimer);orbit?.dispose();finale?.dispose();
+      dispose(){alive=false;clearTimeout(preflightTimer);releasePreflight?.();orbit?.dispose();finale?.dispose();
         for(const job of [...queue,...active]){job.resolve(false);if(job.image){job.image.onload=job.image.onerror=null;job.image.removeAttribute('src');}}
         queue.length=0;active.clear();jobs.clear();images.clear();loads.clear();incoming.width=incoming.height=1;}
     };
