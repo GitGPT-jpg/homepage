@@ -89,7 +89,7 @@
     let renderQuality='medium',canvasPhotoFrames=0,preloadTimer=0,coveredGlassFrames=0,hiddenRidgeFrames=0;
     const lockedScenes=new Map(),cinemaLocks=new Map();
     const cinemaSources={beijing:{file:'hd/beijing-cinema.webp',credit:'Photo by CEphoto, Uwe Aranas · CC BY-SA 3.0',source:'https://commons.wikimedia.org/wiki/File:Beijing_China_Hall-of-Prayer-for-Good-Harvests-01.jpg'},'beijing-tall':{file:'hd/beijing-tall-cinema.webp',credit:'Photo by Marek Śliwecki · CC BY-SA 4.0',source:'https://commons.wikimedia.org/wiki/File:Beijing_-_Hall_of_Prayer_for_Good_Harvests_at_the_Temple_of_Heaven.jpg'}};
-    const regionBackend=new URLSearchParams(global.location?.search||'').get('regionBackend')==='crop'?'crop':'dom';
+    const regionBackend=/(?:[?&])regionBackend=crop(?:&|$)/.test(global.location?.search||'')?'crop':'dom';
     let croppedRegionFrames=0,cinemaFrames=0;
     function cinemaFor(name){if(cinemaLocks.has(name))return cinemaLocks.get(name);const p=cinemaSources[name],image=p&&images.get(p.file);return image?{...p,image}:null;}
     const enhanced = file => 'hd/'+file.replace('.webp','-hd.webp');

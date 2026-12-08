@@ -81,12 +81,14 @@
         for(let i=0;i<3;i++){
           flakes[i].style.backgroundImage=p.kind==='clear'?'none':tile(189+i*349,sizes[i],counts[i],p.kind,i);
           flakes[i].style.backgroundSize=sizes[i]+'px '+sizes[i]+'px';
+          flakes[i].style.left=flakes[i].style.top=-sizes[i]+'px';
         }
         grade.style.opacity=String(p.kind==='snow'?.25+p.cloud*.16:p.kind==='rain'?.24:p.cloud*.10);
         state.textContent=(p.valid?'北京 '+p.condition+' · '+p.temperature+'°C':'北京天气暂不可用')+(p.artistic?' · 冬季意境飘雪':'')+(p.valid?' · Open-Meteo':'');
       }
       if(photo){credit.hidden=false;credit.textContent=photo.credit;credit.href=photo.source;}
       else{credit.hidden=true;credit.removeAttribute('href');}
+      if(p.kind==='clear')return;
       const elapsed=t-17.52;
       for(let i=0;i<3;i++){
         const size=sizes[i],speed=speeds[i]*(p.kind==='rain'?4:1),drift=(p.direction*p.wind+(i-1)*4)*(1+i*.36);

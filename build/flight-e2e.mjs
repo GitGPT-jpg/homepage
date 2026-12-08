@@ -39,7 +39,7 @@ async function browser(){
   const channel=process.env.FLIGHT_CHANNEL;
   return chromium.launch({headless:process.env.FLIGHT_HEADLESS!=='0',...(channel?{channel}:{}),args:native?['--no-sandbox']:['--no-sandbox','--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader']});
 }
-async function fullPlayback(root,name){
+async function fullPlayback(root,name,options={}){
   const site=await serve(root),b=await browser();
   const context=await b.newContext({viewport:{width:testWidth,height:testHeight},deviceScaleFactor:testDpr});
   const page=await context.newPage(),errors=[];
@@ -70,7 +70,7 @@ async function fullPlayback(root,name){
     requestAnimationFrame(frame);
   });
   try{
-    await page.goto(site.url+'/?flightProfile=1&targetFps='+target,{waitUntil:'domcontentloaded'});
+    await page.goto(site.url+'/?flightProfile=1&targetFps='+target+(options.regionBackend?'&regionBackend='+options.regionBackend:''),{waitUntil:'domcontentloaded'});
     await page.waitForFunction(()=>window.__flightProbe?.ended,{},{timeout:180000});
     const report=await page.evaluate(()=>({samples:window.__flightProbe.samples,waits:window.__flightProbe.waits,longTasks:window.__flightProbe.longTasks,lastT:window.__flightProbe.lastT,seen:window.__flightProbe.seen,internal:window.ZTFlightProfile||null}));
     const bands=[[0,4.55,'arrival'],[4.55,7.55,'santiago'],[7.55,9.73,'glass'],[9.73,12.02,'andes'],[12.02,18.08,'travel'],[18.08,21.86,'beijing'],[21.86,25.4,'departure'],[25.4,33,'unfold']];
@@ -239,6 +239,16 @@ console.log('FRAME BUDGET AUDIT',JSON.stringify(performance));
 await seekChecks(root,{width:1440,height:900},2,'desktop');
 await seekChecks(root,{width:390,height:844},3,'mobile');
 await orbitLightingCheck(root);
+// Independent full-film regional-map A/B. Same assets and native buffer, same
+// weather fixture, no changes to timelines, sampling resolution or captions.
+if(process.env.FLIGHT_COMPARE_REGION!=='0'){
+  const crop=await fullPlayback(root,'candidate-crop',{regionBackend:'crop'});
+  assert(crop.internal.rendering.regionBackend==='crop'&&crop.internal.rendering.croppedRegionFrames>0,'visible source crop must actually render');
+  const shots=['arrival','travel','departure'];
+  const comparison={dom:candidate.frameMs,crop:crop.frameMs,scenes:Object.fromEntries(shots.map(n=>[n,{dom:candidate.scenes[n],crop:crop.scenes[n]}])),domClockLoss:candidate.internal.clockLostMs,cropClockLoss:crop.internal.clockLostMs};
+  writeFileSync(resolve(out,'regional-backend-comparison.json'),JSON.stringify(comparison,null,2));
+  console.log('REGIONAL BACKEND A/B',JSON.stringify(comparison));
+}
 writeFileSync(resolve(out,'comparison.json'),JSON.stringify({baseline,candidate},null,2));
 console.log('Real browser playback, native DPR, scene seeks, captions and skip passed.');
 if(strict)assert(performance.accepted,'Native 60/120 FPS acceptance failed; see performance-gate.json');
