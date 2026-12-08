@@ -9,9 +9,18 @@ const flush=()=>new Promise(resolve=>setImmediate(resolve));
 const hero='hd/beijing-hero-cinema.webp';
 const regional=city=>['region','460','88','17'].flatMap(level=>[city+'-'+level+'.webp','hd/'+city+'-'+level+'-hd.webp']);
 
-function setup({width=1440,height=900,ratio=2}={}) {
+function setup({width=1440,height=900,ratio=2,deferStartup=false}={}) {
   const pending=new Set(),started=[],readMetadata=[];
-  let peak=0;
+  const startupTasks=[];
+  let peak=0,contexts=0;
+  function schedule(callback,delay,...args){
+    if(deferStartup&&delay===0){
+      const task={callback,args,cancelled:false};startupTasks.push(task);return task;
+    }
+    return setTimeout(callback,delay,...args);
+  }
+  function cancel(task){if(startupTasks.includes(task))task.cancelled=true;else clearTimeout(task);}
+  function resumeStartup(){for(const task of startupTasks.splice(0))if(!task.cancelled)task.callback(...task.args);}
   class Image {
     set src(url){
       this.file=url.replace('assets/atmosphere/','');
@@ -25,8 +34,8 @@ function setup({width=1440,height=900,ratio=2}={}) {
   const context=new Proxy({}, {get:(object,key)=>key in object?object[key]:()=>{}});
   const fakeCanvas=()=>({width:1,height:1,getContext:()=>context});
   const orbit={load:async()=>true,isReady:()=>true,resize(){},seal(){},dispose(){}};
-  const window={ZTOrbitHD:{create:()=>orbit},ZTUnfold:{create:()=>({prepare(){},invalidate(){},dispose(){}})}};
-  runInNewContext(source,{window,Image,document:{createElement:fakeCanvas},navigator:{deviceMemory:8},queueMicrotask,setTimeout,clearTimeout,
+  const window={ZTOrbitHD:{create(){contexts++;return orbit;}},ZTUnfold:{create:()=>({prepare(){},invalidate(){},dispose(){}})}};
+  runInNewContext(source,{window,Image,document:{createElement:fakeCanvas},navigator:{deviceMemory:8},queueMicrotask,setTimeout:schedule,clearTimeout:cancel,
     fetch:async url=>{
       const hd=url.includes('/hd/planes.json');readMetadata.push(hd?'high':'standard');
       return {ok:true,json:async()=>hd?high:standard};
@@ -44,7 +53,7 @@ function setup({width=1440,height=900,ratio=2}={}) {
     assert(pending.size<=3,'completion must free exactly one decode slot');
   }
   async function drain(){while(pending.size)await complete();await ready;}
-  return {renderer,ready,canvas,pending,started,readMetadata,complete,drain,peak:()=>peak};
+  return {renderer,ready,canvas,pending,started,readMetadata,complete,drain,resumeStartup,contexts:()=>contexts,peak:()=>peak};
 }
 
 for(const [name,view,base] of [
@@ -80,7 +89,9 @@ for(const [name,view,base] of [
 });
 
 test('an explicit Beijing seek still promotes the original hero into the next free slot with bounded, idempotent completion',async()=>{
-  const s=setup();
+  // Image completions may precede the zero-delay GPU initialization task.
+  // Hold that task explicitly instead of relying on Node timer phase ordering.
+  const s=setup({deferStartup:true});
   try{
     await flush();
     assert.equal(s.renderer.canRender(19.5),false);
@@ -89,12 +100,18 @@ test('an explicit Beijing seek still promotes the original hero into the next fr
     assert.equal(s.started.at(-1),hero,'seek outranks the normal preparation ordering');
     assert.equal(s.pending.size,3);
     await s.complete(hero,true);
+    assert.equal(s.contexts(),0);
+    assert.equal(s.renderer.canRender(19.5),false,'the image alone does not complete renderer preparation');
+    await s.complete('hd/earth-west-4k.webp');
+    s.resumeStartup();
+    assert.equal(await s.ready,true);
+    assert.equal(s.contexts(),1);
     assert.equal(s.renderer.canRender(19.5),true);
     await s.drain();
     assert.equal(s.started.filter(file=>file===hero).length,1);
     assert.equal(new Set(s.started).size,s.started.length);
     assert.equal(s.peak(),3);
-  }finally{s.renderer.dispose();}
+  }finally{s.renderer.dispose();s.resumeStartup();await s.ready;}
 });
 
 test('disposing a reprioritized queue cancels pending work and late completion cannot start the promoted hero',async()=>{

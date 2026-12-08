@@ -43,6 +43,10 @@
           const cached=g.resident.findIndex(q=>q.image===p.image&&q.mode===p.mode);
           if(cached>=0){next.push(g.resident.splice(cached,1)[0]);reused++;continue;}
           const node=p.image.cloneNode(false);node.className='flight-photo-plane'+(p.mode==='mist'?' flight-photo-mist':'');
+          // Background sources decode asynchronously, but a visible clone must
+          // request atomic presentation with its caption and foreground effects.
+          // Inheriting async can expose the empty scene before its photo arrives.
+          node.decoding='sync';
           node.alt='';node.draggable=false;node.style.width=p.image.naturalWidth+'px';node.style.height=p.image.naturalHeight+'px';
           next.push({image:p.image,mode:p.mode,node});builds++;
         }
