@@ -108,7 +108,7 @@
         c.restore();
       }
     }
-    return {draw,invalidate,dispose:invalidate};
+    return {draw,prepare,invalidate,dispose:invalidate};
   }
   global.ZTUnfold={create};
 })(window);
