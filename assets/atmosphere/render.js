@@ -85,8 +85,13 @@
     orbit?.mount?.(canvas);
     const photo=global.ZTPhotos?.create(canvas);
     finale?.mount?.(canvas);
+    const weather=global.ZTBeijingWeather?.create(canvas);
     let renderQuality='medium',canvasPhotoFrames=0,preloadTimer=0,coveredGlassFrames=0,hiddenRidgeFrames=0;
-    const lockedScenes=new Map();
+    const lockedScenes=new Map(),cinemaLocks=new Map();
+    const cinemaSources={beijing:{file:'hd/beijing-cinema.webp',credit:'Photo by CEphoto, Uwe Aranas · CC BY-SA 3.0',source:'https://commons.wikimedia.org/wiki/File:Beijing_China_Hall-of-Prayer-for-Good-Harvests-01.jpg'},'beijing-tall':{file:'hd/beijing-tall-cinema.webp',credit:'Photo by Marek Śliwecki · CC BY-SA 4.0',source:'https://commons.wikimedia.org/wiki/File:Beijing_-_Hall_of_Prayer_for_Good_Harvests_at_the_Temple_of_Heaven.jpg'}};
+    const regionBackend=new URLSearchParams(global.location?.search||'').get('regionBackend')==='crop'?'crop':'dom';
+    let croppedRegionFrames=0,cinemaFrames=0;
+    function cinemaFor(name){if(cinemaLocks.has(name))return cinemaLocks.get(name);const p=cinemaSources[name],image=p&&images.get(p.file);return image?{...p,image}:null;}
     const enhanced = file => 'hd/'+file.replace('.webp','-hd.webp');
     const imageFor = file => images.get(enhanced(file)) || images.get(file);
     function planesFor(name) {
@@ -164,6 +169,7 @@
     function warmScene(name,priority) {
       load(name+'.webp',priority);
       if(saver)return;
+      if(cinemaSources[name])load(cinemaSources[name].file,priority+1);
       const high=hdSpec[name];
       if(high && !high.planes.some(p=>failed.has('hd/'+p.file))) {
         load('hd/'+high.file,priority+1);
@@ -240,7 +246,7 @@
     function resize(width,height,dpr) {
       const nextDensity=Math.min(dpr || 1,3,Math.sqrt(((navigator.deviceMemory || 8) < 4 ? 8388608 : 16777216)/(width*height)));
       if(width===w && height===h && nextDensity===density && canvas.width===Math.round(width*nextDensity) && canvas.height===Math.round(height*nextDensity))return;
-      w=width;h=height;density=nextDensity;previewed=0;lockedScenes.clear();photo?.resize?.(w,h);
+      w=width;h=height;density=nextDensity;previewed=0;lockedScenes.clear();cinemaLocks.clear();photo?.resize?.(w,h);
       orbit?.resize(w,h,density);
       finale?.invalidate();
       for (const [el,c] of [[canvas,ctx],[incoming,inc]]) {
@@ -326,7 +332,8 @@
         const size=side*.45*km/6371,alpha=smooth(1.01,1.45,size/coverage),image=imageFor(regionalFile(regional,km));
         if(alpha>.001&&image)regionPlanes.push({image,x:cx-size/2,y:cy-size/2,width:size,height:size,alpha});
       }
-      const directRegion=c===ctx&&(direct||opaqueLevel>=0)&&photo?.draw(regionPlanes,{key:'region',z:0});
+      const directRegion=regionBackend==='dom'&&c===ctx&&(direct||opaqueLevel>=0)&&photo?.draw(regionPlanes,{key:'region',z:0});
+      if(regionBackend==='crop'&&c===ctx&&regionPlanes.length)croppedRegionFrames++;
       background(c,t,direct||directRegion);
       const realTime=opaqueLevel>=0 || orbit?.draw(c,w,h,cx,cy,side*.45,centre[0]-py*2.8*look,centre[1]+px*4.5*look,0,direct);
       if (!realTime) {
@@ -407,7 +414,14 @@
     }
 
     function point(cam,uv) {return {x:cam.x+cam.iw*cam.s*uv[0],y:cam.y+cam.ih*cam.s*uv[1]};}
-    function landmark(name,t,uv) {return point(transform(name,t,name==='andes' ? .48 : .55),uv);}
+    function landmark(name,t,uv) {if(cinemaFor(name))return {x:w*.52,y:h*.39};return point(transform(name,t,name==='andes' ? .48 : .55),uv);}
+    function cinemaPlane(name,t){
+      const source=cinemaFor(name);if(!source)return null;
+      const image=source.image,near=smooth(17.52,21.65,t),out=smooth(21.65,22.41,t);
+      const zoom=1.025+.105*near-.05*out,scale=Math.max(w/image.naturalWidth,h/image.naturalHeight)*zoom;
+      const width=image.naturalWidth*scale,height=image.naturalHeight*scale;
+      return {image,x:clamp((w-width)*.5-px*w*.012,Math.min(0,w-width),0),y:clamp((h-height)*.43-py*h*.009,Math.min(0,h-height),0),width,height};
+    }
 
     function mistPlanes(t,name){
       const tex=images.get('mist.webp');if(!tex)return [];
@@ -415,7 +429,8 @@
       return [0,1].map(i=>({image:tex,mode:'mist',alpha:andes ? .32 : .16,x:w*(i*.70-.37)+Math.sin(t*(.17+i*.045)+i)*w*.12+px*m*.013,y:h*base-m*(.12+i*.055)+Math.sin(t*.28+i)*m*.01,width:w*(andes?1.22:1.06),height:m*(andes ? .29 : .20)}));
     }
     function photoPlanes(name,t,omitCrest=false){
-      const result=[],im=imageFor(name+'.webp');
+      const result=[],im=imageFor(name+'.webp'),cinema=cinemaPlane(name,t);
+      if(cinema){return [cinema];}
       if(hasPlanes(name)){
         const info=planesFor(name),list=info.planes;
         for(let i=0;i<list.length;i++){
@@ -427,6 +442,7 @@
       return result;
     }
     function lockScene(name){
+      if(cinemaSources[name]&&!cinemaLocks.has(name))cinemaLocks.set(name,cinemaFor(name));
       if(!lockedScenes.has(name)&&hasPlanes(name))lockedScenes.set(name,planesFor(name));
     }
     function mist(c,t,name) {
@@ -546,14 +562,15 @@
 
     function effects(c,name,t){
       if(name==='santiago'){water(c,t);glassGlint(c,t);}
-      else if(name!=='andes'){inscription(c,t,name);roofLight(c,t,name);}
-      scatter(c,t,name);
+      else if(name!=='andes'&&!cinemaFor(name)){inscription(c,t,name);roofLight(c,t,name);}
+      if(!cinemaFor(name))scatter(c,t,name);
     }
     function scenery(c,name,t,omitCrest=false,present=false) {
       lockScene(name);
-      const im=imageFor(name+'.webp');
+      const im=imageFor(name+'.webp'),cinema=cinemaPlane(name,t);
       const direct=present&&c===ctx&&photo?.draw(photoPlanes(name,t,omitCrest),{key:name,z:2});
       if(direct)c.clearRect(0,0,w,h);
+      else if(cinema){canvasPhotoFrames++;c.drawImage(cinema.image,cinema.x,cinema.y,cinema.width,cinema.height);}
       else if (hasPlanes(name)) {
         canvasPhotoFrames++;
         const last=planesFor(name).planes.length-1;
@@ -574,6 +591,7 @@
         return;
       }
       effects(c,name,t);
+      if(c===ctx&&cinemaSources[name]){if(cinema)cinemaFrames++;const strength=smooth(17.52,18.12,t)*(1-smooth(21.86,22.41,t));weather?.draw(t,strength,cinemaFor(name));}
     }
 
     function buffer() { inc.clearRect(0,0,w,h); }
@@ -754,17 +772,17 @@
     }
 
     function present(t){
-      orbit?.beginFrame?.();finale?.beginFrame?.();photo?.beginFrame?.();
-      try{flight(t);}finally{orbit?.endFrame?.();finale?.endFrame?.();photo?.endFrame?.();}
+      orbit?.beginFrame?.();finale?.beginFrame?.();photo?.beginFrame?.();weather?.beginFrame?.();
+      try{flight(t);}finally{orbit?.endFrame?.();finale?.endFrame?.();photo?.endFrame?.();weather?.endFrame?.();}
     }
     function preview() {
       const quality=orbit?.isReady()?3:images.has('hd/earth-west-4k.webp')?2:images.has('earth-west.webp')?1:0;
       if(alive && quality>previewed){previewed=quality;present(0);}
     }
     return {ready,resize,preview,duration,beats,canRender,
-      diagnostics:()=>({pointCloud:finale?.diagnostics?.()||null,photography:photo?.diagnostics?.()||null,canvasPhotoFrames,coveredGlassFrames,hiddenRidgeFrames,orbit:orbit?.diagnostics?.()||null,decodedImages:images.size,webglEarth:Boolean(orbit?.isReady())}),
+      diagnostics:()=>({pointCloud:finale?.diagnostics?.()||null,photography:photo?.diagnostics?.()||null,canvasPhotoFrames,coveredGlassFrames,hiddenRidgeFrames,cinemaFrames,regionBackend,croppedRegionFrames,weather:weather?.diagnostics?.()||null,orbit:orbit?.diagnostics?.()||null,decodedImages:images.size,webglEarth:Boolean(orbit?.isReady())}),
       render(t,x,y,animated=true){px=x;py=y;const quality=animated?'medium':'high';if(quality!==renderQuality){renderQuality=quality;ctx.imageSmoothingQuality=inc.imageSmoothingQuality=quality;}present(clamp(t,0,duration));},
-      dispose(){alive=false;clearTimeout(preflightTimer);clearTimeout(preloadTimer);releasePreflight?.();orbit?.dispose();finale?.dispose();photo?.dispose();
+      dispose(){alive=false;clearTimeout(preflightTimer);clearTimeout(preloadTimer);releasePreflight?.();orbit?.dispose();finale?.dispose();photo?.dispose();weather?.dispose();
         for(const job of [...queue,...active]){job.resolve(false);if(job.image){job.image.onload=job.image.onerror=null;job.image.removeAttribute('src');}}
         queue.length=0;active.clear();jobs.clear();images.clear();loads.clear();incoming.width=incoming.height=1;}
     };

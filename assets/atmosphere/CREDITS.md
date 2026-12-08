@@ -55,3 +55,8 @@ python tools/make-coastlines.py --input /tmp/flight-ne/coastline.geojson
 - 个人非商用来源：https://www.ziku.net.cn/yuwei/2845.html
 - 原字体文件 MD5：4ee73b2fd6177697ac915e91551bbf2e；PostScript 名称 yuweij。已在构建任务 48059651202 校验原字体身份并生成四组固定成品标题图。
 - 仓库只保留已排版的四组标题 SVG；不包含禹卫原字库、字体子集或可安装字体文件。不得将成品视为对原字库再分发的授权。
+
+## 北京新镜头摄影与天气
+- 横屏摄影：Photo by CEphoto, Uwe Aranas，原图 3601×2783，CC BY-SA 3.0，https://commons.wikimedia.org/wiki/File:Beijing_China_Hall-of-Prayer-for-Good-Harvests-01.jpg 。WebP 重新编码，运行时裁切、调色及动态叠加；衍生照片同许可 https://creativecommons.org/licenses/by-sa/3.0/ 。
+- 竖屏摄影：Marek Śliwecki，2024-02-28，原图 2894×3835，CC BY-SA 4.0，https://commons.wikimedia.org/wiki/File:Beijing_-_Hall_of_Prayer_for_Good_Harvests_at_the_Temple_of_Heaven.jpg 。WebP 重新编码，运行时裁切、调色及动态叠加；衍生照片同许可 https://creativecommons.org/licenses/by-sa/4.0/ 。
+- 天气模型数据：Open-Meteo https://open-meteo.com/ ，CC BY 4.0 https://creativecommons.org/licenses/by/4.0/ 。使用固定祈年殿坐标，不读取访客定位。冬季意境飘雪与真实天气分别标记。

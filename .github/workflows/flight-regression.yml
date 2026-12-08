@@ -18,7 +18,7 @@ jobs:
           path: candidate
       - uses: actions/checkout@v4
         with:
-          ref: ff0a806d63b36a25a57a6aa0ce36a3bd316e3e44
+          ref: cd7f0e7e83d703bdae2a2e6cc04da80aeea4dec6
           persist-credentials: false
           path: baseline
       - uses: actions/setup-node@v4
@@ -30,6 +30,7 @@ jobs:
           node --check assets/opening.js
           node --check assets/atmosphere/orbit.js
           node --check assets/atmosphere/render.js
+          node --check assets/atmosphere/beijing-weather.js
           node --check assets/atmosphere/unfold.js
           node --check assets/atmosphere/points.js
           node --check assets/atmosphere/titles.js
@@ -45,6 +46,11 @@ jobs:
         run: |
           npm install --no-save --package-lock=false playwright@1.55.0
           npx playwright install --with-deps chromium
+      - name: Verify or prepare licensed Beijing photos
+        working-directory: candidate
+        run: |
+          python3 -m pip install --break-system-packages 'Pillow==11.3.0'
+          python3 build/prepare-beijing-photos.py
       - name: Compare real playback and capture scenes
         working-directory: candidate
         run: node build/flight-e2e.mjs ../baseline

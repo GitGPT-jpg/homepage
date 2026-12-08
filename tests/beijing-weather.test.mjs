@@ -1,0 +1,24 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {runInNewContext} from 'node:vm';
+const window={};
+runInNewContext(readFileSync(new URL('../assets/atmosphere/beijing-weather.js',import.meta.url),'utf8'),{window,Intl,Date});
+const {classify,winter}=window.ZTBeijingWeather;
+const cold=new Date('2026-12-08T12:00:00Z'),hot=new Date('2026-07-08T12:00:00Z');
+test('Beijing local winter boundaries are timezone correct',()=>{
+  assert(winter(new Date('2026-11-30T16:01:00Z')));
+  assert(!winter(new Date('2026-11-30T15:59:00Z')));
+});
+test('snow codes, snowfall, rain and seasonal art are distinguished',()=>{
+  assert.equal(classify({weather_code:73,temperature_2m:-3},cold).artistic,false);
+  assert.equal(classify({weather_code:3,temperature_2m:-2,snowfall:.1},cold).kind,'snow');
+  const clear=classify({weather_code:0,temperature_2m:1},cold);
+  assert.equal(clear.kind,'snow');assert(clear.artistic);assert.equal(clear.condition,'晴');
+  assert.equal(classify({weather_code:61,temperature_2m:5},cold).kind,'rain');
+  assert.equal(classify({weather_code:0,temperature_2m:27},hot).kind,'clear');
+});
+test('network failure cannot be falsely reported as live snow',()=>{
+  const p=classify(null,cold);assert(!p.valid);assert(p.artistic);assert.equal(p.temperature,null);
+  assert.equal(classify(null,hot).kind,'clear');
+});

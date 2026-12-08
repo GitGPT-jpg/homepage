@@ -544,3 +544,13 @@ html.is-opening .opening{background-size:100% 100%;background-position:center;ba
 .flight-yuwei-art{display:block;height:1.10em;width:auto;max-width:85vw;object-fit:contain;object-position:left center;filter:drop-shadow(0 2px 3px #08090b88) drop-shadow(0 7px 18px #070a12a0)}
 .flight-caption .flight-title-text{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden;white-space:nowrap}
 @media(max-width:600px){.flight-yuwei-art{max-width:84vw}}
+
+/* Weather is a separate compositor layer, not a blur over the native photograph. */
+.flight-beijing-weather{position:absolute;inset:0;overflow:hidden;pointer-events:none;contain:layout paint style;isolation:isolate;will-change:opacity}
+.flight-beijing-weather[hidden]{display:none}
+.flight-weather-grade{position:absolute;inset:0;background:linear-gradient(155deg,#a4c4e252,transparent 58%,#102b4c80),radial-gradient(ellipse at 52% 38%,transparent 44%,#08152568 100%);pointer-events:none}
+.flight-weather-particles{position:absolute;inset:-405px;pointer-events:none;background-repeat:repeat;will-change:transform,opacity}
+.flight-weather-meta{position:absolute;top:max(18px,4vh);right:max(18px,4vw);color:#e5eaf0;text-align:right;font:500 clamp(10px,.82vw,13px)/1.65 system-ui,sans-serif;letter-spacing:.045em;text-shadow:0 1px 5px #050a14,0 2px 10px #050a14}
+.flight-weather-meta a{display:block;color:inherit;pointer-events:auto;text-decoration:none;font-size:.86em;opacity:.84}
+.flight-weather-meta a[hidden]{display:none}
+@media(max-width:600px){.flight-weather-meta{top:max(14px,env(safe-area-inset-top));right:14px;max-width:85vw}}
