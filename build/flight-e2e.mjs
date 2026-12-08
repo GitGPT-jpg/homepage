@@ -1,0 +1,124 @@
+// Real Chromium, real site assets, identical instrumentation for baseline and candidate.
+// Usage: node build/flight-e2e.mjs [baseline checkout path]
+import { chromium } from 'playwright';
+import { createServer } from 'node:http';
+import { createReadStream, statSync, mkdirSync, writeFileSync } from 'node:fs';
+import { resolve, extname, sep } from 'node:path';
+import assert from 'node:assert/strict';
+
+const out=resolve('flight-artifacts');
+mkdirSync(out,{recursive:true});
+const types={'.html':'text/html','.js':'application/javascript','.css':'text/css','.json':'application/json','.webp':'image/webp','.jpg':'image/jpeg','.woff':'font/woff','.woff2':'font/woff2','.mp4':'video/mp4'};
+async function serve(root){
+  root=resolve(root);
+  const server=createServer((req,res)=>{
+    try{
+      const pathname=decodeURIComponent(new URL(req.url,'http://localhost').pathname);
+      const file=resolve(root,'.'+(pathname==='/'?'/index.html':pathname));
+      if(!file.startsWith(root+sep)||!statSync(file).isFile()){res.writeHead(404).end();return;}
+      res.writeHead(200,{'Content-Type':types[extname(file)]||'application/octet-stream','Cache-Control':'no-store'});
+      createReadStream(file).pipe(res);
+    }catch(_){res.writeHead(404).end();}
+  });
+  await new Promise(done=>server.listen(0,'127.0.0.1',done));
+  return {url:'http://127.0.0.1:'+server.address().port,close:()=>new Promise(done=>server.close(done))};
+}
+function stats(values){
+  const sorted=values.slice().sort((a,b)=>a-b);
+  const q=p=>sorted.length?+sorted[Math.floor((sorted.length-1)*p)].toFixed(2):null;
+  return {count:sorted.length,p50:q(.5),p95:q(.95),p99:q(.99),max:q(1),over33ms:sorted.filter(x=>x>33.4).length};
+}
+async function browser(){
+  return chromium.launch({headless:true,args:['--no-sandbox','--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader']});
+}
+async function fullPlayback(root,name){
+  const site=await serve(root),b=await browser();
+  const context=await b.newContext({viewport:{width:1280,height:720},deviceScaleFactor:1});
+  const page=await context.newPage(),errors=[];
+  page.on('pageerror',e=>errors.push(String(e)));
+  await page.addInitScript(()=>{
+    const samples=[],waits=[],longTasks=[];
+    let previous=0,lastT=0,waitStart=0,started=0,seen=false,ended=false;
+    if(window.PerformanceObserver?.supportedEntryTypes?.includes('longtask')){
+      new PerformanceObserver(list=>{for(const e of list.getEntries())longTasks.push({at:e.startTime,ms:e.duration});}).observe({type:'longtask'});
+    }
+    window.__flightProbe={samples,waits,longTasks,get lastT(){return lastT},get seen(){return seen},get ended(){return ended},get started(){return started}};
+    function frame(now){
+      const opening=document.querySelector('#opening'),slider=document.querySelector('#flight-time');
+      if(opening&&slider&&document.documentElement.classList.contains('is-opening')){
+        seen=true;const t=Number(slider.value),waiting=opening.classList.contains('is-waiting');
+        if(t>0&&!started)started=now;
+        if(waiting&&!waitStart)waitStart=now;
+        if(!waiting&&waitStart){waits.push({at:t,ms:now-waitStart});waitStart=0;}
+        if(started&&previous&&!waiting&&!opening.classList.contains('fade'))samples.push({t,ms:now-previous});
+        previous=waiting?0:now;lastT=Math.max(lastT,t);
+      }else if(seen){
+        if(waitStart)waits.push({at:lastT,ms:now-waitStart});
+        ended=true;return;
+      }
+      requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+  });
+  try{
+    await page.goto(site.url+'/?flightProfile=1',{waitUntil:'domcontentloaded'});
+    await page.waitForFunction(()=>window.__flightProbe?.ended,{},{timeout:180000});
+    const report=await page.evaluate(()=>({samples:window.__flightProbe.samples,waits:window.__flightProbe.waits,longTasks:window.__flightProbe.longTasks,lastT:window.__flightProbe.lastT,seen:window.__flightProbe.seen,internal:window.ZTFlightProfile||null}));
+    const bands=[[0,4.55,'arrival'],[4.55,7.55,'santiago'],[7.55,9.73,'glass'],[9.73,12.02,'andes'],[12.02,18.08,'travel'],[18.08,21.86,'beijing'],[21.86,25.4,'departure'],[25.4,33,'unfold']];
+    const summary={name,viewport:'1280x720 DPR1',renderer:'headless Chromium / SwiftShader (not physical GPU)',completed:report.lastT>=32.4,lastT:report.lastT,frameMs:stats(report.samples.map(s=>s.ms)),scenes:Object.fromEntries(bands.map(([a,z,n])=>[n,stats(report.samples.filter(s=>s.t>=a&&s.t<z).map(s=>s.ms))])),waits:report.waits,longTasks:report.longTasks,internal:report.internal,errors};
+    writeFileSync(resolve(out,name+'.json'),JSON.stringify(summary,null,2));
+    console.log(JSON.stringify(summary));
+    assert(summary.completed,name+' must play through the finale, not time out or skip');
+    assert.equal(errors.length,0,errors.join('\n'));
+    assert(summary.frameMs.count>100,'must observe real playback frames');
+    return summary;
+  }finally{await b.close();await site.close();}
+}
+async function seekChecks(root,viewport,dpr,name){
+  const site=await serve(root),b=await browser();
+  const context=await b.newContext({viewport,deviceScaleFactor:dpr,hasTouch:name==='mobile'});
+  const page=await context.newPage(),errors=[];
+  page.on('pageerror',e=>errors.push(String(e)));
+  try{
+    await page.goto(site.url+'/?flightProfile=1',{waitUntil:'domcontentloaded'});
+    await page.waitForFunction(()=>Number(document.querySelector('#flight-time')?.value)>.15,{},{timeout:18000});
+    await page.locator('#flight-pause').click();
+    for(const [t,title] of [[.6,null],[5.5,'圣地亚哥'],[8.6,null],[10.7,'安第斯'],[15,null],[19.5,'北京'],[27.4,'一束光'],[30.3,null],[31.8,null],[5.5,'圣地亚哥']]){
+      await page.evaluate(t=>{
+        const slider=document.getElementById('flight-time');slider.value=String(t);slider.dispatchEvent(new Event('input',{bubbles:true}));
+      },t);
+      await page.waitForFunction(()=>!document.querySelector('#opening')?.classList.contains('is-waiting'));
+      await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+      const actual=await page.evaluate(()=>{
+        const canvas=document.querySelector('.flight-stage'),small=document.createElement('canvas');
+        small.width=small.height=32;
+        const c=small.getContext('2d',{willReadFrequently:true});
+        c.drawImage(canvas,0,0,32,32);
+        const pixels=c.getImageData(0,0,32,32).data;
+        let bright=0;for(let i=0;i<pixels.length;i+=4)if(pixels[i]+pixels[i+1]+pixels[i+2]>100)bright++;
+        const caption=document.querySelector('.flight-caption');
+        return {width:canvas.width,height:canvas.height,bright,title:caption.querySelector('strong').textContent,show:caption.classList.contains('show'),overflow:caption.querySelector('strong').getBoundingClientRect().right>innerWidth+2};
+      });
+      assert.equal(actual.width,Math.round(viewport.width*dpr));
+      assert.equal(actual.height,Math.round(viewport.height*dpr));
+      assert(actual.bright>5,'blank frame at '+t);
+      if(title){assert(actual.show);assert.equal(actual.title,title);assert(!actual.overflow,'title overflows at '+t);}
+      await page.screenshot({path:resolve(out,name+'-'+String(t).replace('.','_')+'.png')});
+      console.log(name,t,actual);
+    }
+    await page.locator('#opening-skip').click();
+    await page.waitForFunction(()=>!document.querySelector('#opening'));
+    assert.equal(errors.length,0,errors.join('\n'));
+  }finally{await b.close();await site.close();}
+}
+const root=resolve('.');
+let baseline=null;
+if(process.argv[2]){
+  try{baseline=await fullPlayback(process.argv[2],'baseline');}
+  catch(e){console.warn('Baseline run failed:',e.message);}
+}
+const candidate=await fullPlayback(root,'candidate');
+await seekChecks(root,{width:1440,height:900},2,'desktop');
+await seekChecks(root,{width:390,height:844},3,'mobile');
+writeFileSync(resolve(out,'comparison.json'),JSON.stringify({baseline,candidate},null,2));
+console.log('Real browser playback, native DPR, scene seeks, captions and skip passed.');
