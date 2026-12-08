@@ -93,6 +93,9 @@
   }
 
   function create(canvas, onImageReady) {
+    const preflightStages={},now=()=>global.performance?.now?.()??Date.now(),preparationStart=now();
+    function markPreparation(name){preflightStages[name]=Math.round(now()-preparationStart);}
+    markPreparation('rendererStarted');
     const ctx = canvas.getContext('2d', {alpha:true});
     if (!ctx) throw new Error('Canvas unavailable');
     const incoming = document.createElement('canvas');
@@ -102,13 +105,18 @@
     const saver=Boolean(navigator.connection?.saveData);
     let pumping=false,preflightTimer=0,releasePreflight,phase=-1,previewed=0;
     let spec = {}, hdSpec = {}, alive = true, w=1, h=1, density=1, px=0, py=0;
-    let orbit = null, finale = null;
-    try { orbit = global.ZTOrbitHD?.create(onImageReady,{mesh:/(?:[?&])orbitMesh=1(?:&|$)/.test(global.location?.search||'')}); } catch (_) { /* The 4K orthographic plates remain available. */ }
-    finale = global.ZTUnfold?.create();
-    orbit?.mount?.(canvas);
-    const photo=global.ZTPhotos?.create(canvas);
-    finale?.mount?.(canvas);
-    const weather=global.ZTBeijingWeather?.create(canvas),santiagoWeather=global.ZTBeijingWeather?.create(canvas,'santiago');
+    let orbit=null,finale=null,photo=null,weather=null,santiagoWeather=null,prefetchPool=null,preparation;
+    function initializeLayers(){
+      try { orbit=global.ZTOrbitHD?.create(onImageReady,{mesh:/(?:[?&])orbitMesh=1(?:&|$)/.test(global.location?.search||''),prefetch:prefetchPool}); } catch (_) { /* The 4K orthographic plates remain available. */ }
+      if(!orbit)prefetchPool?.dispose();
+      markPreparation('orbitCreated');
+      finale=global.ZTUnfold?.create();markPreparation('pointsCreated');
+      // Preserve the original stacking order when the GPU contexts arrive.
+      orbit?.mount?.(canvas);photo=global.ZTPhotos?.create(canvas);finale?.mount?.(canvas);
+      weather=global.ZTBeijingWeather?.create(canvas);santiagoWeather=global.ZTBeijingWeather?.create(canvas,'santiago');
+      orbit?.resize(w,h,density);photo?.resize?.(w,h);finale?.invalidate();
+      markPreparation('layersCreated');
+    }
     let renderQuality='medium',canvasPhotoFrames=0,preloadTimer=0,coveredGlassFrames=0,hiddenRidgeFrames=0;
     const lockedScenes=new Map(),cinemaLocks=new Map();
     const cinemaSources={santiago:{file:'hd/santiago-cinema.webp',credit:'Photo by Melnavala · CC BY-SA 4.0',source:'https://commons.wikimedia.org/wiki/File:Sky_Costanera_2024.jpg'},beijing:{file:'hd/beijing-hero-cinema.webp',credit:'Photo by Daniel Case · CC BY-SA 3.0',source:'https://commons.wikimedia.org/wiki/File:Hall_of_Prayer_for_Good_Harvest_full_exterior_view.jpg',hero:true},'beijing-tall':{file:'hd/beijing-hero-cinema.webp',credit:'Photo by Daniel Case · CC BY-SA 3.0',source:'https://commons.wikimedia.org/wiki/File:Hall_of_Prayer_for_Good_Harvest_full_exterior_view.jpg',hero:true}};
@@ -154,12 +162,16 @@
               onImageReady?.();pump();
             }
           };
+          let decoded=Promise.resolve();
           image.onload=async()=>{
-            try{await image.decode();}catch(_){}
+            await decoded;
             settle(true);
           };
           image.onerror=()=>settle(false);
           image.src=directory+job.file;
+          // Request the same source decode now, so it can run while the GPU
+          // context initializes; do not defer it behind an onload JS callback.
+          try{decoded=image.decode().catch(()=>{});}catch(_){}
         }
       });
     }
@@ -223,7 +235,9 @@
       if(stage===2){warmRegion('beijing',-4);warmScene(temple(),-5);load('earth-east.webp',-3);}
       if(stage===3)load('earth-east.webp',-5);
     }
-    async function ready() {
+    function ready(){return preparation ||= prepare();}
+    async function prepare() {
+      markPreparation('readyStarted');
       const first=load('earth-west.webp',-30);
       const high=saver?Promise.resolve(false):load('hd/earth-west-4k.webp',-29);
       warmScenes();warmRegion('santiago',4);warmRegion('beijing',25);
@@ -232,18 +246,27 @@
       if(saver)load('earth-turn-small.webp',17);
       load('mist.webp',9);
       details=loadDetail();
-      const orbitLoad=!saver&&orbit?orbit.load().catch(()=>false):Promise.resolve(false);
+      if(!saver)prefetchPool=global.ZTOrbitHD?.prefetch?.({width:w,height:h,ratio:density})||null;
+      // Image src/decode microtasks must run before synchronous context creation.
+      // A task yield overlaps existing bounded I/O with GPU initialization; it
+      // does not change the preparation deadlines or the movie clock.
+      await new Promise(resolve=>setTimeout(resolve,0));
+      if(!alive)return false;
+      markPreparation('requestsStarted');initializeLayers();
+      const orbitLoad=(!saver&&orbit?orbit.load().catch(()=>false):Promise.resolve(false)).then(ok=>{markPreparation('orbitSettled');return ok;});
       // Prepare sharp starting images and GPU textures before the first frame.
       // Slow devices/network keep the bundled plates rather than uploading a
       // giant texture while playing. The 16K source is never removed.
       await Promise.race([Promise.allSettled([first,high,orbitLoad]),
         new Promise(resolve=>{releasePreflight=resolve;preflightTimer=setTimeout(resolve,6500);})]);
       clearTimeout(preflightTimer);orbit?.seal?.();
+      markPreparation('textureDeadline');
       if(!saver && !orbit?.isReady()){load('earth-turn.webp',16);load('hd/earth-turn-hd.webp',17);}
       if(!images.has('earth-west.webp') && !images.has('hd/earth-west-4k.webp') && !orbit?.isReady()) {
         await Promise.allSettled([first,high]);
       }
       if(!alive)return false;
+      markPreparation('initialPlateReady');
       // Decode and stage forthcoming scenes while the opening plate is visible.
       // Do not block slow connections indefinitely. Geometry and image assets
       // are unchanged, and missed deadlines remain observable in telemetry.
@@ -253,7 +276,9 @@
         if(!alive)return false;
         for(const [name,t] of [['santiago',5.5],['andes',10.7],[temple(),19.5]])photo.warm(photoPlanes(name,t),name);
       }
+      markPreparation('photosPrepared');
       finale?.prepare?.();
+      markPreparation('pointsPrepared');
       // Move the first cache fill and point-pipeline draw out of the movie.
       // Both waits run concurrently and have their own bounded deadline. Slow
       // or unsupported drivers retain the full-quality normal rendering path.
@@ -264,6 +289,7 @@
         ]);
       }
       if(!alive)return false;
+      markPreparation('ready');
       return Boolean(images.has('earth-west.webp') || images.has('hd/earth-west-4k.webp') || orbit?.isReady());
     }
 
@@ -286,6 +312,7 @@
         canvas.parentElement.style.backgroundImage='url("data:image/svg+xml,'+encodeURIComponent(svg)+'")';
       }
       if (details) warmScenes();
+      markPreparation('resized');
     }
 
     function background(c,t,direct=false) {
@@ -855,13 +882,19 @@
       try{flight(t);}finally{orbit?.endFrame?.();finale?.endFrame?.();photo?.endFrame?.();weather?.endFrame?.();santiagoWeather?.endFrame?.();}
     }
     function preview() {
-      const quality=orbit?.isReady()?3:images.has('hd/earth-west-4k.webp')?2:images.has('earth-west.webp')?1:0;
-      if(alive && quality>previewed){previewed=quality;present(0);}
+      // The bundled starting plates already cover preparation. Avoid queuing
+      // an extra live Earth pass while large textures and photo layers warm.
+      // Playback still begins with the unchanged native-resolution GPU scene.
+      const quality=images.has('hd/earth-west-4k.webp')?2:images.has('earth-west.webp')?1:0;
+      if(!alive || quality<=previewed)return;
+      previewed=quality;markPreparation('preview'+quality);
+      background(ctx,0);
+      square(ctx,images.get(quality===2?'hd/earth-west-4k.webp':'earth-west.webp'),w*.535,h*.50,Math.min(w,h)*.96);
     }
     return {ready,resize,preview,duration,beats,canRender,
-      diagnostics:()=>({pointCloud:finale?.diagnostics?.()||null,photography:photo?.diagnostics?.()||null,canvasPhotoFrames,coveredGlassFrames,hiddenRidgeFrames,cinemaFrames,templeHeroFrames,santiagoCinemaFrames,santiagoPortalFrames,regionBackend,croppedRegionFrames,weather:weather?.diagnostics?.()||null,santiagoWeather:santiagoWeather?.diagnostics?.()||null,orbit:orbit?.diagnostics?.()||null,decodedImages:images.size,webglEarth:Boolean(orbit?.isReady())}),
+      diagnostics:()=>({preflightStages:{...preflightStages},previewPlateQuality:previewed,pointCloud:finale?.diagnostics?.()||null,photography:photo?.diagnostics?.()||null,canvasPhotoFrames,coveredGlassFrames,hiddenRidgeFrames,cinemaFrames,templeHeroFrames,santiagoCinemaFrames,santiagoPortalFrames,regionBackend,croppedRegionFrames,weather:weather?.diagnostics?.()||null,santiagoWeather:santiagoWeather?.diagnostics?.()||null,orbit:orbit?.diagnostics?.()||null,decodedImages:images.size,webglEarth:Boolean(orbit?.isReady())}),
       render(t,x,y,animated=true){px=x;py=y;const quality=animated?'medium':'high';if(quality!==renderQuality){renderQuality=quality;ctx.imageSmoothingQuality=inc.imageSmoothingQuality=quality;}present(clamp(t,0,duration));},
-      dispose(){alive=false;clearTimeout(preflightTimer);clearTimeout(preloadTimer);releasePreflight?.();orbit?.dispose();finale?.dispose();photo?.dispose();weather?.dispose();santiagoWeather?.dispose();
+      dispose(){alive=false;clearTimeout(preflightTimer);clearTimeout(preloadTimer);releasePreflight?.();prefetchPool?.dispose();orbit?.dispose();finale?.dispose();photo?.dispose();weather?.dispose();santiagoWeather?.dispose();
         for(const job of [...queue,...active]){job.resolve(false);if(job.image){job.image.onload=job.image.onerror=null;job.image.removeAttribute('src');}}
         queue.length=0;active.clear();jobs.clear();images.clear();loads.clear();incoming.width=incoming.height=1;}
     };

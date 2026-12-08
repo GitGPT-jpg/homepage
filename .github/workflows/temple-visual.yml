@@ -2,15 +2,6 @@ name: Beijing temple native-DPR visual acceptance
 on:
   push:
     branches: [cinematic-flight14]
-    paths:
-      - 'assets/atmosphere/render.js'
-      - 'assets/atmosphere/photos.js'
-      - 'assets/atmosphere/beijing-weather.js'
-      - 'assets/atmosphere/hd/beijing-hero-cinema.webp'
-      - 'assets/site.css'
-      - 'assets/opening.js'
-      - 'build/flight-e2e.mjs'
-      - '.github/workflows/temple-visual.yml'
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -35,4 +26,4 @@ jobs:
         if: always()
         with:
           name: beijing-hero-native-dpr
-          path: flight-artifacts/temple-hero-*.png
+          path: flight-artifacts/temple-hero-*

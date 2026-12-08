@@ -14,7 +14,7 @@ function fakeImages() {
       this.naturalHeight=this.naturalWidth/2;
       pending.push(this);started.push(file);
     }
-    decode(){return Promise.resolve();}
+    decode(){this.decodeRequested=true;return Promise.resolve();}
     removeAttribute(){this.cancelled=true;}
   }
   function complete(file,ok=true){
@@ -31,14 +31,53 @@ function fakeCanvas() {
 }
 function setupRenderer() {
   const fake=fakeImages(),canvas=fakeCanvas();
-  let sealed=false,disposed=false,prepared=0;
-  const orbit={load:async()=>true,seal(){sealed=true;},isReady:()=>true,resize(){},dispose(){disposed=true;}};
-  const window={ZTOrbitHD:{create:()=>orbit},ZTUnfold:{create:()=>({prepare(){prepared++;},invalidate(){},dispose(){}})}};
+  let sealed=false,disposed=false,prepared=0,orbitDraws=0,orbitCreated=0,earlyDecodes=0;
+  const orbit={load:async()=>true,seal(){sealed=true;},isReady:()=>true,canPresent:()=>true,draw(){orbitDraws++;return true;},resize(){},dispose(){disposed=true;}};
+  const window={ZTOrbitHD:{create(){orbitCreated++;earlyDecodes=fake.pending.filter(im=>im.decodeRequested).length;return orbit;}},ZTUnfold:{create:()=>({prepare(){prepared++;},invalidate(){},dispose(){}})}};
   runInNewContext(source('render'),{window,document:{createElement:fakeCanvas},navigator:{deviceMemory:8},Image:fake.Image,fetch:async()=>({ok:false}),queueMicrotask,setTimeout,clearTimeout});
   const renderer=window.ZTAtmosphere.create(canvas,()=>{});
   renderer.resize(1440,900,2);
-  return {...fake,renderer,canvas,flags:()=>({sealed,disposed,prepared})};
+  return {...fake,renderer,canvas,flags:()=>({sealed,disposed,prepared,orbitDraws,orbitCreated,earlyDecodes})};
 }
+test('preparation previews loaded plates without an extra live GPU pass; playback retains it',async()=>{
+  const s=setupRenderer(),ready=s.renderer.ready();
+  try{
+    s.renderer.preview();
+    assert.equal(s.flags().orbitDraws,0);
+    assert.equal(s.renderer.diagnostics().previewPlateQuality,0);
+    await flush();
+    s.complete('earth-west.webp');await flush();
+    s.renderer.preview();
+    assert.equal(s.renderer.diagnostics().previewPlateQuality,1);
+    s.complete('earth-west-4k.webp');await flush();
+    s.renderer.preview();
+    assert.equal(s.renderer.diagnostics().previewPlateQuality,2);
+    assert.equal(s.flags().orbitDraws,0);
+    assert.equal(await ready,true);
+    assert(Number.isFinite(s.renderer.diagnostics().preflightStages.ready));
+    s.renderer.render(0,0,0,true);
+    assert.equal(s.flags().orbitDraws,1,'the actual film still renders the native GPU Earth');
+  } finally{s.renderer.dispose();}
+});
+test('bounded image decodes start before GPU context creation and preparation is shared',async()=>{
+  const s=setupRenderer(),ready=s.renderer.ready();
+  try{
+    assert.equal(s.flags().orbitCreated,0);
+    assert.equal(s.renderer.ready(),ready,'repeated callers share the same initialization');
+    await new Promise(resolve=>setTimeout(resolve,5));
+    assert.equal(s.flags().orbitCreated,1);
+    assert.equal(s.flags().earlyDecodes,3,'existing three-slot queue already requested background decodes');
+    assert.equal(s.canvas.width,2880);assert.equal(s.canvas.height,1800);
+    s.complete('earth-west.webp');s.complete('earth-west-4k.webp');
+    assert.equal(await ready,true);
+  }finally{s.renderer.dispose();}
+});
+test('disposing during the startup yield cancels before creating GPU contexts',async()=>{
+  const s=setupRenderer(),ready=s.renderer.ready();
+  s.renderer.dispose();
+  assert.equal(await ready,false);
+  assert.equal(s.flags().orbitCreated,0);
+});
 test('image queue bounds in-flight decodes, promotes seeks, and retains native buffer resolution',async()=>{
   const s=setupRenderer(),ready=s.renderer.ready();
   try{

@@ -1,5 +1,5 @@
 // Real Chromium, real site assets, identical instrumentation for baseline and candidate.
-// Usage: node build/flight-e2e.mjs [baseline checkout path]
+// Usage: node build/flight-e2e.mjs [baseline checkout path] [previous candidate checkout path]
 import { chromium } from 'playwright';
 import { createServer } from 'node:http';
 import { createReadStream, statSync, mkdirSync, writeFileSync } from 'node:fs';
@@ -77,11 +77,12 @@ async function fullPlayback(root,name,options={}){
     const summary={name,viewport:testWidth+'x'+testHeight+' DPR'+testDpr,renderer:native?'native GPU requested; inspect actual renderer':'headless Chromium / SwiftShader (not physical GPU)',completed:report.lastT>=32.4,lastT:report.lastT,frameMs:stats(report.samples.map(s=>s.ms)),scenes:Object.fromEntries(bands.map(([a,z,n])=>[n,stats(report.samples.filter(s=>s.t>=a&&s.t<z).map(s=>s.ms))])),waits:report.waits,longTasks:report.longTasks,internal:report.internal,errors};
     writeFileSync(resolve(out,name+'.json'),JSON.stringify(summary,null,2));
     console.log(JSON.stringify({...summary,internal:summary.internal?{...summary.internal,samples:undefined}:null}));
-    assert(summary.completed,name+' must play through the finale, not time out or skip');
+    assert(summary.completed&&report.internal?.completed,name+' must play through the finale in both probes, not time out or skip');
     assert.equal(errors.length,0,errors.join('\n'));
     assert(summary.frameMs.count>100,'must observe real playback frames');
     return summary;
-  }finally{await b.close();await site.close();}
+  }catch(error){await captureFailure(page,name,errors,error);throw error;}
+  finally{await b.close();await site.close();}
 }
 async function seekChecks(root,viewport,dpr,name){
   const site=await serve(root),b=await browser();
@@ -221,11 +222,14 @@ async function captureFailure(page,name,errors,error){
   // the original assertion or convert a failed visual run into a pass.
   console.error('VISUAL FAILURE',name,String(error),JSON.stringify(errors));
   try{
+    // Keep the original error even if the renderer has hung or no page was created.
+    writeFileSync(resolve(out,name+'-failure.json'),JSON.stringify({errors,error:String(error)},null,2));
+    if(!page)return;
     const state=await page.evaluate(()=>({
       opening:!!document.getElementById('opening'),rootClass:document.documentElement.className,
       visibility:document.visibilityState,time:document.querySelector('#flight-time')?.value,
       status:document.querySelector('.flight-status')?.textContent,
-      profile:window.ZTFlightProfile?{completed:window.ZTFlightProfile.completed,filmSeconds:window.ZTFlightProfile.filmSeconds,waits:window.ZTFlightProfile.waits,firstFrameMs:window.ZTFlightProfile.firstFrameMs,rendering:window.ZTFlightProfile.rendering}:null,
+      profile:window.ZTFlightProfile?{completed:window.ZTFlightProfile.completed,finishReason:window.ZTFlightProfile.finishReason,filmSeconds:window.ZTFlightProfile.filmSeconds,waits:window.ZTFlightProfile.waits,firstFrameMs:window.ZTFlightProfile.firstFrameMs,rendering:window.ZTFlightProfile.rendering}:null,
       groups:Array.from(document.querySelectorAll('.flight-photo-group')).map(g=>({scene:g.dataset.scene,active:g.dataset.active,visibility:getComputedStyle(g).visibility,images:Array.from(g.querySelectorAll('img')).map(im=>({src:im.getAttribute('src'),width:im.naturalWidth,height:im.naturalHeight,complete:im.complete,layoutWidth:im.style.width,transform:im.style.transform,display:getComputedStyle(im).display}))}))
     }));
     console.error('VISUAL FAILURE STATE',JSON.stringify(state));
@@ -234,10 +238,11 @@ async function captureFailure(page,name,errors,error){
   }catch(e){console.error('Failure capture unavailable:',String(e));}
 }
 async function templeVisual(root,viewport,dpr,name){
-  const site=await serve(root),b=await browser();
+  const site=await serve(root),b=await browser(),errors=[];
+  let page;
   try{
-    const page=await b.newPage({viewport,deviceScaleFactor:dpr,hasTouch:name==='mobile'});
-    const errors=[];page.on('pageerror',e=>errors.push(String(e)));
+    page=await b.newPage({viewport,deviceScaleFactor:dpr,hasTouch:name==='mobile'});
+    page.on('pageerror',e=>errors.push(String(e)));
     await page.route('https://api.open-meteo.com/**',r=>r.fulfill({contentType:'application/json',body:JSON.stringify({current:{temperature_2m:-3,weather_code:73,snowfall:.2,cloud_cover:90,wind_speed_10m:12,wind_direction_10m:290,is_day:0,time:'2026-12-08T19:00'}})}));
     await page.goto(site.url+'/?flightProfile=1',{waitUntil:'domcontentloaded'});
     await page.waitForFunction(()=>Number(document.querySelector('#flight-time')?.value)>.15,{},{timeout:18000});
@@ -292,11 +297,17 @@ if(process.env.FLIGHT_TEMPLE_VISUAL==='1'){
   process.exit(0);
 }
 let baseline=null,previous=null;
+const referenceFailures={};
 if(process.argv[2]){
   try{baseline=await fullPlayback(process.argv[2],'baseline');}
-  catch(e){console.warn('Baseline run failed:',e.message);}
+  catch(e){referenceFailures.baseline=String(e);console.error('Baseline run failed:',e.message);}
 }
-if(process.argv[3]){previous=await fullPlayback(process.argv[3],'previous');}
+if(process.argv[3]){
+  try{previous=await fullPlayback(process.argv[3],'previous');}
+  catch(e){referenceFailures.previous=String(e);console.error('Previous candidate run failed:',e.message);}
+}
+// Collect candidate evidence even when a reference fails; missing valid
+// comparisons remain a hard failure at the end, with no automatic retries.
 const candidate=await fullPlayback(root,'candidate');
 assert(candidate.internal?.rendering?.pointCloud?.gpuFrames>0,'real browser must execute the accelerated point renderer, not silently fall back');
 assert(candidate.internal.rendering.pointCloud.directPointFrames>0,'GPU points must be presented directly');
@@ -330,7 +341,7 @@ for(let i=1;i<repeats;i++)trials.push(await fullPlayback(root,'candidate-'+(i+1)
 const performance={target,nativeRequested:native,requiredTrials:strict?3:1,trials:trials.map(d=>({name:d.name,gate:d.internal?.performanceGate||null})),accepted:trials.length>=(strict?3:1)&&trials.every(d=>d.internal?.performanceGate?.passed)};
 writeFileSync(resolve(out,'performance-gate.json'),JSON.stringify(performance,null,2));
 console.log('FRAME BUDGET AUDIT',JSON.stringify(performance));
-writeFileSync(resolve(out,'comparison.json'),JSON.stringify({baseline,previous,candidate},null,2));
+writeFileSync(resolve(out,'comparison.json'),JSON.stringify({baseline,previous,candidate,referenceFailures},null,2));
 await seekChecks(root,{width:1440,height:900},2,'desktop');
 await seekChecks(root,{width:390,height:844},3,'mobile');
 await orbitLightingCheck(root);
@@ -344,6 +355,8 @@ if(process.env.FLIGHT_COMPARE_REGION==='1'){
   writeFileSync(resolve(out,'regional-backend-comparison.json'),JSON.stringify(comparison,null,2));
   console.log('REGIONAL BACKEND A/B',JSON.stringify(comparison));
 }
-writeFileSync(resolve(out,'comparison.json'),JSON.stringify({baseline,previous,candidate},null,2));
+writeFileSync(resolve(out,'comparison.json'),JSON.stringify({baseline,previous,candidate,referenceFailures},null,2));
+assert(!process.argv[2]||baseline,'Deployed baseline must complete for a valid performance comparison');
+assert(!process.argv[3]||previous,'Direct previous candidate must complete for a valid performance comparison');
 console.log('Real browser playback, native DPR, scene seeks, captions and skip passed.');
 if(strict)assert(performance.accepted,'Native 60/120 FPS acceptance failed; see performance-gate.json');
