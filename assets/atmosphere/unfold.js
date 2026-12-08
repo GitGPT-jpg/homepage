@@ -7,7 +7,12 @@
   const smooth=(a,b,x)=>{const u=Math.max(0,Math.min(1,(x-a)/(b-a)));return u*u*(3-2*u);};
   function create() {
     let data=null, points=[], lines=[];
+    const projected={x:0,y:0,z:0,a:0};
     function invalidate() {data=null;points=[];lines=[];}
+    function sample(p) {
+      const lat=p.lat*rad,lon=p.lon*rad;
+      return Object.assign(p,{lonRad:lon,sinLat:Math.sin(lat),cosLat:Math.cos(lat)});
+    }
     function prepare() {
       if(data) return true;
       const map=global.ZT?.map,geo=global.ZT?.geo;
@@ -25,6 +30,7 @@
         const line=[];for(let lat=-80;lat<=84;lat+=2)line.push({lon,lat,y:geo.millerY(lat)});
         lines.push(line);
       }
+      points.forEach(sample);lines.forEach(line=>line.forEach(sample));
       return true;
     }
     function draw(c,t,w,h,orbit,fallback) {
@@ -45,26 +51,28 @@
       const latitude=mix(39.8837,0,rotate)*rad,longitude=mix(116.4066,cam.x,rotate);
       const targetX=rect.left+cam.ax, centreX=mix(cx,targetX,unfold);
       const R=mix(radius,cam.k/rad,unfold),bend=1-unfold;
+      const sinLatitude=Math.sin(latitude),cosLatitude=Math.cos(latitude),lonRad=longitude*rad;
       function project(p) {
-        const lat=p.lat*rad, theta=(p.lon-longitude)*rad;
-        const z=Math.sin(lat)*Math.sin(latitude)+Math.cos(lat)*Math.cos(latitude)*Math.cos(theta);
-        const globeY=cy-radius*(Math.sin(lat)*Math.cos(latitude)-Math.cos(lat)*Math.cos(theta)*Math.sin(latitude));
-        const x=unfold===0 ? cx+radius*Math.cos(lat)*Math.sin(theta) :
-          centreX+R*mix(Math.cos(lat),1,unfold)*(bend<.0001?theta:Math.sin(theta*bend)/bend);
+        const theta=p.lonRad-lonRad,cosTheta=Math.cos(theta);
+        const z=p.sinLat*sinLatitude+p.cosLat*cosLatitude*cosTheta;
+        const globeY=cy-radius*(p.sinLat*cosLatitude-p.cosLat*cosTheta*sinLatitude);
+        const x=unfold===0 ? cx+radius*p.cosLat*Math.sin(theta) :
+          centreX+R*mix(p.cosLat,1,unfold)*(bend<.0001?theta:Math.sin(theta*bend)/bend);
         const y=mix(globeY,rect.top+(cam.y-p.y)*cam.k+cam.ay,unfold);
-        return {x,y,z,a:mix(smooth(-.015,.11,z),1,smooth(0,.58,unfold))};
+        projected.x=x;projected.y=y;projected.z=z;projected.a=mix(smooth(-.015,.11,z),1,smooth(0,.58,unfold));
+        return projected;
       }
       c.save();
       c.globalAlpha=digit*(1-handoff);
       // Thin wire meridians give the volume a readable, restrained structure.
       c.lineWidth=.7;c.strokeStyle='rgba(99,188,223,.21)';
       for(const line of lines) {
-        let last=null;c.beginPath();
+        let lastX=null;c.beginPath();
         for(const p of line) {
           const q=project(p);
-          if(q.a<.1 || (last && Math.abs(q.x-last.x)>w*.5)) {last=null;continue;}
-          if(last)c.lineTo(q.x,q.y);else c.moveTo(q.x,q.y);
-          last=q;
+          if(q.a<.1 || (lastX!==null && Math.abs(q.x-lastX)>w*.5)) {lastX=null;continue;}
+          if(lastX!==null)c.lineTo(q.x,q.y);else c.moveTo(q.x,q.y);
+          lastX=q.x;
         }
         c.stroke();
       }
