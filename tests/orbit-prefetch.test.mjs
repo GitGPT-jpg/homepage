@@ -6,9 +6,10 @@ const source=readFileSync(new URL('../assets/atmosphere/orbit.js',import.meta.ur
 const flush=()=>new Promise(resolve=>setImmediate(resolve));
 const desktop={width:1440,height:900,ratio:2};
 
-function setup({maximum=16384,deviceMemory=8,saveData=false,context=true}={}) {
-  const images=[],events=[],uploads=[];
-  let readyCalls=0;
+function setup({maximum=16384,deviceMemory=8,saveData=false,context=true,fault=null}={}) {
+  const images=[],events=[],uploads=[],textures=[],samplers=[],mipmaps=[],programs=[],listeners={};
+  let readyCalls=0,activeUnit=0,activeProgram=null,pendingError=0,ticks=0;
+  const bound=new Map();
   class Image {
     constructor(){this.naturalWidth=0;this.naturalHeight=0;this.finished=false;}
     set src(file){this.file=file;images.push(this);events.push(['request',file]);}
@@ -23,14 +24,34 @@ function setup({maximum=16384,deviceMemory=8,saveData=false,context=true}={}) {
     }
   }
   const gl=new Proxy({
-    MAX_TEXTURE_SIZE:1,NO_ERROR:0,
+    MAX_TEXTURE_SIZE:1,NO_ERROR:0,TEXTURE0:100,RGB8:20,R8:21,RGB:22,RED:23,UNSIGNED_BYTE:24,
     getParameter:()=>{events.push(['capability',maximum]);return maximum;},getShaderParameter:()=>true,getProgramParameter:()=>true,
     compileShader(){events.push(['compile']);},
-    getError:()=>0,getExtension:()=>null,getAttribLocation:()=>0,
-    texImage2D(...args){const image=args.at(-1);if(image?.file)uploads.push({file:image.file,width:image.naturalWidth,height:image.naturalHeight});}
+    getError(){const error=pendingError;pendingError=0;return error;},getExtension:()=>null,getAttribLocation:()=>0,
+    createProgram(){const program={};programs.push(program);return program;},
+    useProgram(program){activeProgram=program;},
+    getUniformLocation(program,name){return {program,name};},
+    uniform1i(location,unit){
+      assert.equal(activeProgram,location.program,'sampler write targets its linked program');
+      if(bound.get(activeUnit)?.file)samplers.push({name:location.name,unit,program:location.program});
+    },
+    createTexture(){const texture={deleted:false,deletions:0};textures.push(texture);return texture;},
+    activeTexture(unit){activeUnit=unit-100;},
+    bindTexture(_target,texture){bound.set(activeUnit,texture);},
+    deleteTexture(texture){texture.deleted=true;texture.deletions++;},
+    texImage2D(...args){
+      const image=args.at(-1);if(!image?.file)return;
+      const texture=bound.get(activeUnit);texture.file=image.file;texture.unit=activeUnit;
+      uploads.push({file:image.file,width:image.naturalWidth,height:image.naturalHeight,unit:activeUnit,internal:args[2],format:args[3],type:args[4]});
+      if(fault?.unit===activeUnit){
+        if(fault.mode==='throw')throw Error('upload failed');
+        if(fault.mode==='error'||(fault.mode==='r8-reject'&&args[2]===21))pendingError=1285;
+      }
+    },
+    generateMipmap(){if(fault?.unit===activeUnit&&fault.mode==='mipmap-throw')throw Error('mipmap failed');mipmaps.push(activeUnit);}
   },{get:(object,key)=>key in object?object[key]:typeof key==='string'&&key===key.toUpperCase()?2:()=>({})});
-  const canvas={width:1,height:1,addEventListener(){},getContext(){events.push(['context']);return context?gl:null;}};
-  const window={};
+  const canvas={width:1,height:1,addEventListener(name,callback){listeners[name]=callback;},getContext(){events.push(['context']);return context?gl:null;}};
+  const window={performance:{now:()=>ticks++}};
   runInNewContext(source,{window,document:{createElement:()=>canvas},navigator:{deviceMemory,connection:{saveData}},Image});
   function complete(image,ok=true,decodeOk=true){
     image.finished=true;
@@ -53,8 +74,10 @@ function setup({maximum=16384,deviceMemory=8,saveData=false,context=true}={}) {
     orbit?.resize(view.width,view.height,view.ratio);
     return {pool,orbit};
   }
-  return {api:window.ZTOrbitHD,images,events,uploads,complete,completeAll,make,readyCalls:()=>readyCalls};
+  return {api:window.ZTOrbitHD,images,events,uploads,textures,samplers,mipmaps,programs,complete,completeAll,make,readyCalls:()=>readyCalls,
+    loseContext:()=>listeners.webglcontextlost({preventDefault(){}})};
 }
+const widthsByUnit=uploads=>uploads.slice().sort((a,b)=>a.unit-b.unit).map(image=>image.width);
 
 test('prefetch starts scalar maps before context; the capability-qualified surface starts before compilation and is shared with load',async()=>{
   const s=setup(),{pool,orbit}=s.make();
@@ -72,7 +95,7 @@ test('prefetch starts scalar maps before context; the capability-qualified surfa
   assert.equal(await loading,true);
   assert.equal(s.uploads.length,3);
   assert.equal(s.readyCalls(),1);
-  assert.deepEqual(s.uploads.map(image=>image.width),[16384,8192,8192]);
+  assert.deepEqual(widthsByUnit(s.uploads),[16384,8192,8192]);
   const report=orbit.diagnostics().texturePreparation;
   assert.equal(report.maximum,16384);
   assert.deepEqual({...report.prefetch.viewport},desktop);
@@ -104,7 +127,7 @@ test('failed 16K image retains the original 8K fallback without uploading an int
   assert(s.images.at(-1).file.endsWith('earth-day-8192.webp'));
   await s.completeAll();
   assert.equal(await loading,true);
-  assert.deepEqual(s.uploads.map(image=>image.width),[8192,8192,8192]);
+  assert.deepEqual(widthsByUnit(s.uploads),[8192,8192,8192]);
   assert.equal(s.uploads.filter(image=>image.file.includes('earth-day')).length,1);
   assert(orbit.diagnostics().texturePreparation.selectedSources[0].endsWith('earth-day-8192.webp'));
   orbit.dispose();
@@ -172,7 +195,7 @@ test('load rechecks the latest native resize and never uploads a replaced early 
   assert(s.images.some(image=>image.file.endsWith('earth-day-16384.jpg')));
   await s.completeAll();assert.equal(await loading,true);
   assert.equal(s.uploads.length,3);
-  assert.deepEqual(s.uploads.map(image=>image.width),[16384,8192,8192]);
+  assert.deepEqual(widthsByUnit(s.uploads),[16384,8192,8192]);
   orbit.dispose();
 });
 
@@ -183,6 +206,101 @@ test('creation without a prefetch pool waits for resize and load before requesti
   const loading=orbit.load();
   assert.equal(s.images.length,3);
   await s.completeAll();assert.equal(await loading,true);
-  assert.deepEqual(s.uploads.map(image=>image.width),[16384,8192,8192]);
+  assert.deepEqual(widthsByUnit(s.uploads),[16384,8192,8192]);
   orbit.dispose();
+});
+
+test('independently decoded sources upload in order 2,0,1; visibility waits for all three exact native units',async()=>{
+  const s=setup(),{orbit}=s.make(),loading=orbit.load();
+  for(const [index,part] of ['earth-lights','earth-day','earth-clouds'].entries()){
+    s.complete(s.images.find(image=>image.file.includes(part)));await flush();
+    assert.equal(s.uploads.length,index+1,'ready sources never wait for an unrelated decode');
+    assert.equal(orbit.isReady(),index===2);assert.equal(s.readyCalls(),index===2?1:0);
+    assert.equal(orbit.load(),loading,'outstanding and finished consumers share preparation');
+  }
+  assert.equal(await loading,true);
+  assert.deepEqual(s.uploads.map(image=>image.unit),[2,0,1]);
+  assert.deepEqual(s.uploads.map(({unit,internal,format,type,width})=>({unit,internal,format,type,width})),[
+    {unit:2,internal:21,format:23,type:24,width:8192},
+    {unit:0,internal:20,format:22,type:24,width:16384},
+    {unit:1,internal:21,format:23,type:24,width:8192}
+  ]);
+  assert.deepEqual(s.mipmaps,[2,0,1],'each complete native source retains mipmap generation');
+  assert.deepEqual(s.samplers.map(({name,unit})=>({name,unit})),[
+    {name:'lightMap',unit:2},{name:'surfaceMap',unit:0},{name:'cloudMap',unit:1}
+  ]);
+  assert(s.samplers.every(sampler=>sampler.program===s.programs[0]));
+  const report=orbit.diagnostics().texturePreparation;
+  for(const upload of report.uploads){
+    const decoded=report.prefetch.sources.find(source=>source.file===upload.file);
+    assert(upload.startedMs>=decoded.completedMs);assert(upload.completedMs>=upload.startedMs);
+  }
+  assert(report.uploads[2].completedMs<report.uploads[0].startedMs);
+  assert(report.uploads[0].completedMs<report.uploads[1].startedMs);
+  orbit.seal();assert.equal(orbit.isReady(),true);
+  assert(s.textures.filter(texture=>texture.file).every(texture=>!texture.deleted),'sealing a complete set preserves playback textures');
+  orbit.dispose();assert(s.textures.every(texture=>texture.deleted));
+});
+
+for(const action of ['seal','dispose','context-loss'])test(action+' releases a partial native texture set and prevents late decodes from uploading',async()=>{
+  const s=setup(),{orbit}=s.make(),loading=orbit.load();
+  const late=s.images.map(image=>({image,onload:image.onload,onerror:image.onerror}));
+  s.complete(s.images.find(image=>image.file.includes('earth-lights')));await flush();
+  assert.equal(s.uploads.length,1);assert.equal(orbit.isReady(),false);assert.equal(s.readyCalls(),0);
+  if(action==='context-loss')s.loseContext();else orbit[action]();
+  const notifications=s.readyCalls();
+  assert.equal(await loading,false);
+  assert(s.textures.filter(texture=>texture.file).every(texture=>texture.deleted&&texture.deletions===1));
+  for(const {image,onload,onerror} of late){image.naturalWidth=16384;image.naturalHeight=8192;onload?.();onerror?.();image.resolveDecode?.();}
+  await flush();
+  assert.equal(s.uploads.length,1);assert.equal(s.readyCalls(),notifications);
+  assert.equal(orbit.isReady(),false);assert.equal(await orbit.load(),false);
+  assert.equal(s.images.length,3,'cancellation never starts a fallback request');
+  if(action!=='dispose')orbit.dispose();
+});
+
+for(const mode of ['error','throw','mipmap-throw'])test('a '+mode+' during upload releases earlier and failed textures without signaling readiness',async()=>{
+  const s=setup({fault:{unit:0,mode}}),{orbit}=s.make(),loading=orbit.load();
+  s.complete(s.images.find(image=>image.file.includes('earth-lights')));await flush();
+  s.complete(s.images.find(image=>image.file.includes('earth-day')));await flush();
+  assert.equal(await loading,false);assert.equal(orbit.isReady(),false);assert.equal(s.readyCalls(),0);
+  assert.equal(s.uploads.length,2);
+  assert(s.textures.filter(texture=>texture.file).every(texture=>texture.deleted&&texture.deletions===1));
+  assert(s.images.find(image=>image.file.includes('earth-clouds')).cancelled);
+  assert.equal(orbit.load(),loading);orbit.dispose();
+});
+
+test('a failed image after another source uploaded cancels the remaining set and deletes the partial texture',async()=>{
+  const s=setup(),{orbit}=s.make(),loading=orbit.load();
+  s.complete(s.images.find(image=>image.file.includes('earth-lights')));await flush();
+  s.complete(s.images.find(image=>image.file.includes('earth-clouds')),false);await flush();
+  assert.equal(await loading,false);assert.equal(s.readyCalls(),0);
+  assert.equal(s.uploads.length,1);
+  assert(s.textures.filter(texture=>texture.file).every(texture=>texture.deleted));
+  assert.equal(s.images.length,3,'cancelled 16K decode must not request its fallback');orbit.dispose();
+});
+
+test('16K image failure can resolve its original 8K fallback after an independent scalar upload',async()=>{
+  const s=setup(),{orbit}=s.make(),loading=orbit.load();
+  s.complete(s.images.find(image=>image.file.includes('earth-lights')));await flush();
+  s.complete(s.images.find(image=>image.file.endsWith('16384.jpg')),false);await flush();
+  assert.equal(s.uploads.length,1);assert.equal(orbit.isReady(),false);
+  s.complete(s.images.find(image=>image.file.endsWith('earth-day-8192.webp')));await flush();
+  assert.equal(s.uploads.length,2);assert.equal(s.readyCalls(),0);
+  s.complete(s.images.find(image=>image.file.includes('earth-clouds')));await flush();
+  assert.equal(await loading,true);assert.equal(s.readyCalls(),1);
+  assert.deepEqual(s.uploads.map(image=>image.unit),[2,0,1]);
+  assert.deepEqual(widthsByUnit(s.uploads),[8192,8192,8192]);
+  assert.equal(s.uploads.filter(image=>image.file.includes('earth-day')).length,1);
+  assert(!s.uploads.some(image=>image.file.includes('16384')));orbit.dispose();
+});
+
+test('R8 conversion fallback still targets its own unit when scalars decode before the surface',async()=>{
+  const s=setup({fault:{unit:2,mode:'r8-reject'}}),{orbit}=s.make(),loading=orbit.load();
+  s.complete(s.images.find(image=>image.file.includes('earth-lights')));await flush();
+  assert.deepEqual(s.uploads.map(({unit,internal,format})=>({unit,internal,format})),[
+    {unit:2,internal:21,format:23},{unit:2,internal:20,format:22}
+  ]);
+  await s.completeAll();assert.equal(await loading,true);assert.equal(s.readyCalls(),1);
+  assert.equal(s.samplers.find(sampler=>sampler.name==='lightMap').unit,2);orbit.dispose();
 });

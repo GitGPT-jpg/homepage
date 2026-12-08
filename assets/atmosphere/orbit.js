@@ -280,7 +280,7 @@ void main(){
       for(const entry of entries.values())entry.cancel('disposed');
       entries.clear();
     }
-    return {viewport:view,request,retain,dispose,diagnostics:()=>({disposed,viewport:view?{...view}:null,sources:sources.map(source=>({...source}))})};
+    return {viewport:view,request,retain,dispose,elapsed,diagnostics:()=>({disposed,viewport:view?{...view}:null,sources:sources.map(source=>({...source}))})};
   }
   function prefetch({width,height,ratio=1}) {
     const pool=texturePool({width,height,ratio}),saveData=Boolean(navigator.connection?.saveData);
@@ -486,10 +486,11 @@ void main(){
       }catch(_){releaseCache();}
       finally{gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.useProgram(program);}
     }
-    canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();lost=true;ready=false;prepared.dispose();if(alive)onReady?.();});
+    function releaseTextures(){const stale=textures.splice(0);stale.forEach(texture=>gl.deleteTexture(texture));}
+    canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();lost=true;ready=false;prepared.dispose();releaseTextures();if(alive)onReady?.();});
     function upload(image,unit) {
       if(!alive || lost || sealed || image.naturalWidth>maximum || image.naturalHeight>maximum) return false;
-      const uploadStarted=clock();
+      const uploadStarted=clock(),startedMs=prepared.elapsed();
       const tex=gl.createTexture();textures[unit]=tex;
       gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTURE_2D,tex);
       gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL,gl.NONE);
@@ -508,7 +509,7 @@ void main(){
       if(aniso) gl.texParameterf(gl.TEXTURE_2D,aniso.TEXTURE_MAX_ANISOTROPY_EXT,textureAniso);
       gl.uniform1i(gl.getUniformLocation(program,['surfaceMap','cloudMap','lightMap'][unit]),unit);
       const ok=gl.getError()===gl.NO_ERROR;
-      if(ok)uploadedSources[unit]={file:selectedSources[unit],width:image.naturalWidth,height:image.naturalHeight,cpuMs:Math.round(clock()-uploadStarted)};
+      if(ok)uploadedSources[unit]={file:selectedSources[unit],width:image.naturalWidth,height:image.naturalHeight,startedMs,completedMs:prepared.elapsed(),cpuMs:Math.round(clock()-uploadStarted)};
       return ok;
     }
     function load() {
@@ -520,26 +521,33 @@ void main(){
       selectedSources=[plan.surface,plan.cloud,plan.night];
       prepared.retain(selectedSources);
       loadPromise=(async()=>{
+        let failed=false;
+        const cancel=()=>{failed=true;prepared.dispose();};
         try {
           const surface=prepared.request(plan.surface).then(image=>{
-            if(image||plan.surface===plan.fallback||!alive||lost||sealed)return image;
+            if(image||plan.surface===plan.fallback||failed||!alive||lost||sealed)return image;
             selectedSources[0]=plan.fallback;
             prepared.retain(selectedSources);
             return prepared.request(plan.fallback);
           });
-          const decoded=await Promise.all([surface,prepared.request(plan.cloud),prepared.request(plan.night)]);
-          // Late decodes cannot upload after the existing preflight deadline.
-          if(!alive||lost||sealed||decoded.some(image=>!image))return false;
-          ready=decoded.every((image,unit)=>upload(image,unit));
-          if(!ready){textures.forEach(t=>gl.deleteTexture(t));textures.length=0;}
+          // Each native source uploads as soon as its own decode completes.
+          // The other decodes can continue during that work; all three units
+          // still have to succeed before any Earth frame is drawable.
+          const uploaded=await Promise.all([surface,prepared.request(plan.cloud),prepared.request(plan.night)].map((pending,unit)=>pending.then(image=>{
+            if(failed||!image||!alive||lost||sealed){cancel();return false;}
+            try{if(upload(image,unit))return true;}catch(_){ /* Release all partial textures below. */ }
+            cancel();return false;
+          },()=>{cancel();return false;})));
+          ready=!failed&&alive&&!lost&&!sealed&&uploaded.every(Boolean);
+          if(!ready)releaseTextures();
           if(ready)onReady?.();
           return ready;
-        }catch(_){return false;}
+        }catch(_){ready=false;releaseTextures();return false;}
         finally{prepared.dispose();}
       })();
       return loadPromise;
     }
-    function seal() {sealed=true;prepared.dispose();}
+    function seal() {sealed=true;prepared.dispose();if(!ready)releaseTextures();}
     function resize(width,height,ratio) {
       logicalWidth=width;
       pixelRatio=ratio;
@@ -636,7 +644,7 @@ void main(){
     }
     function dispose() {
       alive=false;sealed=true;ready=false;prepared.dispose();if(mounted)canvas.remove();
-      timer?.dispose();releaseCache();releaseMesh();if(meshProgram)gl.deleteProgram(meshProgram);if(cacheProgram)gl.deleteProgram(cacheProgram);if(dayProgram)gl.deleteProgram(dayProgram);gl.deleteTexture(lightingTexture);textures.forEach(t=>gl.deleteTexture(t));gl.deleteBuffer(buffer);gl.deleteProgram(program);
+      timer?.dispose();releaseCache();releaseMesh();if(meshProgram)gl.deleteProgram(meshProgram);if(cacheProgram)gl.deleteProgram(cacheProgram);if(dayProgram)gl.deleteProgram(dayProgram);gl.deleteTexture(lightingTexture);releaseTextures();gl.deleteBuffer(buffer);gl.deleteProgram(program);
       gl.getExtension('WEBGL_lose_context')?.loseContext();canvas.width=canvas.height=1;
     }
     return {load,seal,resize,draw,dispose,mount,beginFrame,endFrame,setLightingMode,setTextureAnisotropy,setDayOptimization,setMeshOptimization,prewarmStationary,canPresent:()=>mounted&&ready&&!lost,diagnostics:()=>({contextMs,shaderPreparation:{...shaderPreparation,programs:shaderPreparation.programs.map(p=>({...p}))},texturePreparation:{maximum,selectedSources:selectedSources.slice(),uploads:uploadedSources.map(source=>({...source})),prefetch:prepared.diagnostics()},directOrbitFrames:directFrames,orbitCopyFrames:copyFrames,gpuRenderer:rendererInfo(),gpuTiming:timer?.report()||null,lightingMode,lightingTableWidth:tableWidth,textureAniso,maxAniso,meshOptimization:{supported:Boolean(meshProgram&&meshCount),enabled:meshEnabled,frames:meshFrames,eligibleFrames:meshEligible,worstBoundTexels:meshWorstBound,indices:meshCount},dayOptimization:{supported:Boolean(dayProgram),enabled:dayEnabled,frames:dayFrames,eligibleFrames:dayEligibleFrames},staticCache:{supported:Boolean(cacheFbo),bytes:cacheBytes,hits:cacheHits,misses:cacheMisses,warmups:cacheWarmups,preflightGpu}}),isReady:()=>ready&&!lost};
