@@ -109,9 +109,16 @@
             if(alive) {
               if(ok)images.set(job.file,image);
               else failed.add(job.file);
+              if(ok && job.file.startsWith('hd/') && /-(?:region|460|88|17)-hd\.webp$/.test(job.file)){
+                // A registered HD plate supersedes its decoded lower-res twin.
+                images.delete(job.file.slice(3).replace('-hd.webp','.webp'));
+              }
             }
             job.resolve(ok&&alive);
-            if(alive){onImageReady?.();pump();}
+            if(alive){
+              if(!ok && job.file.startsWith('hd/') && /-p\d+-hd\.webp$/.test(job.file))warmScenes();
+              onImageReady?.();pump();
+            }
           };
           image.onload=async()=>{
             try{await image.decode();}catch(_){}
@@ -138,26 +145,24 @@
 
     let details;
     async function loadDetail() {
-      try {
-        const reply=await fetch(directory+'planes.json?v=7');
-        if(reply.ok && alive){spec=await reply.json();if(alive)warmScenes();}
-      } catch(_){}
-      if(!saver) {
-        try {
-          const response=await fetch(directory+'hd/planes.json?v=7');
-          if(response.ok && alive){hdSpec=await response.json();if(alive)warmScenes();}
-        } catch(_){}
-      }
+      const read=async file=>{
+        try{const response=await fetch(directory+file+'?v=7');return response.ok?await response.json():{};}
+        catch(_){return {};}
+      };
+      // Decide which resolution to load before queuing either set of planes.
+      const [standard,high]=await Promise.all([read('planes.json'),saver?Promise.resolve({}):read('hd/planes.json')]);
+      if(!alive)return;
+      spec=standard;hdSpec=high;warmScenes();
     }
 
     function warmScene(name,priority) {
       load(name+'.webp',priority);
       if(saver)return;
-      if(hdSpec[name]) {
-        load('hd/'+hdSpec[name].file,priority+1);
-        hdSpec[name].planes.forEach((p,i)=>load('hd/'+p.file,priority+2+i));
-      }
-      if(spec[name])spec[name].planes.forEach((p,i)=>load(p.file,priority+7+i));
+      const high=hdSpec[name];
+      if(high && !high.planes.some(p=>failed.has('hd/'+p.file))) {
+        load('hd/'+high.file,priority+1);
+        high.planes.forEach((p,i)=>load('hd/'+p.file,priority+2+i));
+      } else if(spec[name])spec[name].planes.forEach((p,i)=>load(p.file,priority+7+i));
     }
     function warmScenes() {
       if(!alive)return;
@@ -660,6 +665,7 @@
       if(alive && quality>previewed){previewed=quality;flight(0);}
     }
     return {ready,resize,preview,duration,beats,canRender,
+      diagnostics:()=>({pointCloud:finale?.diagnostics?.()||null,decodedImages:images.size,webglEarth:Boolean(orbit?.isReady())}),
       render(t,x,y){ px=x;py=y;flight(clamp(t,0,duration)); },
       dispose(){alive=false;clearTimeout(preflightTimer);releasePreflight?.();orbit?.dispose();finale?.dispose();
         for(const job of [...queue,...active]){job.resolve(false);if(job.image){job.image.onload=job.image.onerror=null;job.image.removeAttribute('src');}}

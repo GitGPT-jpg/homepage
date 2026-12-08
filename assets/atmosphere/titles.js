@@ -26,7 +26,7 @@
     if(![...text].every(ch=>glyphs[ch])){target.classList.remove('flight-vector-title');return false;}
     const label=document.createElement('span');label.className='flight-title-text';label.textContent=text;
     const svg=document.createElementNS(ns,'svg');
-    const chars=[...text],advance=108;
+    const chars=[...text],advance=112;
     svg.setAttribute('viewBox','0 0 '+((chars.length-1)*advance+104)+' 104');
     svg.setAttribute('aria-hidden','true');svg.setAttribute('focusable','false');
     svg.setAttribute('class','flight-title-art');

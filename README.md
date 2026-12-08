@@ -27,7 +27,7 @@ python3 -m http.server 47613
 
 - 电影字幕使用四组原创几何矢量标题字形；数字地球点阵由 WebGL2 一次批量绘制，保留全部采样点、地理坐标和 Canvas 回退路径。
 
-- `?flightProfile=1`：播放完毕后在开发者工具读取 `window.ZTFlightProfile`，查看分镜头 P95/P99 帧时间、绘制 CPU 耗时、长任务、资源等待。慢网络下使用现有备用图像；16K 源纹理及 4K 区域资源仍完整保留。
+- `?flightProfile=1`：播放完毕后在开发者工具读取 `window.ZTFlightProfile`，查看分镜头 P95/P99 帧时间、绘制 CPU 耗时、长任务、资源等待。慢网络下使用现有备用图像；16K 源纹理及 4K 区域资源仍完整保留。普通 DPR1 屏幕使用 8K 地球源，高物理分辨率且具备条件时使用 16K；云层和灯光可使用不损失空间像素的单通道 GPU 纹理。
 - `node --test`：确定性回归，包含纹理准备、加载并发、数字地球地理坐标衔接。
 - `npm install --no-save --package-lock=false playwright@1.55.0`，`npx playwright install chromium` 后运行 `node build/flight-e2e.mjs [基线目录]`：真实 Chromium 播放、截图、双向 seek、桌面和手机原生 DPR 检查。报告在 `flight-artifacts/`。CI 使用软件 GPU，仅作同环境对照，不代表实际设备 60 FPS 保证。
 

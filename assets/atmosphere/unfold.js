@@ -6,7 +6,7 @@
   const mix=(a,b,u)=>a+(b-a)*u;
   const smooth=(a,b,x)=>{const u=Math.max(0,Math.min(1,(x-a)/(b-a)));return u*u*(3-2*u);};
   function create() {
-    let data=null, points=[], lines=[],gpuReady=false,gpu=null;
+    let data=null, points=[], lines=[],gpuReady=false,gpu=null,gpuFrames=0,cpuFrames=0;
     try{gpu=global.ZTPoints?.create();}catch(_){/* CPU fallback remains identical. */}
     const projected={x:0,y:0,z:0,a:0};
     function invalidate() {data=null;points=[];lines=[];gpuReady=false;}
@@ -91,9 +91,12 @@
       let rendered=false;
       if(gpuReady && c.canvas) {
         try{rendered=gpu.draw(c,{w,h,pixelWidth:c.canvas.width,pixelHeight:c.canvas.height,cx,cy,radius,lonRad,sinLatitude,cosLatitude,unfold,centreX,R,mapY:rect.top+cam.y*cam.k+cam.ay,mapK:cam.k,flattenVisibility,sphereDot});}
-        catch(_){gpuReady=false;}
+        catch(_){rendered=false;}
+        if(!rendered)gpuReady=false;
       }
-      if(!rendered){
+      if(rendered)gpuFrames++;
+      else{
+      cpuFrames++;
       const paths=Array.from({length:16},()=>new Path2D());
       for(const p of points) {
         const q=project(p);
@@ -126,7 +129,7 @@
         c.restore();
       }
     }
-    return {draw,prepare,invalidate,backend:()=>gpuReady?'webgl2-points':'canvas-paths',dispose(){invalidate();gpu?.dispose();}};
+    return {draw,prepare,invalidate,diagnostics:()=>({backend:gpuReady?'webgl2-points':'canvas-paths',pointCount:points.length,gpuFrames,cpuFrames}),dispose(){invalidate();gpu?.dispose();}};
   }
   global.ZTUnfold={create};
 })(window);

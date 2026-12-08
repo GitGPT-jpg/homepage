@@ -101,7 +101,13 @@ void main() {
       const tex=gl.createTexture();textures[unit]=tex;
       gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTURE_2D,tex);
       gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL,gl.NONE);
-      gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB8,gl.RGB,gl.UNSIGNED_BYTE,image);
+      // Cloud coverage and city lights are scalar fields: the shader reads .r only.
+      // R8 saves GPU memory without reducing spatial resolution. Some drivers
+      // reject DOM-source channel conversion; retry RGB on those devices.
+      if(unit!==0) {
+        gl.texImage2D(gl.TEXTURE_2D,0,gl.R8,gl.RED,gl.UNSIGNED_BYTE,image);
+        if(gl.getError()!==gl.NO_ERROR)gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB8,gl.RGB,gl.UNSIGNED_BYTE,image);
+      } else gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB8,gl.RGB,gl.UNSIGNED_BYTE,image);
       gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.REPEAT);
       gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
       gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
@@ -115,7 +121,7 @@ void main() {
       const big=maximum>=8192;
       // Choose the final surface BEFORE playback. Never replace a live 8K texture
       // with a 16K upload mid-shot: decoding, allocation and mipmaps can all stall.
-      const ultra=big && logicalWidth>=1000 && maximum>=16384 &&
+      const ultra=big && logicalWidth>=1000 && Math.max(canvas.width,canvas.height)>=2048 && maximum>=16384 &&
         (navigator.deviceMemory||8)>=8 && !navigator.connection?.saveData;
       const day=big?'assets/atmosphere/hd/earth-day-8192.webp':'assets/earth-day-4096.webp';
       const cloud=big?'assets/atmosphere/hd/earth-clouds-8192.webp':'assets/earth-clouds-4096.webp';

@@ -76,7 +76,7 @@ test('a drawable regional base plate prevents optional HD requests from freezing
     assert.equal(s.renderer.canRender(1.5),true);
   } finally{s.renderer.dispose();}
 });
-function setupOrbit() {
+function setupOrbit(dpr=2) {
   const fake=fakeImages(),uploads=[];
   const gl=new Proxy({
     MAX_TEXTURE_SIZE:1,NO_ERROR:0,
@@ -88,7 +88,7 @@ function setupOrbit() {
   const window={};
   runInNewContext(source('orbit'),{window,document:{createElement:()=>canvas},navigator:{deviceMemory:8},Image:fake.Image});
   const orbit=window.ZTOrbitHD.create();
-  orbit.resize(1440,900,2);
+  orbit.resize(1440,900,dpr);
   return {...fake,orbit,uploads};
 }
 test('16K-capable orbit uploads exactly one final surface before playback, never a second upgrade',async()=>{
@@ -110,5 +110,14 @@ test('expired preflight cannot upload late textures during a running film',async
   assert.equal(await ready,false);
   assert.equal(s.uploads.length,0);
   assert.equal(s.orbit.isReady(),false);
+  s.orbit.dispose();
+});
+
+test('8K is selected for a standard DPR1 display; native DPR2 retains the 16K source',async()=>{
+  const s=setupOrbit(1),ready=s.orbit.load();
+  assert(s.started[0].endsWith('earth-day-8192.webp'));
+  while(s.pending.length)s.complete();
+  assert.equal(await ready,true);
+  assert.equal(s.uploads.length,3);
   s.orbit.dispose();
 });

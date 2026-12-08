@@ -6,19 +6,20 @@ import {createRequire} from 'node:module';
 const require=createRequire(import.meta.url), geo=require('../assets/core.js').geo;
 const code=readFileSync(new URL('../assets/atmosphere/unfold.js',import.meta.url),'utf8');
 
-function setup(w,h) {
+function setup(w,h,options={}) {
   const samples=[[-70.607,-33.417],[116.4066,39.8837],[0,0],[70,15],[120,-20]];
   const projection={x:23,y:5,k:w/400,ax:w/2,ay:h/2};
   const rect={left:13,top:19,width:w-26,height:h-38};
   const data={n:samples.length,projection,rect,wx:samples.map(p=>p[0]),wy:samples.map(p=>geo.millerY(p[1])),r:samples.map(()=>1.25),a:samples.map(()=>1),x:[],y:[]};
-  let arcs=[],blits=[],samplesRead=0,orbits=[];
+  let arcs=[],blits=[],samplesRead=0,orbits=[],gpuDraws=[],gpuPoints=0;
   class Path2D {moveTo(){} arc(...v){arcs.push(v);}}
-  const ctx=new Proxy({drawImage(...v){blits.push(v);},createLinearGradient(){return {addColorStop(){}};}},{get(o,k){return k in o?o[k]:()=>{};}});
+  const ctx=new Proxy({canvas:{width:w*2,height:h*2},drawImage(...v){blits.push(v);},createLinearGradient(){return {addColorStop(){}};}},{get(o,k){return k in o?o[k]:()=>{};}});
   const base={id:'map-base'};
   const window={ZT:{geo,map:{dots(){samplesRead++;return data;}}}};
+  if(options.gpu)window.ZTPoints={create:()=>({prepare(points){gpuPoints=points.length;return true;},draw(c,params){gpuDraws.push(params);return options.gpu==='ok';},dispose(){}})};
   runInNewContext(code,{window,document:{getElementById:()=>base},Path2D});
   const renderer=window.ZTUnfold.create();
-  return {renderer,projection,rect,samples,base,draw(t,orbit=true){arcs=[];blits=[];orbits=[];renderer.draw(ctx,t,w,h,orbit?{draw(...args){orbits.push(args);return true;}}:null,{id:'fallback'});return {arcs,blits,orbits,samplesRead};}};
+  return {renderer,projection,rect,samples,base,draw(t,orbit=true){arcs=[];blits=[];orbits=[];renderer.draw(ctx,t,w,h,orbit?{draw(...args){orbits.push(args);return true;}}:null,{id:'fallback'});return {arcs,blits,orbits,samplesRead,gpuDraws,gpuPoints};}};
 }
 
 for(const [w,h] of [[1440,900],[390,844]]) {
@@ -58,4 +59,31 @@ test('real Earth falls back to a square plate when WebGL is unavailable; reverse
     }
     assert(result.arcs.every(a=>a.every(Number.isFinite)));
   }
+});
+
+test('GPU path uses one batch with the full point count and native backing dimensions',()=>{
+  const s=setup(1440,900,{gpu:'ok'});
+  const a=s.draw(30);
+  assert.equal(a.arcs.length,0,'no per-frame Canvas arcs on GPU');
+  assert.equal(a.gpuPoints,s.samples.length);
+  assert.equal(a.gpuDraws.length,1);
+  assert.equal(a.gpuDraws[0].pixelWidth,2880);
+  assert.equal(a.gpuDraws[0].pixelHeight,1800);
+  assert.equal(s.renderer.diagnostics().gpuFrames,1);
+  const b=s.draw(31.8);
+  const p=b.gpuDraws.at(-1);
+  assert.equal(p.unfold,1);
+  assert.equal(p.centreX,s.rect.left+s.projection.ax);
+  assert.equal(p.mapY,s.rect.top+s.projection.y*s.projection.k+s.projection.ay);
+  s.renderer.dispose();
+});
+test('a failed GPU draw immediately renders the full CPU fallback and disables the failed backend',()=>{
+  const s=setup(1440,900,{gpu:'fail'});
+  assert(s.draw(30).arcs.length>0);
+  assert.equal(s.renderer.diagnostics().gpuFrames,0);
+  assert.equal(s.renderer.diagnostics().cpuFrames,1);
+  assert.equal(s.renderer.diagnostics().backend,'canvas-paths');
+  s.draw(30.5);
+  assert.equal(s.renderer.diagnostics().cpuFrames,2);
+  s.renderer.dispose();
 });

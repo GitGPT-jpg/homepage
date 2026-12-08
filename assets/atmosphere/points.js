@@ -74,7 +74,7 @@ void main(){
     function prepare(points){
       if(!alive||lost)return false;
       const attributes=new Float32Array(points.length*6);
-      points.forEach((p,i)=>attributes.set([p.lonRad,p.sinLat,p.cosLat,p.y,p.r,p.a],i*6));
+      points.forEach((p,i)=>{const j=i*6;attributes[j]=p.lonRad;attributes[j+1]=p.sinLat;attributes[j+2]=p.cosLat;attributes[j+3]=p.y;attributes[j+4]=p.r;attributes[j+5]=p.a;});
       gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,attributes,gl.STATIC_DRAW);
       count=points.length;
       return gl.getError()===gl.NO_ERROR;

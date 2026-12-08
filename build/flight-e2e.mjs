@@ -118,6 +118,7 @@ if(process.argv[2]){
   catch(e){console.warn('Baseline run failed:',e.message);}
 }
 const candidate=await fullPlayback(root,'candidate');
+assert(candidate.internal?.rendering?.pointCloud?.gpuFrames>0,'real browser must execute the accelerated point renderer, not silently fall back');
 await seekChecks(root,{width:1440,height:900},2,'desktop');
 await seekChecks(root,{width:390,height:844},3,'mobile');
 writeFileSync(resolve(out,'comparison.json'),JSON.stringify({baseline,candidate},null,2));
