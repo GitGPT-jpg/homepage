@@ -18,6 +18,15 @@
   const events=new AbortController(), listen={signal:events.signal};
   const labels={santiago:['圣地亚哥','SANTIAGO  /  33° S · 70° W'],andes:['安第斯','ACROSS THE ANDES'],beijing:['北京','BEIJING  /  39° N · 116° E'],digital:['一束光','ACROSS THE WORLD · INTO THE FUTURE']};
   const duration=window.ZTAtmosphere.duration;
+  // Opt-in telemetry: ?flightProfile=1. No frame-by-frame logging or network requests.
+  const profile=new URLSearchParams(location.search).has('flightProfile') ? {frames:[],draws:[],waits:[],started:performance.now()} : null;
+  let waitStart=0;
+  function reportProfile(){
+    if(!profile)return;
+    const stats=values=>{const sorted=values.slice().sort((a,b)=>a-b);const pick=p=>sorted.length?+sorted[Math.min(sorted.length-1,Math.floor((sorted.length-1)*p))].toFixed(2):null;return {count:sorted.length,p50:pick(.5),p95:pick(.95),p99:pick(.99),max:pick(1)};};
+    window.ZTFlightProfile={frameMs:stats(profile.frames),drawCpuMs:stats(profile.draws),waits:profile.waits.slice(),elapsedMs:Math.round(performance.now()-profile.started),framesOver33ms:profile.frames.filter(x=>x>33.4).length};
+    console.info('Flight profile',window.ZTFlightProfile);
+  }
   time.max=duration;
   let renderer,frame=0,last=0,t=0,playing=true,dragging=false,ready=false,closed=false;
   let targetX=0,targetY=0,lookX=0,lookY=0,velocityX=0,velocityY=0,captionId='',lastUI=-1,deadline,waiting=false;
@@ -29,6 +38,8 @@
   function finish(immediate, user=false) {
     if (closed) return;
     closed=true;
+    if(profile && waitStart)profile.waits.push({at:t,ms:Math.round(performance.now()-waitStart)});
+    reportProfile();
     const returnFocus=user || opening.contains(document.activeElement);
     events.abort();
     clearTimeout(deadline);
@@ -72,20 +83,24 @@
     if (!ready || closed) return;
     if (!renderer.canRender(t)) {
       if (!waiting) {
-        waiting=true;status.textContent='正在载入场景';opening.classList.add('is-waiting');
+        waiting=true;waitStart=performance.now();status.textContent='正在载入场景';opening.classList.add('is-waiting');
         deadline=setTimeout(()=>finish(true),12000);
       }
       updateControls();
       return;
     }
     if (waiting) {
-      waiting=false;clearTimeout(deadline);status.textContent='';opening.classList.remove('is-waiting');
+      if(profile && waitStart)profile.waits.push({at:t,ms:Math.round(performance.now()-waitStart)});
+      waitStart=0;waiting=false;clearTimeout(deadline);status.textContent='';opening.classList.remove('is-waiting');
     }
+    const begin=profile?performance.now():0;
     renderer.render(t,lookX,lookY);
+    if(profile)profile.draws.push(performance.now()-begin);
     updateControls();
   }
   function tick(now) {
     if (closed) return;
+    if(profile && last && playing && !dragging && !waiting)profile.frames.push(now-last);
     const elapsed=last ? Math.min((now-last)/1000,.12) : 0;
     last=now;
     // Analytic critically damped spring: the camera has weight without overshoot.
@@ -97,7 +112,7 @@
     if (playing && !dragging && !waiting) t=Math.min(duration,t+elapsed);
     if (t>=duration && playing && !dragging) {draw();finish(false);return;}
     draw();
-    if (playing || dragging || Math.abs(targetX-lookX)+Math.abs(targetY-lookY)+Math.abs(velocityX)+Math.abs(velocityY)>.003) frame=requestAnimationFrame(tick);
+    if (playing || dragging || waiting || Math.abs(targetX-lookX)+Math.abs(targetY-lookY)+Math.abs(velocityX)+Math.abs(velocityY)>.003) frame=requestAnimationFrame(tick);
     else frame=0;
   }
   function wake() {
@@ -120,9 +135,9 @@
   }
   function aim(e) {
     if(e.pointerType==='touch') return;
-    const r=canvas.getBoundingClientRect();
-    targetX=Math.max(-1,Math.min(1,2*(e.clientX-r.left)/r.width-1));
-    targetY=Math.max(-1,Math.min(1,2*(e.clientY-r.top)/r.height-1));
+    // The flight stage is fixed and fills the viewport; avoid layout reads on pointermove.
+    targetX=Math.max(-1,Math.min(1,2*e.clientX/Math.max(1,innerWidth)-1));
+    targetY=Math.max(-1,Math.min(1,2*e.clientY/Math.max(1,innerHeight)-1));
     wake();
   }
 
