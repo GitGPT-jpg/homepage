@@ -57,6 +57,42 @@
       return c;
     }catch(_){return null;}finally{clearTimeout(timer);}
   }
+  // The same seeded tile layout as the DOM backend. Draw visible particles
+  // in batches into the existing full-resolution effects canvas rather than
+  // promoting three viewport-sized repeating surfaces and two light surfaces.
+  function particleLayout(seed,size,count,kind,depth){
+    const rnd=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
+    return Array.from({length:count},()=>{
+      const x=rnd()*size,y=rnd()*size,a=.3+rnd()*.6;
+      const r=kind==='rain'?6+depth*11+rnd()*8:kind==='dust'?.35+depth*.48+rnd()*.7:.45+depth*.90+rnd()*(.6+depth*.7);
+      return {x,y,a,r};
+    });
+  }
+  function paintParticles(c,p,t,w,h,layouts,sizes,speeds,strength){
+    if(p.kind==='clear')return 0;
+    let count=0;c.save();c.lineCap='round';
+    const wrap=(v,size)=>((v%size)+size)%size;
+    for(let i=0;i<3;i++){
+      const size=sizes[i],speed=speeds[i]*(p.kind==='rain'?4:p.kind==='dust'?-.21:1),drift=(p.direction*p.wind+(i-1)*4)*(1+i*.36);
+      const dx=wrap(t*drift+Math.sin(t*.8+i)*7,size),dy=wrap(t*speed,size),alpha=strength*p.intensity*[.55,.8,.64][i];
+      c.lineWidth=.6+i*.4;c.fillStyle=p.kind==='dust'?'#ffe3a7':'#edf6ff';c.strokeStyle='#c4e0ef';
+      for(let b=0;b<4;b++){
+        c.globalAlpha=alpha*(.3+(b+.5)*.15);c.beginPath();
+        for(const q of layouts[i]){
+          if(Math.min(3,Math.floor((q.a-.3)/.15))!==b)continue;
+          const x0=wrap(q.x+dx,size)-size,y0=wrap(q.y+dy,size)-size;
+          for(let x=x0;x<=w+q.r;x+=size)for(let y=y0;y<=h+q.r;y+=size){
+            if(x+q.r<0||y+q.r<0)continue;
+            if(p.kind==='rain'){c.moveTo(x,y);c.lineTo(x-3,y+q.r);}
+            else{c.moveTo(x+q.r,y);c.arc(x,y,q.r,0,Math.PI*2);}
+            count++;
+          }
+        }
+        if(p.kind==='rain')c.stroke();else c.fill();
+      }
+    }
+    c.restore();return count;
+  }
   function tile(seed,size,count,kind,depth){
     const rnd=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
     const shapes=[];
@@ -88,32 +124,57 @@
     const state=document.createElement('span'),credit=document.createElement('a');
     credit.target='_blank';credit.rel='noopener noreferrer';meta.append(state,credit);root.append(meta);
     before.parentNode.insertBefore(root,before);
-    let weather=classify(cached(city),new Date(),city),locked=null,alive=true,used=false,mode='',frames=0,requests=0,lightFrames=0;
+    let weather=classify(cached(city),new Date(),city),locked=null,alive=true,used=false,mode='',frames=0,requests=0,lightFrames=0,canvasFrames=0,particleCount=0,layouts=[];
+    const preferCanvas=!/(?:[?&])weatherBackend=dom(?:&|$)/.test(global.location?.search||'');
     const fetchPromise=currentWeather(city).then(c=>{if(alive&&c)weather=classify(c,new Date(),city);return c;});requests++;
     function beginFrame(){used=false;}
     const sizes=[317,257,401],counts=[13,10,7],speeds=[21,48,89];
     const ease=(a,b,t)=>{const u=clamp((t-a)/(b-a),0,1);return u*u*(3-2*u);};
-    function draw(t,strength,photo,anchor){
+    function draw(t,strength,photo,anchor,c,w,h){
       if(strength<=.002)return;
       used=true;frames++;locked||=weather;
       const p=locked;
       root.dataset.weather=p.kind;root.dataset.artistic=String(p.artistic);root.dataset.live=String(p.valid);root.dataset.day=String(p.day);
       root.style.opacity=String(clamp(strength,0,1));
-      if(mode!==p.kind){
-        mode=p.kind;
+      const compact=Boolean(preferCanvas&&c&&w>0&&h>0),next=p.kind+'|'+compact;
+      if(mode!==next){
+        mode=next;root.dataset.backend=compact?'canvas':'dom';
+        for(const n of [...flakes,light,sweep])n.hidden=compact;
+        layouts=sizes.map((s,i)=>particleLayout(189+i*349,s,counts[i],p.kind,i));
         for(let i=0;i<3;i++){
-          flakes[i].style.backgroundImage=p.kind==='clear'?'none':tile(189+i*349,sizes[i],counts[i],p.kind,i);
+          flakes[i].style.backgroundImage=compact||p.kind==='clear'?'none':tile(189+i*349,sizes[i],counts[i],p.kind,i);
           flakes[i].style.backgroundSize=sizes[i]+'px '+sizes[i]+'px';
           flakes[i].style.left=flakes[i].style.top=-sizes[i]+'px';
         }
         grade.style.opacity=String(p.kind==='snow'?.25+p.cloud*.16:p.kind==='rain'?.24:city==='santiago'?(p.day?.22+p.cloud*.16:.44):p.cloud*.10);
         state.textContent=(p.valid?cities[city].name+' '+p.condition+' · '+p.temperature+'°C':cities[city].name+'天气暂不可用')+(p.artistic?(p.kind==='snow'?' · 冬季意境飘雪':' · 夏日光尘'):'')+(p.valid?' · Open-Meteo':'');
       }
-      if(photo){credit.hidden=false;credit.textContent=photo.credit;credit.href=photo.source;}
-      else{credit.hidden=true;credit.removeAttribute('href');}
+      if(photo){if(credit.hidden)credit.hidden=false;if(credit.textContent!==photo.credit)credit.textContent=photo.credit;if(credit.getAttribute('href')!==photo.source)credit.href=photo.source;}
+      else if(!credit.hidden){credit.hidden=true;credit.removeAttribute('href');}
       // One restrained, geography-anchored lens light and a moving light field.
       // Their textures are static; only position and opacity change with the film clock.
       const elapsed=t-(city==='santiago'?3.02:17.52);
+      if(compact){
+        canvasFrames++;
+        // Bounded light sprite on the existing transparent stage. The gentle
+        // sweep is one gradient fill, not an additional promoted DOM surface.
+        if(anchor){
+          const reveal=city==='santiago'?ease(0,2.7,elapsed):ease(.3,2.8,elapsed);
+          const exit=city==='santiago'?1-ease(4.65,6.4,elapsed):1-ease(4.5,4.9,elapsed);
+          const weatherLight=p.day?(1-.55*p.cloud):.30,power=(.18+.42*reveal)*exit*weatherLight;
+          const radius=Math.min(215,Math.max(60,w*(city==='santiago'?.16:.13)))*(.64+.36*Math.sin(Math.PI*ease(0,5.2,elapsed)));
+          c.save();c.globalAlpha=strength*power;
+          const g=c.createRadialGradient(anchor.x,anchor.y,0,anchor.x,anchor.y,radius);
+          g.addColorStop(0,'rgba(255,245,207,.70)');g.addColorStop(.04,'rgba(255,196,106,.49)');g.addColorStop(.19,'rgba(255,193,107,.20)');g.addColorStop(1,'rgba(255,188,98,0)');
+          c.fillStyle=g;c.fillRect(anchor.x-radius,anchor.y-radius,radius*2,radius*2);
+          const u=ease(.5,4.1,elapsed),x=w*(-.35+1.7*u),span=w*.34;
+          c.globalAlpha=strength*Math.sin(Math.PI*u)*(city==='santiago'?.36:.27)*weatherLight;
+          if(c.globalAlpha>.002){const beam=c.createLinearGradient(x-span,h*.1,x+span,h*.85);beam.addColorStop(0,'rgba(255,220,151,0)');beam.addColorStop(.5,'rgba(255,222,159,.34)');beam.addColorStop(1,'rgba(255,220,151,0)');c.fillStyle=beam;c.fillRect(0,0,w,h);}
+          c.restore();lightFrames++;
+        }
+        particleCount+=paintParticles(c,p,elapsed,w,h,layouts,sizes,speeds,strength);
+        return;
+      }
       if(anchor){
         light.style.transform='translate3d('+anchor.x.toFixed(2)+'px,'+anchor.y.toFixed(2)+'px,0) translate(-50%,-50%) scale('+(.64+.36*Math.sin(Math.PI*ease(0,5.2,elapsed))).toFixed(3)+')';
         const reveal=city==='santiago'?ease(0,2.7,elapsed):ease(.3,2.8,elapsed);
@@ -134,7 +195,7 @@
       }
     }
     function endFrame(){if(root.hidden===used)root.hidden=!used;}
-    return {beginFrame,draw,endFrame,ready:fetchPromise,diagnostics:()=>({frames,requests,lightFrames,weather:locked||weather}),dispose(){alive=false;root.remove();}};
+    return {beginFrame,draw,endFrame,ready:fetchPromise,diagnostics:()=>({frames,requests,lightFrames,canvasFrames,particleCount,weather:locked||weather}),dispose(){alive=false;root.remove();}};
   }
-  global.ZTBeijingWeather={create,classify,winter,summer};
+  global.ZTBeijingWeather={create,classify,winter,summer,particleLayout};
 })(window);

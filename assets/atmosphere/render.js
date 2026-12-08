@@ -80,7 +80,7 @@
     let pumping=false,preflightTimer=0,releasePreflight,phase=-1,previewed=0;
     let spec = {}, hdSpec = {}, alive = true, w=1, h=1, density=1, px=0, py=0;
     let orbit = null, finale = null;
-    try { orbit = global.ZTOrbitHD?.create(onImageReady); } catch (_) { /* The 4K orthographic plates remain available. */ }
+    try { orbit = global.ZTOrbitHD?.create(onImageReady,{mesh:/(?:[?&])orbitMesh=1(?:&|$)/.test(global.location?.search||'')}); } catch (_) { /* The 4K orthographic plates remain available. */ }
     finale = global.ZTUnfold?.create();
     orbit?.mount?.(canvas);
     const photo=global.ZTPhotos?.create(canvas);
@@ -127,7 +127,7 @@
             }
             job.resolve(ok&&alive);
             if(alive){
-              if(!ok && job.file.startsWith('hd/') && /-p\d+-hd\.webp$/.test(job.file))warmScenes();
+              if(!ok && job.file.startsWith('hd/') && /(?:-p\d+-hd|-cinema)\.webp$/.test(job.file))warmScenes();
               onImageReady?.();pump();
             }
           };
@@ -169,10 +169,10 @@
     function warmScene(name,priority) {
       load(name+'.webp',priority);
       if(saver)return;
-      if(cinemaSources[name])load(cinemaSources[name].file,priority-1);
-      // Keep the old plate for a genuine failure, but avoid decoding all its
-      // depth planes when a verified full-size replacement is available.
-      if(cinemaSources[name]&&images.has(cinemaSources[name].file))return;
+      // Retain the small base fallback, but never decode superseded high-res
+      // depth planes in parallel with a replacement. Queue them only if its
+      // verified photograph actually fails to load.
+      if(cinemaSources[name]&&!failed.has(cinemaSources[name].file)){load(cinemaSources[name].file,priority-1);return;}
       const high=hdSpec[name];
       if(high && !high.planes.some(p=>failed.has('hd/'+p.file))) {
         load('hd/'+high.file,priority+1);
@@ -609,11 +609,11 @@
       if(name==='santiago'){
         const strength=smooth(3.52,4.55,t)*(1-smooth(7.75,9.10,t))*extra;
         if(source&&strength>.002)santiagoCinemaFrames++;
-        santiagoWeather?.draw(t,strength,source,anchor);
+        santiagoWeather?.draw(t,strength,source,anchor,ctx,w,h);
       }else if(cinemaSources[name]){
         const strength=smooth(17.52,18.12,t)*(1-smooth(21.86,22.41,t))*extra;
         if(source&&strength>.002)cinemaFrames++;
-        weather?.draw(t,strength,source,anchor);
+        weather?.draw(t,strength,source,anchor,ctx,w,h);
       }
     }
     function buffer() { inc.clearRect(0,0,w,h); }

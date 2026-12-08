@@ -31,3 +31,12 @@ test('December is summer in Santiago, never Beijing-style artificial snowfall',(
   assert.equal(classify({weather_code:73,temperature_2m:-1},cold,'santiago').kind,'snow');
   assert(winter(hot,'santiago'));assert.equal(classify(null,hot,'santiago').kind,'clear');
 });
+
+test('compact weather preserves reproducible three-depth particle geometry',()=>{
+  const layout=window.ZTBeijingWeather.particleLayout;
+  for(const kind of ['snow','rain','dust'])for(let i=0;i<3;i++){
+    const a=layout(189+i*349,317,13,kind,i),b=layout(189+i*349,317,13,kind,i);
+    assert.equal(a.length,13);assert.equal(JSON.stringify(a),JSON.stringify(b));
+    assert(a.every(p=>p.x>=0&&p.x<317&&p.y>=0&&p.y<317&&p.r>0&&p.a>=.3&&p.a<=.9));
+  }
+});

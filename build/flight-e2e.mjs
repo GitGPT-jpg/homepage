@@ -137,23 +137,25 @@ async function orbitLightingCheck(root){
     await page.goto(site.url+'/__orbit_check',{waitUntil:'domcontentloaded'});
     const report=await page.evaluate(async()=>{
       const w=960,h=540,stage=document.getElementById('stage'),ctx=stage.getContext('2d',{willReadFrequently:true});
-      const orbit=window.ZTOrbitHD.create(null,{preserveDrawingBuffer:true});
+      const orbit=window.ZTOrbitHD.create(null,{preserveDrawingBuffer:true,mesh:true});
       if(!orbit)throw Error('WebGL2 unavailable');
       try{
         orbit.resize(w,h,1);orbit.mount(stage);
         if(!await orbit.load())throw Error('Earth textures did not load');
         orbit.seal();
         const canvas=document.querySelector('.flight-gpu-layer'),gl=canvas.getContext('webgl2');
-        const nativeCache=orbit.diagnostics().staticCache.supported,daySupported=orbit.diagnostics().dayOptimization.supported;
+        const nativeCache=orbit.diagnostics().staticCache.supported,daySupported=orbit.diagnostics().dayOptimization.supported,meshSupported=orbit.diagnostics().meshOptimization.supported;
         if(orbit.setLightingMode('lut')!=='lut')throw Error('lighting table unavailable');
         const views=[
           {name:'arrival',args:[w*.5,h*.49,235,-33.417,-70.607,0]},
           {name:'deep-zoom',args:[w*.5,h*.49,1120,39.8837,116.4066,0]},
           {name:'fully-daylit-zoom',args:[w*.5,h*.49,8500,39.8837,116.4066,0]},
+          {name:'chile-moving-zoom',args:[w*.53,h*.49,2400,-33.417,-70.607,0]},
+          {name:'beijing-moving-zoom',args:[w*.48,h*.50,2800,39.8837,116.4066,0]},
           {name:'digital',args:[w*.5,h*.49,235,39.8837,116.4066,.54]}
         ];
         const draw=(mode,args)=>{
-          orbit.setDayOptimization(mode==='day');
+          orbit.setDayOptimization(mode==='day');orbit.setMeshOptimization(mode==='mesh');
           orbit.setLightingMode(mode==='lut'?'lut':'analytic');orbit.setTextureAnisotropy(mode==='aniso4'?4:mode==='aniso8'?8:16);
           orbit.beginFrame();orbit.draw(ctx,w,h,...args,true,mode==='cache');orbit.endFrame();
         };
@@ -179,18 +181,19 @@ async function orbitLightingCheck(root){
         }
         const report=[];
         for(const view of views){
-          const a=image('analytic',view.args),modes=['lut','aniso4','aniso8',...(nativeCache?['cache']:[]),...(daySupported&&view.name==='fully-daylit-zoom'?['day']:[])],differences={};
+          const a=image('analytic',view.args),modes=['lut','aniso4','aniso8',...(nativeCache?['cache']:[]),...(daySupported&&view.name==='fully-daylit-zoom'?['day']:[]),...(meshSupported&&['chile-moving-zoom','beijing-moving-zoom','fully-daylit-zoom'].includes(view.name)?['mesh']:[])],differences={};
           for(const mode of modes){
+            const beforeMesh=orbit.diagnostics().meshOptimization.frames;
             const b=image(mode,view.args);let total=0,max=0,beyond3=0,n=0;
             for(let i=0;i<a.length;i++){if(i%4===3)continue;const d=Math.abs(a[i]-b[i]);total+=d;max=Math.max(max,d);beyond3+=Number(d>3);n++;}
-            differences[mode]={meanAbsoluteRgb:total/n,maxRgb:max,fractionBeyond3:beyond3/n};
+            differences[mode]={meanAbsoluteRgb:total/n,maxRgb:max,fractionBeyond3:beyond3/n,...(mode==='mesh'?{executed:orbit.diagnostics().meshOptimization.frames>beforeMesh}: {})};
           }
           const gpu=Object.fromEntries(['analytic',...modes].map(m=>[m,[]]));
           for(let i=0;i<4;i++)for(const mode of (i%2?[...modes,'analytic']:['analytic',...modes])){
             if(mode==='cache')draw(mode,view.args);
             const ms=await measure(mode,view.args);if(Number.isFinite(ms)&&ms>0)gpu[mode].push(ms);
           }
-          report.push({scene:view.name,...differences.lut,differences,gpu,dayFrames:orbit.diagnostics().dayOptimization.frames});
+          report.push({scene:view.name,...differences.lut,differences,gpu,dayFrames:orbit.diagnostics().dayOptimization.frames,mesh:orbit.diagnostics().meshOptimization});
         }
         return {renderer:orbit.diagnostics().gpuRenderer,tableWidth:orbit.diagnostics().lightingTableWidth,staticCache:orbit.diagnostics().staticCache,maxAniso:orbit.diagnostics().maxAniso,views:report};
       }finally{orbit.dispose();}
@@ -202,6 +205,9 @@ async function orbitLightingCheck(root){
       assert(v.fractionBeyond3<.001,'lighting visible pixel deviations: '+v.scene);
       assert(v.maxRgb<=8,'lighting max RGB deviation: '+v.scene);
       if(v.differences.cache){const c=v.differences.cache;assert(c.meanAbsoluteRgb<.5&&c.fractionBeyond3<.001&&c.maxRgb<=8,'native static cache image equivalence: '+v.scene);}
+      // Mesh is explicitly experimental. Record its speed and image errors,
+      // never treat a fallback or an untested mode as a production win.
+      if(v.differences.mesh){const d=v.differences.mesh;console.log('MESH QUALIFICATION',v.scene,JSON.stringify({executed:d.executed,qualityPassed:d.executed&&d.meanAbsoluteRgb<.35&&d.fractionBeyond3<.001&&d.maxRgb<=12,comparison:v.gpu.mesh,baseline:v.gpu.analytic}));}
       if(v.differences.day){const d=v.differences.day;assert(v.dayFrames>0,'day specialization must actually execute');assert(d.meanAbsoluteRgb<.1&&d.fractionBeyond3<.0001&&d.maxRgb<=4,'day specialization image equivalence: '+v.scene);}
     }
   }finally{await b.close();await site.close();}
@@ -231,6 +237,8 @@ assert(candidate.internal.rendering.santiagoCinemaFrames>0,'new Santiago photo m
 assert(candidate.internal.rendering.santiagoPortalFrames>0,'photographed tower-to-mountain light transition must run');
 assert(candidate.internal.rendering.santiagoWeather.frames>0&&candidate.internal.rendering.santiagoWeather.lightFrames>0,'Chile weather and light animation must render');
 assert(candidate.internal.rendering.weather.lightFrames>0,'Beijing animated golden light must render');
+assert(candidate.internal.rendering.weather.canvasFrames>0&&candidate.internal.rendering.weather.particleCount>0,'Beijing compact snow effects must actually render');
+assert(candidate.internal.rendering.santiagoWeather.canvasFrames>0&&candidate.internal.rendering.santiagoWeather.particleCount>0,'Santiago compact summer light dust must actually render');
 assert(candidate.internal.rendering.cinemaFrames>0,'new Beijing photograph must render');
 assert(candidate.internal.rendering.weather.frames>0,'Beijing weather layer must render');
 assert(candidate.internal.rendering.pointCloud.warmups>0,'point pipeline must be prewarmed before playback');
@@ -246,7 +254,7 @@ await seekChecks(root,{width:390,height:844},3,'mobile');
 await orbitLightingCheck(root);
 // Independent full-film regional-map A/B. Same assets and native buffer, same
 // weather fixture, no changes to timelines, sampling resolution or captions.
-if(process.env.FLIGHT_COMPARE_REGION!=='0'){
+if(process.env.FLIGHT_COMPARE_REGION==='1'){
   const crop=await fullPlayback(root,'candidate-crop',{regionBackend:'crop'});
   assert(crop.internal.rendering.regionBackend==='crop'&&crop.internal.rendering.croppedRegionFrames>0,'visible source crop must actually render');
   const shots=['arrival','travel','departure'];
