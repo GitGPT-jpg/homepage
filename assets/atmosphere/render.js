@@ -74,9 +74,10 @@
     if (!ctx) throw new Error('Canvas unavailable');
     const incoming = document.createElement('canvas');
     const inc = incoming.getContext('2d');
-    const maskCanvas = document.createElement('canvas');
-    const mask = maskCanvas.getContext('2d');
     const images = new Map(), loads = new Map(), failed = new Set(), stars = starField();
+    const queue=[],jobs=new Map(),active=new Set();
+    const saver=Boolean(navigator.connection?.saveData);
+    let pumping=false,preflightTimer=0,phase=-1;
     let spec = {}, hdSpec = {}, alive = true, w=1, h=1, density=1, px=0, py=0;
     let orbit = null, finale = null;
     try { orbit = global.ZTOrbitHD?.create(onImageReady); } catch (_) { /* The 4K orthographic plates remain available. */ }
@@ -88,88 +89,131 @@
       return high && high.planes.every(p=>images.has('hd/'+p.file)) ? high : spec[name];
     }
 
-    function load(file, priority) {
-      if (loads.has(file)) return loads.get(file);
-      const promise = new Promise(resolve => {
-        const image = new Image();
-        image.decoding='async';
-        if (priority) image.fetchPriority=priority;
-        image.onload = async () => {
-          try { await image.decode(); } catch (_) { /* The load event already supplied a drawable frame. */ }
-          if (alive) {
-            images.set(file,image);
-            onImageReady?.();
-          }
-          resolve(alive);
-        };
-        image.onerror=()=>{failed.add(file);onImageReady?.();resolve(false);};
-        image.src=directory+file;
+    // Bounded, reprioritizable queue: a seek can promote the next essential
+    // image without starting dozens of simultaneous heavyweight image decodes.
+    function pump() {
+      if(pumping || !alive) return;
+      pumping=true;
+      queueMicrotask(()=>{
+        pumping=false;
+        if(!alive)return;
+        queue.sort((a,b)=>a.priority-b.priority);
+        while(active.size<3 && queue.length) {
+          const job=queue.shift(), image=new Image();
+          active.add(job);job.image=image;
+          image.decoding='async';
+          image.fetchPriority=job.priority<=5?'high':'auto';
+          const settle=ok=>{
+            if(!active.delete(job))return;
+            jobs.delete(job.file);
+            if(alive) {
+              if(ok)images.set(job.file,image);
+              else failed.add(job.file);
+            }
+            job.resolve(ok&&alive);
+            if(alive){onImageReady?.();pump();}
+          };
+          image.onload=async()=>{
+            try{await image.decode();}catch(_){}
+            settle(true);
+          };
+          image.onerror=()=>settle(false);
+          image.src=directory+job.file;
+        }
       });
-      loads.set(file,promise);
+    }
+    function load(file,priority=30) {
+      if(!alive)return Promise.resolve(false);
+      if(loads.has(file)) {
+        const job=jobs.get(file);
+        if(job && priority<job.priority){job.priority=priority;pump();}
+        return loads.get(file);
+      }
+      let resolve;
+      const promise=new Promise(done=>{resolve=done;});
+      const job={file,priority,resolve};
+      jobs.set(file,job);loads.set(file,promise);queue.push(job);pump();
       return promise;
     }
 
     let details;
     async function loadDetail() {
       try {
-        const reply = await fetch(directory+'planes.json?v=7');
-        if (!reply.ok) return;
-        const data = await reply.json();
-        if (!alive) return;
-        spec = data;
-      } catch (_) { return; }
-      warmScenes();
-      if (!navigator.connection?.saveData) {
+        const reply=await fetch(directory+'planes.json?v=7');
+        if(reply.ok && alive){spec=await reply.json();if(alive)warmScenes();}
+      } catch(_){}
+      if(!saver) {
         try {
-          const response = await fetch(directory+'hd/planes.json?v=7');
-          if (response.ok) hdSpec = await response.json();
-          if (alive) warmScenes();
-        } catch (_) { /* Native-size layers are already loaded. */ }
+          const response=await fetch(directory+'hd/planes.json?v=7');
+          if(response.ok && alive){hdSpec=await response.json();if(alive)warmScenes();}
+        } catch(_){}
       }
     }
 
+    function warmScene(name,priority) {
+      load(name+'.webp',priority);
+      if(saver)return;
+      if(hdSpec[name]) {
+        load('hd/'+hdSpec[name].file,priority+1);
+        hdSpec[name].planes.forEach((p,i)=>load('hd/'+p.file,priority+2+i));
+      }
+      if(spec[name])spec[name].planes.forEach((p,i)=>load(p.file,priority+7+i));
+    }
     function warmScenes() {
-      if (!alive) return;
-      const names = ['santiago','andes',temple()];
-      names.forEach(name => load(name+'.webp','high'));
-      if (navigator.connection?.saveData) return;
-      names.forEach(name => {
-        if (spec[name]) spec[name].planes.forEach(p=>load(p.file));
-        if (hdSpec[name]) {
-          load('hd/'+hdSpec[name].file, 'high');
-          hdSpec[name].planes.forEach(p=>load('hd/'+p.file));
-        }
+      if(!alive)return;
+      warmScene('santiago',3);
+      warmScene('andes',18);
+      warmScene(temple(),34);
+      if(phase>=0)prioritize(phase);
+    }
+    function warmRegion(city,priority) {
+      const levels=saver?[2400,88]:mapLevels;
+      levels.forEach((km,i)=>{
+        load(regionalFile(city,km),priority+i*2);
+        if(!saver)load(enhanced(regionalFile(city,km)),priority+i*2+1);
       });
     }
-
-    function ready() {
-      const first = load('earth-west.webp','high');
-      if (!navigator.connection?.saveData) {
-        load('hd/earth-west-4k.webp','high');
-        load('hd/earth-east-4k.webp');
-        orbit?.load().then(ok=>{ if (!ok && alive) load('hd/earth-turn-hd.webp'); }).catch(()=>{});
-        if (!orbit) load('hd/earth-turn-hd.webp');
-        for (const city of ['santiago','beijing']) mapLevels.forEach(km=>load(enhanced(regionalFile(city,km))));
+    function prioritize(stage) {
+      // Future scenes are queued from the start; seeking promotes the target.
+      if(stage===0){warmScene('santiago',3);warmRegion('santiago',4);}
+      if(stage===1)warmScene('andes',-4);
+      if(stage===2){warmRegion('beijing',-4);warmScene(temple(),-5);load('earth-east.webp',-3);}
+      if(stage===3)load('earth-east.webp',-5);
+    }
+    async function ready() {
+      const first=load('earth-west.webp',-30);
+      const high=saver?Promise.resolve(false):load('hd/earth-west-4k.webp',-29);
+      warmScenes();warmRegion('santiago',4);warmRegion('beijing',25);
+      load('earth-east.webp',20);
+      if(!saver)load('hd/earth-east-4k.webp',24);
+      load(saver?'earth-turn-small.webp':'earth-turn.webp',17);
+      load('mist.webp',9);
+      details=loadDetail();
+      const orbitLoad=!saver&&orbit?orbit.load().catch(()=>false):Promise.resolve(false);
+      // Prepare sharp starting images and GPU textures before the first frame.
+      // Slow devices/network keep the bundled plates rather than uploading a
+      // giant texture while playing. The 16K source is never removed.
+      await Promise.race([Promise.allSettled([first,high,orbitLoad]),
+        new Promise(resolve=>{preflightTimer=setTimeout(resolve,4500);})]);
+      clearTimeout(preflightTimer);orbit?.seal?.();
+      if(!saver && !orbit?.isReady())load('hd/earth-turn-hd.webp',16);
+      if(!images.has('earth-west.webp') && !images.has('hd/earth-west-4k.webp') && !orbit?.isReady()) {
+        await Promise.allSettled([first,high]);
       }
-      warmScenes();
-      load('earth-east.webp');
-      const saver=navigator.connection?.saveData;
-      const levels=saver ? [2400,88] : mapLevels;
-      for (const city of ['santiago','beijing']) levels.forEach(km=>load(regionalFile(city,km)));
-      load(saver ? 'earth-turn-small.webp' : 'earth-turn.webp');
-      load('mist.webp');
-      details = loadDetail();
-      return first;
+      if(!alive)return false;
+      finale?.prepare?.();
+      return Boolean(images.has('earth-west.webp') || images.has('hd/earth-west-4k.webp') || orbit?.isReady());
     }
 
     function temple() { return w/h < .84 ? 'beijing-tall' : 'beijing'; }
 
     function resize(width,height,dpr) {
-      w = width; h = height;
-      density = Math.min(dpr || 1,3,Math.sqrt(((navigator.deviceMemory || 8) < 4 ? 8388608 : 16777216)/(w*h)));
+      const nextDensity=Math.min(dpr || 1,3,Math.sqrt(((navigator.deviceMemory || 8) < 4 ? 8388608 : 16777216)/(width*height)));
+      if(width===w && height===h && nextDensity===density && canvas.width===Math.round(width*nextDensity) && canvas.height===Math.round(height*nextDensity))return;
+      w=width;h=height;density=nextDensity;
       orbit?.resize(w,h,density);
       finale?.invalidate();
-      for (const [el,c] of [[canvas,ctx],[incoming,inc],[maskCanvas,mask]]) {
+      for (const [el,c] of [[canvas,ctx],[incoming,inc]]) {
         el.width = Math.max(1,Math.round(w*density));
         el.height = Math.max(1,Math.round(h*density));
         c.setTransform(el.width/w,0,0,el.height/h,0,0);
@@ -469,16 +513,14 @@
     function lightFront(c,centre,u,warmth) {
       if (u<=0) return;
       if (u>=1) {blit(c);return;}
-      mask.clearRect(0,0,w,h);
       const far=Math.hypot(Math.max(w-centre.x,centre.x),Math.max(h-centre.y,centre.y));
       const feather=Math.min(w,h)*.21;
       const lead=mix(-feather,far+feather,u);
       if (lead+feather<=0) return;
       const inner=Math.max(0,lead-feather), outer=Math.max(.1,lead+feather);
-      const gradient=mask.createRadialGradient(centre.x,centre.y,inner,centre.x,centre.y,outer);
+      const gradient=inc.createRadialGradient(centre.x,centre.y,inner,centre.x,centre.y,outer);
       gradient.addColorStop(0,'white');gradient.addColorStop(.49,'rgba(255,255,255,.66)');gradient.addColorStop(1,'transparent');
-      mask.fillStyle=gradient;mask.fillRect(0,0,w,h);
-      inc.save();inc.globalCompositeOperation='destination-in';inc.drawImage(maskCanvas,0,0,w,h);inc.restore();
+      inc.save();inc.globalCompositeOperation='destination-in';inc.fillStyle=gradient;inc.fillRect(0,0,w,h);inc.restore();
       blit(c);
       glow(c,centre.x,centre.y,Math.min(w,h)*(.10+.12*u),Math.sin(Math.PI*u)*warmth);
     }
@@ -590,27 +632,34 @@
     }
 
     function canRender(t) {
-      // Hold the last sharp view while the next satellite scale decodes. Failed
-      // high-resolution requests fall back to the bundled smaller plate.
-      if (!navigator.connection?.saveData) {
-        const highReady=file=>!loads.has(file) || images.has(file) || failed.has(file);
-        if(t<1.25 && !orbit?.isReady() && !highReady('hd/earth-west-4k.webp')) return false;
+      const next=t<7.55?0:t<12.02?1:t<25.4?2:3;
+      if(next!==phase){phase=next;prioritize(phase);}
+      // Do not freeze the film merely because an optional higher-resolution
+      // version of an already drawable image is still decoding.
+      if(!saver) {
         let city,km;
-        if(t>=1.3 && t<4.55) {city='santiago';km=t<2 ? 2400 : t<2.65 ? 460 : t<3.65 ? 88 : 17;}
-        if(t>=16.35 && t<17.52) {city='beijing';km=t<16.65 ? 2400 : t<16.95 ? 460 : t<17.35 ? 88 : 17;}
-        if(t>=22.41 && t<25.2) {city='beijing';km=t<23.1 ? 17 : t<23.7 ? 88 : t<24.4 ? 460 : 2400;}
-        if(city && !highReady(enhanced(regionalFile(city,km)))) return false;
+        if(t>=1.3 && t<4.55) {city='santiago';km=t<2?2400:t<2.65?460:t<3.65?88:17;}
+        if(t>=16.35 && t<17.52) {city='beijing';km=t<16.65?2400:t<16.95?460:t<17.35?88:17;}
+        if(t>=22.41 && t<25.2) {city='beijing';km=t<23.1?17:t<23.7?88:t<24.4?460:2400;}
+        if(city) {
+          const file=regionalFile(city,km),hd=enhanced(file);
+          if(!imageFor(file) && !failed.has(file)) {
+            load(file,-20);load(hd,-19);return false;
+          }
+        }
       }
-      const scene=name=>images.has(name+'.webp') || hasPlanes(name);
-      if (t>=3.02 && t<9.73 && !scene('santiago')) return false;
-      if (t>=7.55 && t<14.40 && !scene('andes')) return false;
-      if (t>=17.52 && t<22.41 && !scene(temple())) return false;
-      return t<12.02 || images.has('earth-turn.webp') || images.has('earth-turn-small.webp') || images.has('earth-east.webp');
+      const scene=name=>Boolean(imageFor(name+'.webp') || hasPlanes(name));
+      if(t>=3.02 && t<9.73 && !scene('santiago')) {warmScene('santiago',-25);return false;}
+      if(t>=7.55 && t<14.40 && !scene('andes')) {warmScene('andes',-25);return false;}
+      if(t>=17.52 && t<22.41 && !scene(temple())) {warmScene(temple(),-25);return false;}
+      return t<12.02 || orbit?.isReady() || images.has('earth-turn.webp') || images.has('earth-turn-small.webp') || images.has('earth-east.webp') || images.has('hd/earth-east-4k.webp');
     }
 
     return {ready,resize,duration,beats,canRender,
       render(t,x,y){ px=x;py=y;flight(clamp(t,0,duration)); },
-      dispose(){alive=false;orbit?.dispose();finale?.dispose();images.clear();loads.clear();incoming.width=maskCanvas.width=1;}
+      dispose(){alive=false;clearTimeout(preflightTimer);orbit?.dispose();finale?.dispose();
+        for(const job of [...queue,...active]){job.resolve(false);if(job.image){job.image.onload=job.image.onerror=null;job.image.removeAttribute('src');}}
+        queue.length=0;active.clear();jobs.clear();images.clear();loads.clear();incoming.width=incoming.height=1;}
     };
   }
   global.ZTAtmosphere={create,duration,beats};
