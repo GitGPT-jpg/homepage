@@ -388,8 +388,12 @@ function create(o) {
       });
       bursts = bursts.filter(u => now - u.t0 < 1100);
     }
-    drawFx(now);
-    if (!still() && !document.hidden) raf = requestAnimationFrame(frame);
+    // The opening overlay owns the display. Keep the static map ready for the
+    // finale, but do not animate an invisible full-resolution effects canvas.
+    if (!opening) drawFx(now);
+    // Retain the original missing-opening-script watchdog, then sleep until
+    // begin(), finishOpening(), resize() or another explicit kick.
+    if (!still() && !document.hidden && (!opening || !window.ZT_openingReady)) raf = requestAnimationFrame(frame);
   }
   function kick() { if (!raf) raf = requestAnimationFrame(frame); }
 
