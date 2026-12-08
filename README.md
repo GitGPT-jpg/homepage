@@ -38,3 +38,9 @@ python3 -m http.server 47613
 - flight13：常规高清绘景使用浏览器原生图层合成，地球与数字点阵直接显示 GPU 画布；需要光学遮罩的转场保留 Canvas 路径。性能采样增加 16.7ms / 8.3ms 帧预算覆盖率。原始图像、点阵密度和画布 DPR 保持不变。
 
 - flight14：持久化全分辨率图层，区域卫星图、玻璃穿越、光场渐变、山脊拉升使用浏览器原生图层合成。严重长帧时限制时间轴跳跃，所有损失时间计入性能报告；不会以跳过整幕来伪造流畅度。
+
+### 60 FPS 验收（flight14）
+功能回归和流畅度验收独立。目标 60 FPS：每个镜头至少覆盖 95% 的预期帧数，至少 95% 帧落在 16.67 ms ± 6% 预算内，P99 不超过 20 ms，无超过约 34 ms 的长帧、播放中资源等待或时间轴损失。必须记录实际 GPU，软件渲染不能签收。120 FPS 使用同样规则及 8.33 ms 预算。rAF 数据不是物理屏幕显示帧的绝对证明，还要在实际设备重复播放并肉眼验收。
+
+- 实际浏览器：访问 `?flightProfile=1&targetFps=60`，完整播放后右下角展开性能报告、复制 JSON；不上传遥测。
+- 本机真实 GPU 三轮门槛：`FLIGHT_NATIVE_GPU=1 FLIGHT_HEADLESS=0 FLIGHT_CHANNEL=chrome FLIGHT_VIEWPORT=1440x900 FLIGHT_DPR=2 FLIGHT_STRICT=1 FLIGHT_REPEATS=3 node build/flight-e2e.mjs`。需本机有 Chrome、Node 和 Playwright。CI 软件 GPU 只输出诊断报告 `flight-artifacts/performance-gate.json`，不能宣布 60 FPS 达标。

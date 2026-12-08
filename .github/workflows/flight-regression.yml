@@ -34,6 +34,7 @@ jobs:
           node --check assets/atmosphere/points.js
           node --check assets/atmosphere/titles.js
           node --check assets/atmosphere/photos.js
+          node --check assets/atmosphere/perf-gate.js
           node --check assets/map.js
           node --test
       - name: Install browser test runtime

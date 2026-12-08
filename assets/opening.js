@@ -32,7 +32,20 @@
     observer?.disconnect();
     const scenes=Object.fromEntries(Object.entries(profile.scenes).map(([name,frames])=>[name,stats(frames)]));
     window.ZTFlightProfile={frameMs:stats(profile.frames),drawCpuMs:stats(profile.draws),scenes,clockLostMs:Math.round(profile.clockLostMs),samples:profile.wallSamples,rendering:renderer?.diagnostics?.()||null,waits:profile.waits.slice(),longTasks:profile.longTasks.slice(),firstFrameMs:profile.firstFrame===null?null:Math.round(profile.firstFrame-profile.started),elapsedMs:Math.round(performance.now()-profile.started),filmSeconds:t,completed:t>=duration&&!waiting,framesOver33ms:profile.frames.filter(x=>x>33.4).length,budget:{samples:profile.frames.length,at60:profile.frames.filter(x=>x<=17.2).length,at120:profile.frames.filter(x=>x<=8.7).length,effectiveFps:profile.frames.length?+(1000*profile.frames.length/profile.frames.reduce((a,b)=>a+b,0)).toFixed(1):null}};
-    console.info('Flight profile',window.ZTFlightProfile);
+    const requested=Number(new URLSearchParams(location.search).get('targetFps'))===120?120:60;
+    const report=window.ZTFlightProfile;
+    report.viewport={width:innerWidth,height:innerHeight,dpr:devicePixelRatio||1};
+    report.performanceGate=window.ZTFlightGate?.evaluate(report,requested)||null;
+    console.info('Flight profile',report);
+    showReport(report);
+  }
+  function showReport(report){
+    const gate=report.performanceGate;if(!gate)return;
+    const panel=document.createElement('details');panel.className='flight-profile-report';
+    const title=document.createElement('summary');title.textContent=gate.target+' FPS 验收：'+(gate.passed?'帧预算通过':gate.status==='unverified-hardware'?'GPU 未核实':'尚未达标');
+    const description=document.createElement('p');description.textContent='P95 '+(gate.overall.p95?.toFixed(1)??'–')+' ms · '+(gate.overall.hit*100).toFixed(1)+'% 帧预算 · '+gate.overall.fps.toFixed(1)+' FPS · '+gate.hardware;
+    const copy=document.createElement('button');copy.type='button';copy.textContent='复制完整性能报告';copy.onclick=async()=>{try{await navigator.clipboard.writeText(JSON.stringify(report));copy.textContent='已复制';}catch(_){const box=document.createElement('textarea');box.value=JSON.stringify(report);panel.appendChild(box);box.select();}};
+    panel.append(title,description,copy);document.body.appendChild(panel);
   }
   time.max=duration;
   let renderer,frame=0,last=0,t=0,playing=true,dragging=false,ready=false,closed=false;

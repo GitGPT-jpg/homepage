@@ -28,12 +28,16 @@ function stats(values){
   const q=p=>sorted.length?+sorted[Math.floor((sorted.length-1)*p)].toFixed(2):null;
   return {count:sorted.length,p50:q(.5),p95:q(.95),p99:q(.99),max:q(1),over33ms:sorted.filter(x=>x>33.4).length};
 }
+const native=process.env.FLIGHT_NATIVE_GPU==='1',strict=process.env.FLIGHT_STRICT==='1';
+const target=Number(process.env.FLIGHT_TARGET_FPS)===120?120:60;
+const [testWidth,testHeight]=(process.env.FLIGHT_VIEWPORT||'1280x720').split('x').map(Number),testDpr=Number(process.env.FLIGHT_DPR||1);
 async function browser(){
-  return chromium.launch({headless:true,args:['--no-sandbox','--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader']});
+  const channel=process.env.FLIGHT_CHANNEL;
+  return chromium.launch({headless:process.env.FLIGHT_HEADLESS!=='0',...(channel?{channel}:{}),args:native?['--no-sandbox']:['--no-sandbox','--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader']});
 }
 async function fullPlayback(root,name){
   const site=await serve(root),b=await browser();
-  const context=await b.newContext({viewport:{width:1280,height:720},deviceScaleFactor:1});
+  const context=await b.newContext({viewport:{width:testWidth,height:testHeight},deviceScaleFactor:testDpr});
   const page=await context.newPage(),errors=[];
   page.on('pageerror',e=>errors.push(String(e)));
   await page.addInitScript(()=>{
@@ -61,13 +65,13 @@ async function fullPlayback(root,name){
     requestAnimationFrame(frame);
   });
   try{
-    await page.goto(site.url+'/?flightProfile=1',{waitUntil:'domcontentloaded'});
+    await page.goto(site.url+'/?flightProfile=1&targetFps='+target,{waitUntil:'domcontentloaded'});
     await page.waitForFunction(()=>window.__flightProbe?.ended,{},{timeout:180000});
     const report=await page.evaluate(()=>({samples:window.__flightProbe.samples,waits:window.__flightProbe.waits,longTasks:window.__flightProbe.longTasks,lastT:window.__flightProbe.lastT,seen:window.__flightProbe.seen,internal:window.ZTFlightProfile||null}));
     const bands=[[0,4.55,'arrival'],[4.55,7.55,'santiago'],[7.55,9.73,'glass'],[9.73,12.02,'andes'],[12.02,18.08,'travel'],[18.08,21.86,'beijing'],[21.86,25.4,'departure'],[25.4,33,'unfold']];
-    const summary={name,viewport:'1280x720 DPR1',renderer:'headless Chromium / SwiftShader (not physical GPU)',completed:report.lastT>=32.4,lastT:report.lastT,frameMs:stats(report.samples.map(s=>s.ms)),scenes:Object.fromEntries(bands.map(([a,z,n])=>[n,stats(report.samples.filter(s=>s.t>=a&&s.t<z).map(s=>s.ms))])),waits:report.waits,longTasks:report.longTasks,internal:report.internal,errors};
+    const summary={name,viewport:testWidth+'x'+testHeight+' DPR'+testDpr,renderer:native?'native GPU requested; inspect actual renderer':'headless Chromium / SwiftShader (not physical GPU)',completed:report.lastT>=32.4,lastT:report.lastT,frameMs:stats(report.samples.map(s=>s.ms)),scenes:Object.fromEntries(bands.map(([a,z,n])=>[n,stats(report.samples.filter(s=>s.t>=a&&s.t<z).map(s=>s.ms))])),waits:report.waits,longTasks:report.longTasks,internal:report.internal,errors};
     writeFileSync(resolve(out,name+'.json'),JSON.stringify(summary,null,2));
-    console.log(JSON.stringify(summary));
+    console.log(JSON.stringify({...summary,internal:summary.internal?{...summary.internal,samples:undefined}:null}));
     assert(summary.completed,name+' must play through the finale, not time out or skip');
     assert.equal(errors.length,0,errors.join('\n'));
     assert(summary.frameMs.count>100,'must observe real playback frames');
@@ -127,7 +131,14 @@ assert(candidate.internal.rendering.pointCloud.directPointFrames>0,'GPU points m
 assert(candidate.internal.rendering.photography.directPhotoFrames>0,'native photo compositor must run');
 assert(candidate.internal.rendering.photography.nativeTransitions>0,'native masked transition must run');
 assert(candidate.internal.rendering.photography.regionalFrames>0,'native regional maps must run');
+const repeats=Math.max(1,Math.min(5,Number(process.env.FLIGHT_REPEATS||1)));
+const trials=[candidate];
+for(let i=1;i<repeats;i++)trials.push(await fullPlayback(root,'candidate-'+(i+1)));
+const performance={target,nativeRequested:native,requiredTrials:strict?3:1,trials:trials.map(d=>({name:d.name,gate:d.internal?.performanceGate||null})),accepted:trials.length>=(strict?3:1)&&trials.every(d=>d.internal?.performanceGate?.passed)};
+writeFileSync(resolve(out,'performance-gate.json'),JSON.stringify(performance,null,2));
+console.log('FRAME BUDGET AUDIT',JSON.stringify(performance));
 await seekChecks(root,{width:1440,height:900},2,'desktop');
 await seekChecks(root,{width:390,height:844},3,'mobile');
 writeFileSync(resolve(out,'comparison.json'),JSON.stringify({baseline,candidate},null,2));
 console.log('Real browser playback, native DPR, scene seeks, captions and skip passed.');
+if(strict)assert(performance.accepted,'Native 60/120 FPS acceptance failed; see performance-gate.json');
