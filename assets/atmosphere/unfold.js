@@ -6,9 +6,10 @@
   const mix=(a,b,u)=>a+(b-a)*u;
   const smooth=(a,b,x)=>{const u=Math.max(0,Math.min(1,(x-a)/(b-a)));return u*u*(3-2*u);};
   function create() {
-    let data=null, points=[], lines=[];
+    let data=null, points=[], lines=[],gpuReady=false,gpu=null;
+    try{gpu=global.ZTPoints?.create();}catch(_){/* CPU fallback remains identical. */}
     const projected={x:0,y:0,z:0,a:0};
-    function invalidate() {data=null;points=[];lines=[];}
+    function invalidate() {data=null;points=[];lines=[];gpuReady=false;}
     function sample(p) {
       const lat=p.lat*rad,lon=p.lon*rad;
       return Object.assign(p,{lonRad:lon,sinLat:Math.sin(lat),cosLat:Math.cos(lat)});
@@ -31,6 +32,7 @@
         lines.push(line);
       }
       points.forEach(sample);lines.forEach(line=>line.forEach(sample));
+      try{gpuReady=Boolean(gpu?.prepare(points));}catch(_){gpuReady=false;}
       return true;
     }
     function draw(c,t,w,h,orbit,fallback) {
@@ -84,6 +86,14 @@
         c.stroke();
       }
       // Group by opacity to avoid thousands of canvas state changes each frame.
+      // GPU retains the original dot count, radius, visibility and geographic projection.
+      // Canvas is used only when WebGL2 initialization or context fails.
+      let rendered=false;
+      if(gpuReady && c.canvas) {
+        try{rendered=gpu.draw(c,{w,h,pixelWidth:c.canvas.width,pixelHeight:c.canvas.height,cx,cy,radius,lonRad,sinLatitude,cosLatitude,unfold,centreX,R,mapY:rect.top+cam.y*cam.k+cam.ay,mapK:cam.k,flattenVisibility,sphereDot});}
+        catch(_){gpuReady=false;}
+      }
+      if(!rendered){
       const paths=Array.from({length:16},()=>new Path2D());
       for(const p of points) {
         const q=project(p);
@@ -96,6 +106,7 @@
       for(let i=1;i<paths.length;i++) {
         c.fillStyle='rgba('+Math.round(mix(116,160,unfold))+','+Math.round(mix(208,186,unfold))+','+Math.round(mix(238,226,unfold))+','+(i/15)+')';
         c.fill(paths[i]);
+      }
       }
       // An orbital scan reveals the change of material, then leaves a clean globe.
       const scan=smooth(25.8,27.5,t);
@@ -115,7 +126,7 @@
         c.restore();
       }
     }
-    return {draw,prepare,invalidate,dispose:invalidate};
+    return {draw,prepare,invalidate,backend:()=>gpuReady?'webgl2-points':'canvas-paths',dispose(){invalidate();gpu?.dispose();}};
   }
   global.ZTUnfold={create};
 })(window);

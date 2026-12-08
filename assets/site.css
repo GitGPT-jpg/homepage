@@ -475,3 +475,12 @@ html.ready .intro{opacity:1;transform:none;visibility:visible}
 .flight-caption,.flight-caption.show{opacity:var(--title-reveal,0);transform:translate3d(0,var(--title-offset,16px),0);transition:none}
 .flight-caption::before,.flight-caption.show::before{transform:scaleX(var(--title-rule,0));transition:none}
 @media(max-width:600px){.flight-caption{left:7vw;bottom:max(17%,100px)}.flight-caption strong{font-size:clamp(32px,8.2vw,54px);letter-spacing:.10em;transform:scaleX(1.08)}.flight-caption[data-scene="beijing"] strong,.flight-caption[data-scene="digital"] strong{font-size:clamp(48px,12vw,74px);letter-spacing:.15em}.flight-caption small{font-size:10px;letter-spacing:.13em;white-space:normal;max-width:85vw}}
+
+/* Custom vector title cards — geometric, broad and monumental.
+   Native glyph outlines stay crisp at every DPR, even at cinema scale. */
+.flight-caption strong.flight-vector-title{position:relative;display:block;width:min(82vw,calc(var(--title-chars)*clamp(60px,9.1vw,152px)));font-size:inherit;letter-spacing:0;transform:none;color:#f4efe5;-webkit-text-stroke:0}
+.flight-title-text{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.flight-title-art{display:block;width:100%;height:auto;overflow:visible;fill:none;stroke:currentColor;stroke-width:9.6;stroke-linecap:butt;stroke-linejoin:bevel;filter:drop-shadow(0 3px 4px #03070caa) drop-shadow(0 12px 24px #03070c80)}
+.flight-caption[data-scene="beijing"] strong.flight-vector-title,.flight-caption[data-scene="digital"] strong.flight-vector-title{width:min(85vw,calc(var(--title-chars)*clamp(76px,11vw,172px)))}
+.flight-caption small{padding-top:clamp(13px,2vh,24px)}
+@media(max-width:600px){.flight-caption strong.flight-vector-title{width:min(84vw,calc(var(--title-chars)*clamp(35px,14vw,69px)))}.flight-caption[data-scene="beijing"] strong.flight-vector-title,.flight-caption[data-scene="digital"] strong.flight-vector-title{width:min(84vw,calc(var(--title-chars)*clamp(54px,19vw,86px)))}.flight-title-art{stroke-width:10.5}}

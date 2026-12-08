@@ -1,7 +1,7 @@
 name: Cinematic flight regression
 on:
   push:
-    branches: [cinematic-performance]
+    branches: [cinematic-performance, cinematic-gpu]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -18,7 +18,7 @@ jobs:
           path: candidate
       - uses: actions/checkout@v4
         with:
-          ref: a1e0c5e2e5a1a47c81f0f0898637059bb08bf7d8
+          ref: bab63114ad5187364f7366cecfb0a4cf45bde1ea
           persist-credentials: false
           path: baseline
       - uses: actions/setup-node@v4
@@ -31,6 +31,8 @@ jobs:
           node --check assets/atmosphere/orbit.js
           node --check assets/atmosphere/render.js
           node --check assets/atmosphere/unfold.js
+          node --check assets/atmosphere/points.js
+          node --check assets/atmosphere/titles.js
           node --check assets/map.js
           node --test
       - name: Install browser test runtime

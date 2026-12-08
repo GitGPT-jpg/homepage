@@ -74,7 +74,7 @@
     const id=beat?.[0]||'';
     if(id!==captionId){
       captionId=id;caption.dataset.scene=id;
-      if(id){const [name,subtitle]=labels[id];caption.querySelector('strong').textContent=name;caption.querySelector('small').textContent=subtitle;}
+      if(id){const [name,subtitle]=labels[id],title=caption.querySelector('strong');if(window.ZTFlightTitles)window.ZTFlightTitles.render(title,name);else title.textContent=name;caption.querySelector('small').textContent=subtitle;}
       caption.classList.toggle('show',Boolean(id));
       if(!id)caption.style.setProperty('--title-reveal','0');
     }
@@ -121,7 +121,10 @@
       const ms=now-last,scene=t<4.55?'arrival':t<7.55?'santiago':t<9.73?'glass':t<12.02?'andes':t<14.4?'ridge':t<18.08?'travel':t<21.86?'beijing':t<25.4?'departure':'unfold';
       profile.frames.push(ms);(profile.scenes[scene] ||= []).push(ms);
     }
-    const elapsed=last ? Math.min((now-last)/1000,.12) : 0;
+    // Playback follows real time, not the number of frames the GPU manages.
+    // Retain a bounded spring step for pointer motion without turning missed frames into slow motion.
+    const filmElapsed=last ? Math.max(0,(now-last)/1000) : 0;
+    const elapsed=Math.min(filmElapsed,.12);
     last=now;
     // Analytic critically damped spring: the camera has weight without overshoot.
     const omega=7,decay=Math.exp(-omega*elapsed);
@@ -129,7 +132,7 @@
     const jx=velocityX+omega*dx,jy=velocityY+omega*dy;
     lookX=targetX+(dx+jx*elapsed)*decay;lookY=targetY+(dy+jy*elapsed)*decay;
     velocityX=(velocityX-omega*jx*elapsed)*decay;velocityY=(velocityY-omega*jy*elapsed)*decay;
-    if (playing && !dragging && !waiting) t=Math.min(duration,t+elapsed);
+    if (playing && !dragging && !waiting) t=Math.min(duration,t+filmElapsed);
     draw();
     if(waiting)return; // image completion/error will wake the clock; no busy RAF while stalled
     if(t>=duration && playing && !dragging){finish(false);return;}

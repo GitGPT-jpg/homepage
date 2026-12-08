@@ -97,12 +97,12 @@ async function seekChecks(root,viewport,dpr,name){
         const pixels=c.getImageData(0,0,32,32).data;
         let bright=0;for(let i=0;i<pixels.length;i+=4)if(pixels[i]+pixels[i+1]+pixels[i+2]>100)bright++;
         const caption=document.querySelector('.flight-caption');
-        return {width:canvas.width,height:canvas.height,bright,title:caption.querySelector('strong').textContent,show:caption.classList.contains('show'),overflow:caption.querySelector('strong').getBoundingClientRect().right>innerWidth+2};
+        return {width:canvas.width,height:canvas.height,bright,title:caption.querySelector('strong').textContent,show:caption.classList.contains('show'),vector:!!caption.querySelector('svg.flight-title-art'),glyphCount:caption.querySelectorAll('svg.flight-title-art > g').length,overflow:caption.querySelector('strong').getBoundingClientRect().right>innerWidth+2};
       });
       assert.equal(actual.width,Math.round(viewport.width*dpr));
       assert.equal(actual.height,Math.round(viewport.height*dpr));
       assert(actual.bright>5,'blank frame at '+t);
-      if(title){assert(actual.show);assert.equal(actual.title,title);assert(!actual.overflow,'title overflows at '+t);}
+      if(title){assert(actual.show);assert.equal(actual.title,title);assert(actual.vector,'custom vector title must be displayed');assert.equal(actual.glyphCount,[...title].length);assert(!actual.overflow,'title overflows at '+t);}
       await page.screenshot({path:resolve(out,name+'-'+String(t).replace('.','_')+'.png')});
       console.log(name,t,actual);
     }
