@@ -1,0 +1,28 @@
+name: Inspect licensed full-view temple photographs
+on:
+  push:
+    branches: [beijing-hero-assets]
+    paths: ['build/prepare-temple-hero.py','.github/workflows/prepare-temple-hero.yml']
+permissions:
+  contents: write
+jobs:
+  prepare:
+    if: github.ref == 'refs/heads/beijing-hero-assets'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          python -m pip install 'Pillow==11.3.0'
+          python build/prepare-temple-hero.py
+      - run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- assets/atmosphere/hd/beijing-hero-wide.webp assets/atmosphere/hd/beijing-hero-alt.webp
+          git commit -m "Stage two verified full-view temple photographs for visual selection"
+          git push origin HEAD:refs/heads/beijing-hero-assets
