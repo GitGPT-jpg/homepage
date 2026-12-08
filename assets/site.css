@@ -525,3 +525,15 @@ html.is-opening .opening{background-size:100% 100%;background-position:center;ba
 .flight-font-dialog form{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:16px}
 .flight-font-dialog button,.flight-font-dialog a{font:inherit;color:inherit;background:transparent;border:1px solid #65727e;border-radius:5px;padding:6px 12px;text-decoration:none;cursor:pointer}
 .flight-font-dialog [hidden]{display:none}
+
+/* Bilingual cinema title: English is a real secondary title, not microcopy.
+   Keep the long finale line readable on small screens without horizontal overflow. */
+.flight-caption small{
+  font-family:Arial,Helvetica,sans-serif;font-weight:600;
+  font-size:clamp(18px,1.65vw,28px);line-height:1.38;
+  letter-spacing:.19em;color:#f5e8d3;
+  padding-top:clamp(12px,1.5vh,22px);
+  max-width:min(78vw,1000px);white-space:normal;overflow-wrap:normal;
+  text-shadow:0 2px 4px #04070dcc,0 4px 18px #04070d99
+}
+@media(max-width:600px){.flight-caption small{font-size:clamp(13px,3.9vw,18px);letter-spacing:.115em;line-height:1.45;max-width:84vw;padding-top:12px}}
