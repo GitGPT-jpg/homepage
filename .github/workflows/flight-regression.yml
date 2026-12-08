@@ -1,0 +1,49 @@
+name: Cinematic flight regression
+on:
+  push:
+    branches: [cinematic-performance]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  flight:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          path: candidate
+      - uses: actions/checkout@v4
+        with:
+          ref: a1e0c5e2e5a1a47c81f0f0898637059bb08bf7d8
+          persist-credentials: false
+          path: baseline
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Syntax and deterministic regression checks
+        working-directory: candidate
+        run: |
+          node --check assets/opening.js
+          node --check assets/atmosphere/orbit.js
+          node --check assets/atmosphere/render.js
+          node --check assets/atmosphere/unfold.js
+          node --check assets/map.js
+          node --test
+      - name: Install browser test runtime
+        working-directory: candidate
+        run: |
+          npm install --no-save --package-lock=false playwright@1.55.0
+          npx playwright install --with-deps chromium
+      - name: Compare real playback and capture scenes
+        working-directory: candidate
+        run: node build/flight-e2e.mjs ../baseline
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cinematic-flight-evidence
+          path: candidate/flight-artifacts
+          if-no-files-found: ignore
