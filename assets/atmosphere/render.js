@@ -93,7 +93,7 @@
   }
 
   function create(canvas, onImageReady) {
-    const preflightStages={},now=()=>global.performance?.now?.()??Date.now(),preparationStart=now();
+    const preflightStages={},preparedScenes=[],now=()=>global.performance?.now?.()??Date.now(),preparationStart=now();
     function markPreparation(name){preflightStages[name]=Math.round(now()-preparationStart);}
     markPreparation('rendererStarted');
     const ctx = canvas.getContext('2d', {alpha:true});
@@ -274,7 +274,10 @@
         await Promise.race([Promise.resolve(details).then(()=>Promise.allSettled([...loads.values()])),new Promise(resolve=>{preloadTimer=setTimeout(resolve,2000);})]);
         clearTimeout(preloadTimer);
         if(!alive)return false;
-        for(const [name,t] of [['santiago',5.5],['andes',10.7],[temple(),19.5]])photo.warm(photoPlanes(name,t),name);
+        for(const [name,t] of [['santiago',5.5],['andes',10.7],[temple(),19.5]]){
+          const planes=photoPlanes(name,t),staged=Boolean(photo.warm(planes,name));
+          preparedScenes.push({name,staged,images:planes.map(p=>({src:p.image?.getAttribute?.('src')||p.image?.src||'',width:p.image?.naturalWidth,height:p.image?.naturalHeight}))});
+        }
       }
       markPreparation('photosPrepared');
       finale?.prepare?.();
@@ -892,7 +895,7 @@
       square(ctx,images.get(quality===2?'hd/earth-west-4k.webp':'earth-west.webp'),w*.535,h*.50,Math.min(w,h)*.96);
     }
     return {ready,resize,preview,duration,beats,canRender,
-      diagnostics:()=>({preflightStages:{...preflightStages},previewPlateQuality:previewed,pointCloud:finale?.diagnostics?.()||null,photography:photo?.diagnostics?.()||null,canvasPhotoFrames,coveredGlassFrames,hiddenRidgeFrames,cinemaFrames,templeHeroFrames,santiagoCinemaFrames,santiagoPortalFrames,regionBackend,croppedRegionFrames,weather:weather?.diagnostics?.()||null,santiagoWeather:santiagoWeather?.diagnostics?.()||null,orbit:orbit?.diagnostics?.()||null,decodedImages:images.size,webglEarth:Boolean(orbit?.isReady())}),
+      diagnostics:()=>({preflightStages:{...preflightStages},preparedScenes:preparedScenes.map(scene=>({...scene,images:scene.images.map(image=>({...image}))})),previewPlateQuality:previewed,pointCloud:finale?.diagnostics?.()||null,photography:photo?.diagnostics?.()||null,canvasPhotoFrames,coveredGlassFrames,hiddenRidgeFrames,cinemaFrames,templeHeroFrames,santiagoCinemaFrames,santiagoPortalFrames,regionBackend,croppedRegionFrames,weather:weather?.diagnostics?.()||null,santiagoWeather:santiagoWeather?.diagnostics?.()||null,orbit:orbit?.diagnostics?.()||null,decodedImages:images.size,webglEarth:Boolean(orbit?.isReady())}),
       render(t,x,y,animated=true){px=x;py=y;const quality=animated?'medium':'high';if(quality!==renderQuality){renderQuality=quality;ctx.imageSmoothingQuality=inc.imageSmoothingQuality=quality;}present(clamp(t,0,duration));},
       dispose(){alive=false;clearTimeout(preflightTimer);clearTimeout(preloadTimer);releasePreflight?.();prefetchPool?.dispose();orbit?.dispose();finale?.dispose();photo?.dispose();weather?.dispose();santiagoWeather?.dispose();
         for(const job of [...queue,...active]){job.resolve(false);if(job.image){job.image.onload=job.image.onerror=null;job.image.removeAttribute('src');}}
