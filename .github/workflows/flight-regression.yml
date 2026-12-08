@@ -23,7 +23,7 @@ jobs:
           path: baseline
       - uses: actions/checkout@v4
         with:
-          ref: 4e5a1d5765a9cdfea7a8cffd9982fe2785f0bc01
+          ref: c37e908fa52d1993972bd6bbe34226d5f8bea59d
           persist-credentials: false
           path: previous
       - uses: actions/setup-node@v4

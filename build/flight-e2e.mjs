@@ -126,7 +126,8 @@ async function seekChecks(root,viewport,dpr,name){
     await page.locator('#opening-skip').click();
     await page.waitForFunction(()=>!document.querySelector('#opening'));
     assert.equal(errors.length,0,errors.join('\n'));
-  }finally{await b.close();await site.close();}
+  }catch(error){await captureFailure(page,'seek-'+name,errors,error);throw error;}
+  finally{await b.close();await site.close();}
 }
 // Controlled A/B: same GPU, textures, camera and backing dimensions.
 // Readback is confined to this isolated test; normal playback never synchronizes.
@@ -215,6 +216,23 @@ async function orbitLightingCheck(root){
 // Inspect the actual composited hero pixels, not only an image-load or
 // brightness flag. Both title and weather must leave the measured building
 // rectangle unobstructed at the real native-DPR browser screenshot.
+async function captureFailure(page,name,errors,error){
+  // Preserve the actual failure state; diagnostic capture must never hide
+  // the original assertion or convert a failed visual run into a pass.
+  console.error('VISUAL FAILURE',name,String(error),JSON.stringify(errors));
+  try{
+    const state=await page.evaluate(()=>({
+      opening:!!document.getElementById('opening'),rootClass:document.documentElement.className,
+      visibility:document.visibilityState,time:document.querySelector('#flight-time')?.value,
+      status:document.querySelector('.flight-status')?.textContent,
+      profile:window.ZTFlightProfile?{completed:window.ZTFlightProfile.completed,filmSeconds:window.ZTFlightProfile.filmSeconds,waits:window.ZTFlightProfile.waits,firstFrameMs:window.ZTFlightProfile.firstFrameMs,rendering:window.ZTFlightProfile.rendering}:null,
+      groups:Array.from(document.querySelectorAll('.flight-photo-group')).map(g=>({scene:g.dataset.scene,active:g.dataset.active,visibility:getComputedStyle(g).visibility,images:Array.from(g.querySelectorAll('img')).map(im=>({src:im.getAttribute('src'),width:im.naturalWidth,height:im.naturalHeight,complete:im.complete,layoutWidth:im.style.width,transform:im.style.transform,display:getComputedStyle(im).display}))}))
+    }));
+    console.error('VISUAL FAILURE STATE',JSON.stringify(state));
+    writeFileSync(resolve(out,name+'-failure.json'),JSON.stringify({state,errors,error:String(error)},null,2));
+    await page.screenshot({path:resolve(out,name+'-failure.png'),timeout:5000});
+  }catch(e){console.error('Failure capture unavailable:',String(e));}
+}
 async function templeVisual(root,viewport,dpr,name){
   const site=await serve(root),b=await browser();
   try{
@@ -240,7 +258,7 @@ async function templeVisual(root,viewport,dpr,name){
       assert.equal(info.overlap,0,'title must not overlap roof or facade');
       assert.equal(info.protected,'true');assert.equal(info.weather,'snow');assert(info.gradeHidden,'no opaque weather grade across the temple');
       assert.equal(info.iw,5887);assert.equal(info.ih,3790);
-      assert(info.layoutWidth+.02>=info.projectedWidth,'photo layout must not be upscaled beyond its native-DPR display footprint');
+      assert.equal(info.layoutWidth,info.iw,'preserve the visually qualified original photo layout');
       const shot=await page.screenshot({path:resolve(out,'temple-hero-'+name+'-'+t+'.png')});
       const pixels=await page.evaluate(async({encoded,subject})=>{
         const shot=new Image();shot.src='data:image/png;base64,'+encoded;await shot.decode();
@@ -263,7 +281,8 @@ async function templeVisual(root,viewport,dpr,name){
       assert(metrics.edgeRetention>.70,'architectural detail remains visible');
     }
     assert.equal(errors.length,0,errors.join('\n'));
-  }finally{await b.close();await site.close();}
+  }catch(error){await captureFailure(page,'temple-hero-'+name,errors,error);throw error;}
+  finally{await b.close();await site.close();}
 }
 const root=resolve('.');
 if(process.env.FLIGHT_TEMPLE_VISUAL==='1'){
@@ -282,7 +301,7 @@ const candidate=await fullPlayback(root,'candidate');
 assert(candidate.internal?.rendering?.pointCloud?.gpuFrames>0,'real browser must execute the accelerated point renderer, not silently fall back');
 assert(candidate.internal.rendering.pointCloud.directPointFrames>0,'GPU points must be presented directly');
 assert(candidate.internal.rendering.photography.directPhotoFrames>0,'native photo compositor must run');
-assert(candidate.internal.rendering.photography.photoLayout==='projected'&&candidate.internal.rendering.photography.boundedFrames>0,'cinema layout optimization must actually run');
+assert(candidate.internal.rendering.photography.boundedFrames===undefined,'rejected projected-layout experiment must not run');
 assert(candidate.internal.rendering.photography.nativeTransitions>0,'native masked transition must run');
 assert(candidate.internal.rendering.photography.regionalFrames>0,'native regional maps must run');
 assert(candidate.internal.rendering.coveredGlassFrames>0,'must exercise occlusion-aware glass composition');
@@ -311,6 +330,7 @@ for(let i=1;i<repeats;i++)trials.push(await fullPlayback(root,'candidate-'+(i+1)
 const performance={target,nativeRequested:native,requiredTrials:strict?3:1,trials:trials.map(d=>({name:d.name,gate:d.internal?.performanceGate||null})),accepted:trials.length>=(strict?3:1)&&trials.every(d=>d.internal?.performanceGate?.passed)};
 writeFileSync(resolve(out,'performance-gate.json'),JSON.stringify(performance,null,2));
 console.log('FRAME BUDGET AUDIT',JSON.stringify(performance));
+writeFileSync(resolve(out,'comparison.json'),JSON.stringify({baseline,previous,candidate},null,2));
 await seekChecks(root,{width:1440,height:900},2,'desktop');
 await seekChecks(root,{width:390,height:844},3,'mobile');
 await orbitLightingCheck(root);
