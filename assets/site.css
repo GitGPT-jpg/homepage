@@ -484,3 +484,10 @@ html.ready .intro{opacity:1;transform:none;visibility:visible}
 .flight-caption[data-scene="beijing"] strong.flight-vector-title,.flight-caption[data-scene="digital"] strong.flight-vector-title{width:min(85vw,calc(var(--title-chars)*clamp(76px,11vw,172px)))}
 .flight-caption small{padding-top:clamp(13px,2vh,24px)}
 @media(max-width:600px){.flight-caption strong.flight-vector-title{width:min(84vw,calc(var(--title-chars)*clamp(35px,14vw,69px)))}.flight-caption[data-scene="beijing"] strong.flight-vector-title,.flight-caption[data-scene="digital"] strong.flight-vector-title{width:min(84vw,calc(var(--title-chars)*clamp(54px,19vw,86px)))}.flight-title-art{stroke-width:10.5}}
+
+/* Warm ivory brush titles, no synthetic bold or artificial horizontal stretching. */
+.flight-caption strong.flight-brush-title{display:block;width:max-content;max-width:85vw;font-family:FlightYuWeiLocal,FlightBrushFallback,"Kaiti SC","STKaiti",KaiTi,serif;font-weight:400;font-size:clamp(64px,10vw,164px);line-height:1.1;letter-spacing:.035em;transform:none;color:#f5ecdb;-webkit-text-stroke:0;text-shadow:0 1px 2px #120e0b80,0 5px 12px #060a12a0,0 16px 40px #060a1290}
+.flight-caption[data-scene="beijing"] strong.flight-brush-title,.flight-caption[data-scene="digital"] strong.flight-brush-title{font-size:clamp(76px,13vw,200px);letter-spacing:.075em}
+.flight-caption::before{height:1px;width:clamp(38px,4vw,76px);background:linear-gradient(90deg,#e4d2ab,rgba(228,210,171,.15));margin-bottom:12px}
+.flight-caption small{color:#e5dac6;font-size:clamp(10px,1vw,15px);letter-spacing:.25em}
+@media(max-width:600px){.flight-caption strong.flight-brush-title{font-size:clamp(37px,17vw,71px);letter-spacing:.015em}.flight-caption[data-scene="beijing"] strong.flight-brush-title,.flight-caption[data-scene="digital"] strong.flight-brush-title{font-size:clamp(56px,23vw,94px);letter-spacing:.02em}.flight-caption small{font-size:10px;letter-spacing:.12em}}
