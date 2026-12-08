@@ -501,3 +501,7 @@ html.is-opening .opening{background-size:100% 100%;background-position:center;ba
 .flight-photo-mist{mix-blend-mode:screen}
 .flight-stage{z-index:1}
 .flight-caption,.flight-controls,.flight-status{z-index:2}
+
+/* Persistent compositor groups, clipped to the viewport. Only transforms,
+   opacity and the optical mask are changed during each camera movement. */
+.flight-photo-group{position:absolute;inset:0;isolation:isolate;transform-origin:0 0;pointer-events:none;will-change:transform,opacity;mask-repeat:no-repeat}

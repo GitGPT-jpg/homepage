@@ -19,7 +19,7 @@
   const labels={santiago:['圣地亚哥','SANTIAGO  /  33° S · 70° W'],andes:['安第斯','ACROSS THE ANDES'],beijing:['北京','BEIJING  /  39° N · 116° E'],digital:['一束光','ACROSS THE WORLD · INTO THE FUTURE']};
   const duration=window.ZTAtmosphere.duration;
   // Opt-in telemetry: ?flightProfile=1. No frame-by-frame logging or network requests.
-  const profile=new URLSearchParams(location.search).has('flightProfile') ? {frames:[],draws:[],waits:[],scenes:{},longTasks:[],started:performance.now(),firstFrame:null} : null;
+  const profile=new URLSearchParams(location.search).has('flightProfile') ? {frames:[],draws:[],waits:[],scenes:{},longTasks:[],started:performance.now(),firstFrame:null,clockLostMs:0,wallSamples:[]} : null;
   let observer;
   if(profile && window.PerformanceObserver?.supportedEntryTypes?.includes('longtask')) {
     observer=new PerformanceObserver(list=>{for(const e of list.getEntries())profile.longTasks.push({start:Math.round(e.startTime),ms:Math.round(e.duration)});});
@@ -31,7 +31,7 @@
     const stats=values=>{const sorted=values.slice().sort((a,b)=>a-b);const pick=p=>sorted.length?+sorted[Math.min(sorted.length-1,Math.floor((sorted.length-1)*p))].toFixed(2):null;return {count:sorted.length,p50:pick(.5),p95:pick(.95),p99:pick(.99),max:pick(1)};};
     observer?.disconnect();
     const scenes=Object.fromEntries(Object.entries(profile.scenes).map(([name,frames])=>[name,stats(frames)]));
-    window.ZTFlightProfile={frameMs:stats(profile.frames),drawCpuMs:stats(profile.draws),scenes,rendering:renderer?.diagnostics?.()||null,waits:profile.waits.slice(),longTasks:profile.longTasks.slice(),firstFrameMs:profile.firstFrame===null?null:Math.round(profile.firstFrame-profile.started),elapsedMs:Math.round(performance.now()-profile.started),filmSeconds:t,completed:t>=duration&&!waiting,framesOver33ms:profile.frames.filter(x=>x>33.4).length,budget:{samples:profile.frames.length,at60:profile.frames.filter(x=>x<=17.2).length,at120:profile.frames.filter(x=>x<=8.7).length,effectiveFps:profile.frames.length?+(1000*profile.frames.length/profile.frames.reduce((a,b)=>a+b,0)).toFixed(1):null}};
+    window.ZTFlightProfile={frameMs:stats(profile.frames),drawCpuMs:stats(profile.draws),scenes,clockLostMs:Math.round(profile.clockLostMs),samples:profile.wallSamples,rendering:renderer?.diagnostics?.()||null,waits:profile.waits.slice(),longTasks:profile.longTasks.slice(),firstFrameMs:profile.firstFrame===null?null:Math.round(profile.firstFrame-profile.started),elapsedMs:Math.round(performance.now()-profile.started),filmSeconds:t,completed:t>=duration&&!waiting,framesOver33ms:profile.frames.filter(x=>x>33.4).length,budget:{samples:profile.frames.length,at60:profile.frames.filter(x=>x<=17.2).length,at120:profile.frames.filter(x=>x<=8.7).length,effectiveFps:profile.frames.length?+(1000*profile.frames.length/profile.frames.reduce((a,b)=>a+b,0)).toFixed(1):null}};
     console.info('Flight profile',window.ZTFlightProfile);
   }
   time.max=duration;
@@ -119,11 +119,15 @@
     frame=0;
     if(profile && last && playing && !dragging && !waiting){
       const ms=now-last,scene=t<4.55?'arrival':t<7.55?'santiago':t<9.73?'glass':t<12.02?'andes':t<14.4?'ridge':t<18.08?'travel':t<21.86?'beijing':t<25.4?'departure':'unfold';
-      profile.frames.push(ms);(profile.scenes[scene] ||= []).push(ms);
+      profile.frames.push(ms);profile.wallSamples.push({t,ms,scene});(profile.scenes[scene] ||= []).push(ms);
     }
     // Playback follows real time, not the number of frames the GPU manages.
     // Retain a bounded spring step for pointer motion without turning missed frames into slow motion.
-    const filmElapsed=last ? Math.max(0,(now-last)/1000) : 0;
+    const wallElapsed=last ? Math.max(0,(now-last)/1000) : 0;
+    // A single severe stall must not erase a whole shot from the story. Preserve
+    // the full timeline; the profiler reports the lost wall time as a failure.
+    const filmElapsed=Math.min(wallElapsed,.25);
+    if(profile&&playing&&!dragging&&!waiting)profile.clockLostMs=(profile.clockLostMs||0)+(wallElapsed-filmElapsed)*1000;
     const elapsed=Math.min(filmElapsed,.12);
     last=now;
     // Analytic critically damped spring: the camera has weight without overshoot.

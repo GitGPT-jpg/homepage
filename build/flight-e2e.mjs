@@ -91,7 +91,7 @@ async function seekChecks(root,viewport,dpr,name){
       await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
       const actual=await page.evaluate(()=>{
         const canvas=document.querySelector('.flight-stage'),caption=document.querySelector('.flight-caption');
-        return {width:canvas.width,height:canvas.height,title:caption.querySelector('strong').textContent,show:caption.classList.contains('show'),brush:caption.querySelector('strong').classList.contains('flight-brush-title'),font:getComputedStyle(caption.querySelector('strong')).fontFamily,overflow:caption.querySelector('strong').getBoundingClientRect().right>innerWidth+2,photo:!!document.querySelector('.flight-photo-layer:not([hidden])'),gpu:document.querySelectorAll('.flight-gpu-layer:not([hidden])').length};
+        return {width:canvas.width,height:canvas.height,title:caption.querySelector('strong').textContent,show:caption.classList.contains('show'),brush:caption.querySelector('strong').classList.contains('flight-brush-title'),font:getComputedStyle(caption.querySelector('strong')).fontFamily,overflow:caption.querySelector('strong').getBoundingClientRect().right>innerWidth+2,photo:!!document.querySelector('.flight-photo-group[data-active="true"]'),gpu:document.querySelectorAll('.flight-gpu-layer:not([hidden])').length};
       });
       assert.equal(actual.width,Math.round(viewport.width*dpr));
       assert.equal(actual.height,Math.round(viewport.height*dpr));
@@ -125,6 +125,8 @@ const candidate=await fullPlayback(root,'candidate');
 assert(candidate.internal?.rendering?.pointCloud?.gpuFrames>0,'real browser must execute the accelerated point renderer, not silently fall back');
 assert(candidate.internal.rendering.pointCloud.directPointFrames>0,'GPU points must be presented directly');
 assert(candidate.internal.rendering.photography.directPhotoFrames>0,'native photo compositor must run');
+assert(candidate.internal.rendering.photography.nativeTransitions>0,'native masked transition must run');
+assert(candidate.internal.rendering.photography.regionalFrames>0,'native regional maps must run');
 await seekChecks(root,{width:1440,height:900},2,'desktop');
 await seekChecks(root,{width:390,height:844},3,'mobile');
 writeFileSync(resolve(out,'comparison.json'),JSON.stringify({baseline,candidate},null,2));

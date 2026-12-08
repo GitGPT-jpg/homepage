@@ -7,7 +7,8 @@ void main() { gl_Position=vec4(position,0.,1.); }`;
   const fragment = `#version 300 es
 precision highp float;
 uniform vec2 resolution, centre;
-uniform float radius, latitude, longitude, digital;
+uniform float radius, longitude, digital;
+uniform vec2 cameraLat;
 uniform sampler2D surfaceMap, cloudMap, lightMap;
 out vec4 color;
 const float PI=3.14159265359;
@@ -28,8 +29,8 @@ void main() {
     return;
   }
   float z=sqrt(max(0.,1.-dot(p,p)));
-  float lat=asin(clamp(p.y*cos(latitude)+z*sin(latitude),-1.,1.));
-  float lon=longitude+atan(p.x,z*cos(latitude)-p.y*sin(latitude));
+  float lat=asin(clamp(p.y*cameraLat.y+z*cameraLat.x,-1.,1.));
+  float lon=longitude+atan(p.x,z*cameraLat.y-p.y*cameraLat.x);
   vec2 uv=vec2(lon/(2.*PI)+.5,.5-lat/PI);
   vec2 wrapped=vec2(fract(uv.x),uv.y);
   // Continuous derivatives at the longitude seam prevent a low-mipmap stripe.
@@ -37,13 +38,14 @@ void main() {
   dx.x-=round(dx.x);dy.x-=round(dy.x);
   vec3 ground=textureGrad(surfaceMap,wrapped,dx,dy).rgb;
   float clouds=pow(textureGrad(cloudMap,wrapped,dx,dy).r,1.15)*.87;
-  float lights=textureGrad(lightMap,wrapped,dx,dy).r;
+  vec3 normal=vec3(p,z);
+  float facing=dot(normal,sun),day=smoothstep(-.10,.16,facing);
+  // Daylight extinguishes the night texture completely; avoid fetching it.
+  float lights=day<.9999?textureGrad(lightMap,wrapped,dx,dy).r:0.;
   float water=smoothstep(.015,.105,ground.b-max(ground.r,ground.g));
   vec3 land=ground*vec3(.89,.92,.85)+vec3(.029,.020,.021);
   vec3 ocean=ground*vec3(.59,.69,.73)+vec3(.027,.084,.136);
   vec3 surface=mix(land,ocean,water);
-  vec3 normal=vec3(p,z);
-  float facing=dot(normal,sun),day=smoothstep(-.10,.16,facing);
   float lit=(.12+1.16*pow(max(facing,0.),.45))*day;
   float specular=pow(max(dot(normal,normalize(sun+vec3(0.,0.,1.))),0.),43.);
   vec3 daytime=surface*lit+specular*water*day*vec3(.27,.34,.39);
@@ -86,7 +88,7 @@ void main() {
     const position=gl.getAttribLocation(program,'position');
     gl.enableVertexAttribArray(position);gl.vertexAttribPointer(position,2,gl.FLOAT,false,0,0);
     const uniforms={};
-    for(const name of ['resolution','centre','radius','latitude','longitude','digital']) uniforms[name]=gl.getUniformLocation(program,name);
+    for(const name of ['resolution','centre','radius','cameraLat','longitude','digital']) uniforms[name]=gl.getUniformLocation(program,name);
     const aniso=gl.getExtension('EXT_texture_filter_anisotropic');
     canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();lost=true;ready=false;onReady?.();});
 
@@ -158,7 +160,7 @@ void main() {
       if(!ready || lost || !alive) return false;
       gl.uniform2f(uniforms.centre,cx*pixelRatio,canvas.height-cy*pixelRatio);
       gl.uniform1f(uniforms.radius,radius*pixelRatio);
-      gl.uniform1f(uniforms.latitude,lat*Math.PI/180);gl.uniform1f(uniforms.longitude,lon*Math.PI/180);
+      const phi=lat*Math.PI/180;gl.uniform2f(uniforms.cameraLat,Math.sin(phi),Math.cos(phi));gl.uniform1f(uniforms.longitude,lon*Math.PI/180);
       gl.uniform1f(uniforms.digital,digital);
       // Clear outside the visible atmospheric limb and shade only its bounding box.
       // At deep zoom the scissor naturally expands to the full drawing buffer.
