@@ -234,7 +234,15 @@
       const east=images.get('hd/earth-east-4k.webp') || images.get('earth-east.webp');
       const centre=track(p);
       const look=(mode==='arrival' ? 1-smooth(.55,1.25,t) : mode==='travel' ? smooth(14,14.5,t)*(1-smooth(15.1,15.7,t)) : 0);
-      const realTime=orbit?.draw(c,w,h,cx,cy,side*.45,centre[0]-py*2.8*look,centre[1]+px*4.5*look);
+      // Once an opaque registered regional plate covers the view, the Earth pass
+      // would be completely hidden. Avoid its full-screen GPU/Canvas transfer.
+      const coverage=2*Math.max(cx,w-cx,cy,h-cy);
+      let opaqueLevel=-1;
+      if(regional) for(let i=0;i<mapLevels.length;i++) {
+        const km=mapLevels[i],size=side*.45*km/6371;
+        if(size>=coverage*1.45 && imageFor(regionalFile(regional,km))) opaqueLevel=i;
+      }
+      const realTime=opaqueLevel>=0 || orbit?.draw(c,w,h,cx,cy,side*.45,centre[0]-py*2.8*look,centre[1]+px*4.5*look);
       if (!realTime) {
       if (p<=.00001 || p>=.99999 || !atlas) {
         if (!atlas && p>.00001 && p<.99999) {
@@ -254,8 +262,7 @@
       }
       const r=side*.45;
       if (regional) {
-        const coverage=2*Math.max(cx,w-cx,cy,h-cy);
-        for (const km of mapLevels) {
+        for (const km of mapLevels.slice(Math.max(0,opaqueLevel))) {
           const size=r*km/6371, opacity=smooth(1.01,1.45,size/coverage);
           square(c,imageFor(regionalFile(regional,km)),cx,cy,size,opacity);
         }
