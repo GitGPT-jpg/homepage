@@ -218,7 +218,11 @@
       if(!alive)return;
       warmScene('santiago',3);
       warmScene('andes',18);
-      warmScene(temple(),34);
+      const name=temple(),hero=cinemaSources[name].file;
+      warmScene(name,34);
+      // Keep arrival and Andes (through priority 23) ahead of the full temple,
+      // but decode it before Beijing's regional plates at priorities 25–32.
+      if(!saver&&!failed.has(hero))load(hero,24);
       if(phase>=0)prioritize(phase);
     }
     function warmRegion(city,priority) {
