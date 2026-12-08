@@ -212,7 +212,65 @@ async function orbitLightingCheck(root){
     }
   }finally{await b.close();await site.close();}
 }
+// Inspect the actual composited hero pixels, not only an image-load or
+// brightness flag. Both title and weather must leave the measured building
+// rectangle unobstructed at the real native-DPR browser screenshot.
+async function templeVisual(root,viewport,dpr,name){
+  const site=await serve(root),b=await browser();
+  try{
+    const page=await b.newPage({viewport,deviceScaleFactor:dpr,hasTouch:name==='mobile'});
+    const errors=[];page.on('pageerror',e=>errors.push(String(e)));
+    await page.route('https://api.open-meteo.com/**',r=>r.fulfill({contentType:'application/json',body:JSON.stringify({current:{temperature_2m:-3,weather_code:73,snowfall:.2,cloud_cover:90,wind_speed_10m:12,wind_direction_10m:290,is_day:0,time:'2026-12-08T19:00'}})}));
+    await page.goto(site.url+'/?flightProfile=1',{waitUntil:'domcontentloaded'});
+    await page.waitForFunction(()=>Number(document.querySelector('#flight-time')?.value)>.15,{},{timeout:18000});
+    await page.locator('#flight-pause').click();
+    for(const t of [19.5,20.8]){
+      await page.evaluate(t=>{const slider=document.getElementById('flight-time');slider.value=String(t);slider.dispatchEvent(new Event('input',{bubbles:true}));},t);
+      await page.waitForFunction(()=>document.getElementById('opening')?.dataset.beijingHero==='true'&&!document.getElementById('opening').classList.contains('is-waiting')&&document.querySelector('.flight-photo-group[data-active="true"] img[src*="beijing-hero-cinema.webp"]')?.naturalWidth===5887,{},{timeout:20000});
+      await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+      const info=await page.evaluate(()=>{
+        const img=document.querySelector('.flight-photo-group[data-active="true"] img[src*="beijing-hero-cinema.webp"]'),a=img.getBoundingClientRect(),[l,t,r,b]=window.ZTAtmosphere.templeBounds;
+        const subject={left:a.left+l*a.width,top:a.top+t*a.height,right:a.left+r*a.width,bottom:a.top+b*a.height};
+        const c=document.querySelector('.flight-caption').getBoundingClientRect(),caption={left:c.left,top:c.top,right:c.right,bottom:c.bottom};
+        const overlap=Math.max(0,Math.min(subject.right,caption.right)-Math.max(subject.left,caption.left))*Math.max(0,Math.min(subject.bottom,caption.bottom)-Math.max(subject.top,caption.top));
+        const weather=document.querySelector('.flight-beijing-weather:not([hidden])');
+        return {subject,caption,overlap,iw:img.naturalWidth,ih:img.naturalHeight,protected:weather?.dataset.templeProtected,weather:weather?.dataset.weather,gradeHidden:getComputedStyle(weather.querySelector('.flight-weather-grade')).display==='none'};
+      });
+      assert(info.subject.left>=0&&info.subject.right<=viewport.width+.5&&info.subject.top>=0&&info.subject.bottom<=viewport.height+.5,'whole architectural subject is visible');
+      assert.equal(info.overlap,0,'title must not overlap roof or facade');
+      assert.equal(info.protected,'true');assert.equal(info.weather,'snow');assert(info.gradeHidden,'no opaque weather grade across the temple');
+      assert.equal(info.iw,5887);assert.equal(info.ih,3790);
+      const shot=await page.screenshot({path:resolve(out,'temple-hero-'+name+'-'+t+'.png')});
+      const pixels=await page.evaluate(async({encoded,subject})=>{
+        const shot=new Image();shot.src='data:image/png;base64,'+encoded;await shot.decode();
+        const source=document.querySelector('.flight-photo-group[data-active="true"] img[src*="beijing-hero-cinema.webp"]'),[l,t,r,b]=window.ZTAtmosphere.templeBounds;
+        const c=document.createElement('canvas');c.width=180;c.height=140;const ctx=c.getContext('2d',{willReadFrequently:true});
+        ctx.drawImage(source,l*source.naturalWidth,t*source.naturalHeight,(r-l)*source.naturalWidth,(b-t)*source.naturalHeight,0,0,c.width,c.height);
+        const ref=ctx.getImageData(0,0,c.width,c.height).data;
+        const sx=shot.naturalWidth/innerWidth,sy=shot.naturalHeight/innerHeight;
+        ctx.clearRect(0,0,c.width,c.height);ctx.drawImage(shot,subject.left*sx,subject.top*sy,(subject.right-subject.left)*sx,(subject.bottom-subject.top)*sy,0,0,c.width,c.height);
+        const got=ctx.getImageData(0,0,c.width,c.height).data;
+        let delta=0,refEdge=0,gotEdge=0,lumRef=0,lumGot=0;
+        const lum=(a,i)=>(a[i]+a[i+1]+a[i+2])/3;
+        for(let i=0;i<ref.length;i+=4){delta+=Math.abs(ref[i]-got[i])+Math.abs(ref[i+1]-got[i+1])+Math.abs(ref[i+2]-got[i+2]);lumRef+=lum(ref,i);lumGot+=lum(got,i);if(i%720!==0){refEdge+=Math.abs(lum(ref,i)-lum(ref,i-4));gotEdge+=Math.abs(lum(got,i)-lum(got,i-4));}}
+        const preview=document.createElement('canvas');const scale=Math.min(1,900/shot.naturalWidth,700/shot.naturalHeight);preview.width=Math.round(shot.naturalWidth*scale);preview.height=Math.round(shot.naturalHeight*scale);preview.getContext('2d').drawImage(shot,0,0,preview.width,preview.height);
+        return {meanRgbDelta:delta/(180*140*3),luminanceRatio:lumGot/lumRef,edgeRetention:gotEdge/Math.max(1,refEdge),preview:preview.toDataURL('image/jpeg',.76).split(',')[1]};
+      },{encoded:shot.toString('base64'),subject:info.subject});
+      const {preview,...metrics}=pixels;console.log('TEMPLE VISUAL',name,t,JSON.stringify({info,...metrics}));console.log('TEMPLE_PREVIEW_'+name+'_'+t+'='+preview);
+      assert(metrics.meanRgbDelta<18,'temple source visibility / color difference');
+      assert(metrics.luminanceRatio>.86&&metrics.luminanceRatio<1.15,'temple must not be darkened or washed out');
+      assert(metrics.edgeRetention>.70,'architectural detail remains visible');
+    }
+    assert.equal(errors.length,0,errors.join('\n'));
+  }finally{await b.close();await site.close();}
+}
 const root=resolve('.');
+if(process.env.FLIGHT_TEMPLE_VISUAL==='1'){
+  await templeVisual(root,{width:1440,height:900},2,'desktop');
+  await templeVisual(root,{width:390,height:844},3,'mobile');
+  console.log('Temple native-DPR visual checks passed.');
+  process.exit(0);
+}
 let baseline=null;
 if(process.argv[2]){
   try{baseline=await fullPlayback(process.argv[2],'baseline');}
@@ -240,6 +298,7 @@ assert(candidate.internal.rendering.weather.lightFrames>0,'Beijing animated gold
 assert(candidate.internal.rendering.weather.canvasFrames>0&&candidate.internal.rendering.weather.particleCount>0,'Beijing compact snow effects must actually render');
 assert(candidate.internal.rendering.santiagoWeather.canvasFrames>0&&candidate.internal.rendering.santiagoWeather.particleCount>0,'Santiago compact summer light dust must actually render');
 assert(candidate.internal.rendering.cinemaFrames>0,'new Beijing photograph must render');
+assert(candidate.internal.rendering.templeHeroFrames>0,'protected full exterior temple composition must render');
 assert(candidate.internal.rendering.weather.frames>0,'Beijing weather layer must render');
 assert(candidate.internal.rendering.pointCloud.warmups>0,'point pipeline must be prewarmed before playback');
 assert(candidate.internal.rendering.pointCloud.gpuFrames===candidate.internal.rendering.pointCloud.directPointFrames+candidate.internal.rendering.pointCloud.pointCopyFrames,'preflight draws must not inflate displayed point frames');

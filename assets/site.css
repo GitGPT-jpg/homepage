@@ -564,3 +564,20 @@ html.is-opening .opening{background-size:100% 100%;background-position:center;ba
 .flight-beijing-weather .flight-city-light{width:clamp(110px,26vw,340px);background:radial-gradient(circle,#fff5c8bd 0%,#ffc4647d 4%,#ffbb5a33 18%,#d9913612 36%,transparent 70%)}
 .flight-city-sweep{position:absolute;inset:-15% -15%;background:linear-gradient(115deg,transparent 29%,#ffd58b0b 39%,#ffe7aa57 48%,#ffdc9b22 53%,transparent 68%);will-change:transform,opacity;mix-blend-mode:screen;pointer-events:none;opacity:0}
 .flight-beijing-weather .flight-city-sweep{background:linear-gradient(78deg,transparent 32%,#fcd39409 42%,#ffd9a237 49%,#ffe3b40d 55%,transparent 68%)}
+
+/* Beijing: the architectural hero owns the frame. Never lay the title, a
+   dark grade, or a broad light sweep across the photographed temple. */
+.flight-photo-group[data-temple-matte="true"]{background:linear-gradient(180deg,#edf1f3,#e6e5df 55%,#b8b3a9)}
+.opening[data-beijing-hero="true"] .flight-caption[data-scene="beijing"]{left:max(5.2vw,20px);top:29%;bottom:auto;max-width:30vw;color:#233747;text-shadow:none}
+.opening[data-beijing-hero="true"] .flight-caption[data-scene="beijing"]::before{background:linear-gradient(90deg,#987345,#9d856746);height:2px}
+.opening[data-beijing-hero="true"] .flight-caption[data-scene="beijing"] strong.flight-brush-title{font-size:clamp(42px,min(7.4vw,12vh),112px);max-width:30vw;color:#243849}
+.opening[data-beijing-hero="true"] .flight-caption[data-scene="beijing"] .flight-yuwei-art{max-width:30vw;filter:brightness(.19) sepia(.16) drop-shadow(0 1px 1px #fff7)}
+.opening[data-beijing-hero="true"] .flight-caption[data-scene="beijing"] small{color:#273d50;max-width:30vw;text-shadow:0 1px 1px #fff8}
+.flight-beijing-weather[data-temple-protected="true"] .flight-weather-meta{color:#243849;text-shadow:0 1px 1px #fff9}
+.flight-beijing-weather[data-temple-protected="true"] .flight-weather-grade{display:none}
+@media(max-aspect-ratio:6/5){
+  .opening[data-beijing-hero="true"] .flight-caption[data-scene="beijing"]{left:6vw;top:clamp(48px,8.1vh,84px);max-width:88vw;bottom:auto}
+  .opening[data-beijing-hero="true"] .flight-caption[data-scene="beijing"] strong.flight-brush-title{font-size:clamp(38px,min(13vw,8.3vh),74px);max-width:85vw}
+  .opening[data-beijing-hero="true"] .flight-caption[data-scene="beijing"] .flight-yuwei-art{max-width:85vw}
+  .opening[data-beijing-hero="true"] .flight-caption[data-scene="beijing"] small{max-width:86vw;padding-top:8px}
+}

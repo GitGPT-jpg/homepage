@@ -1,0 +1,38 @@
+name: Beijing temple native-DPR visual acceptance
+on:
+  push:
+    branches: [cinematic-flight14]
+    paths:
+      - 'assets/atmosphere/render.js'
+      - 'assets/atmosphere/photos.js'
+      - 'assets/atmosphere/beijing-weather.js'
+      - 'assets/atmosphere/hd/beijing-hero-cinema.webp'
+      - 'assets/site.css'
+      - 'assets/opening.js'
+      - 'build/flight-e2e.mjs'
+      - '.github/workflows/temple-visual.yml'
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  temple:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          npm install --no-save --package-lock=false playwright@1.55.0
+          npx playwright install --with-deps chromium
+      - run: FLIGHT_TEMPLE_VISUAL=1 node build/flight-e2e.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: beijing-hero-native-dpr
+          path: flight-artifacts/temple-hero-*.png

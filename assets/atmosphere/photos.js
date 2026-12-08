@@ -25,13 +25,14 @@
     function group(key){
       if(groups.has(key))return groups.get(key);
       const node=document.createElement('div');
-      node.className='flight-photo-group';node.dataset.active='false';node.style.visibility='hidden';
+      node.className='flight-photo-group';node.dataset.scene=key;node.dataset.active='false';node.style.visibility='hidden';
       root.appendChild(node);
       const g={node,planes:[],resident:[],used:false};groups.set(key,g);return g;
     }
     function update(planes,options={}){
       if(!planes.length||planes.some(p=>!p.image||!p.image.naturalWidth||!p.image.naturalHeight))return null;
       const g=group(options.key||'scene');
+      const matte=String(planes.some(p=>p.mode==='temple-hero'&&!p.fullBleed));if(g.node.dataset.templeMatte!==matte)g.node.dataset.templeMatte=matte;
       const same=g.planes.length===planes.length&&g.planes.every((p,i)=>p.image===planes[i].image&&p.mode===planes[i].mode);
       if(!same){
         // Reuse matching image nodes even when a finer regional plate enters.

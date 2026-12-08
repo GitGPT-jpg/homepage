@@ -68,7 +68,7 @@
       return {x,y,a,r};
     });
   }
-  function paintParticles(c,p,t,w,h,layouts,sizes,speeds,strength){
+  function paintParticles(c,p,t,w,h,layouts,sizes,speeds,strength,protectedRect=null){
     if(p.kind==='clear')return 0;
     let count=0;c.save();c.lineCap='round';
     const wrap=(v,size)=>((v%size)+size)%size;
@@ -83,6 +83,9 @@
           const x0=wrap(q.x+dx,size)-size,y0=wrap(q.y+dy,size)-size;
           for(let x=x0;x<=w+q.r;x+=size)for(let y=y0;y<=h+q.r;y+=size){
             if(x+q.r<0||y+q.r<0)continue;
+            // The finial, three roof tiers, plaque and facade remain legible:
+            // only the tiny distant layer can cross the protected subject.
+            if(protectedRect&&i>0&&x+q.r+3>=protectedRect.left&&x-q.r-3<=protectedRect.right&&y+q.r+3>=protectedRect.top&&y-q.r-3<=protectedRect.bottom)continue;
             if(p.kind==='rain'){c.moveTo(x,y);c.lineTo(x-3,y+q.r);}
             else{c.moveTo(x+q.r,y);c.arc(x,y,q.r,0,Math.PI*2);}
             count++;
@@ -130,15 +133,15 @@
     function beginFrame(){used=false;}
     const sizes=[317,257,401],counts=[13,10,7],speeds=[21,48,89];
     const ease=(a,b,t)=>{const u=clamp((t-a)/(b-a),0,1);return u*u*(3-2*u);};
-    function draw(t,strength,photo,anchor,c,w,h){
+    function draw(t,strength,photo,anchor,c,w,h,protectedRect=null){
       if(strength<=.002)return;
       used=true;frames++;locked||=weather;
       const p=locked;
       root.dataset.weather=p.kind;root.dataset.artistic=String(p.artistic);root.dataset.live=String(p.valid);root.dataset.day=String(p.day);
       root.style.opacity=String(clamp(strength,0,1));
-      const compact=Boolean(preferCanvas&&c&&w>0&&h>0),next=p.kind+'|'+compact;
+      const compact=Boolean((preferCanvas||protectedRect)&&c&&w>0&&h>0),next=p.kind+'|'+compact+'|'+Boolean(protectedRect);
       if(mode!==next){
-        mode=next;root.dataset.backend=compact?'canvas':'dom';
+        mode=next;root.dataset.backend=compact?'canvas':'dom';root.dataset.templeProtected=String(Boolean(protectedRect));grade.hidden=Boolean(protectedRect);
         for(const n of [...flakes,light,sweep])n.hidden=compact;
         layouts=sizes.map((s,i)=>particleLayout(189+i*349,s,counts[i],p.kind,i));
         for(let i=0;i<3;i++){
@@ -162,17 +165,18 @@
           const reveal=city==='santiago'?ease(0,2.7,elapsed):ease(.3,2.8,elapsed);
           const exit=city==='santiago'?1-ease(4.65,6.4,elapsed):1-ease(4.5,4.9,elapsed);
           const weatherLight=p.day?(1-.55*p.cloud):.30,power=(.18+.42*reveal)*exit*weatherLight;
-          const radius=Math.min(215,Math.max(60,w*(city==='santiago'?.16:.13)))*(.64+.36*Math.sin(Math.PI*ease(0,5.2,elapsed)));
-          c.save();c.globalAlpha=strength*power;
-          const g=c.createRadialGradient(anchor.x,anchor.y,0,anchor.x,anchor.y,radius);
+          const radius=(protectedRect?Math.min(70,Math.max(22,w*.045)):Math.min(215,Math.max(60,w*(city==='santiago'?.16:.13))))*(.64+.36*Math.sin(Math.PI*ease(0,5.2,elapsed)));
+          const lightY=protectedRect?anchor.y-radius*.5:anchor.y;
+          c.save();c.globalAlpha=strength*power*(protectedRect?.35:1);
+          const g=c.createRadialGradient(anchor.x,lightY,0,anchor.x,lightY,radius);
           g.addColorStop(0,'rgba(255,245,207,.70)');g.addColorStop(.04,'rgba(255,196,106,.49)');g.addColorStop(.19,'rgba(255,193,107,.20)');g.addColorStop(1,'rgba(255,188,98,0)');
-          c.fillStyle=g;c.fillRect(anchor.x-radius,anchor.y-radius,radius*2,radius*2);
+          c.fillStyle=g;c.fillRect(anchor.x-radius,lightY-radius,radius*2,radius*2);
           const u=ease(.5,4.1,elapsed),x=w*(-.35+1.7*u),span=w*.34;
           c.globalAlpha=strength*Math.sin(Math.PI*u)*(city==='santiago'?.36:.27)*weatherLight;
-          if(c.globalAlpha>.002){const beam=c.createLinearGradient(x-span,h*.1,x+span,h*.85);beam.addColorStop(0,'rgba(255,220,151,0)');beam.addColorStop(.5,'rgba(255,222,159,.34)');beam.addColorStop(1,'rgba(255,220,151,0)');c.fillStyle=beam;c.fillRect(0,0,w,h);}
+          if(!protectedRect&&c.globalAlpha>.002){const beam=c.createLinearGradient(x-span,h*.1,x+span,h*.85);beam.addColorStop(0,'rgba(255,220,151,0)');beam.addColorStop(.5,'rgba(255,222,159,.34)');beam.addColorStop(1,'rgba(255,220,151,0)');c.fillStyle=beam;c.fillRect(0,0,w,h);}
           c.restore();lightFrames++;
         }
-        particleCount+=paintParticles(c,p,elapsed,w,h,layouts,sizes,speeds,strength);
+        particleCount+=paintParticles(c,p,elapsed,w,h,layouts,sizes,speeds,strength,protectedRect);
         return;
       }
       if(anchor){
