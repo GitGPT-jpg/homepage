@@ -140,14 +140,16 @@ async function orbitLightingCheck(root){
         if(!await orbit.load())throw Error('Earth textures did not load');
         orbit.seal();
         const canvas=document.querySelector('.flight-gpu-layer'),gl=canvas.getContext('webgl2');
-        const nativeCache=orbit.diagnostics().staticCache.supported;
+        const nativeCache=orbit.diagnostics().staticCache.supported,daySupported=orbit.diagnostics().dayOptimization.supported;
         if(orbit.setLightingMode('lut')!=='lut')throw Error('lighting table unavailable');
         const views=[
           {name:'arrival',args:[w*.5,h*.49,235,-33.417,-70.607,0]},
           {name:'deep-zoom',args:[w*.5,h*.49,1120,39.8837,116.4066,0]},
+          {name:'fully-daylit-zoom',args:[w*.5,h*.49,8500,39.8837,116.4066,0]},
           {name:'digital',args:[w*.5,h*.49,235,39.8837,116.4066,.54]}
         ];
         const draw=(mode,args)=>{
+          orbit.setDayOptimization(mode==='day');
           orbit.setLightingMode(mode==='lut'?'lut':'analytic');orbit.setTextureAnisotropy(mode==='aniso4'?4:mode==='aniso8'?8:16);
           orbit.beginFrame();orbit.draw(ctx,w,h,...args,true,mode==='cache');orbit.endFrame();
         };
@@ -173,7 +175,7 @@ async function orbitLightingCheck(root){
         }
         const report=[];
         for(const view of views){
-          const a=image('analytic',view.args),modes=['lut','aniso4','aniso8',...(nativeCache?['cache']:[])],differences={};
+          const a=image('analytic',view.args),modes=['lut','aniso4','aniso8',...(nativeCache?['cache']:[]),...(daySupported&&view.name==='fully-daylit-zoom'?['day']:[])],differences={};
           for(const mode of modes){
             const b=image(mode,view.args);let total=0,max=0,beyond3=0,n=0;
             for(let i=0;i<a.length;i++){if(i%4===3)continue;const d=Math.abs(a[i]-b[i]);total+=d;max=Math.max(max,d);beyond3+=Number(d>3);n++;}
@@ -184,7 +186,7 @@ async function orbitLightingCheck(root){
             if(mode==='cache')draw(mode,view.args);
             const ms=await measure(mode,view.args);if(Number.isFinite(ms)&&ms>0)gpu[mode].push(ms);
           }
-          report.push({scene:view.name,...differences.lut,differences,gpu});
+          report.push({scene:view.name,...differences.lut,differences,gpu,dayFrames:orbit.diagnostics().dayOptimization.frames});
         }
         return {renderer:orbit.diagnostics().gpuRenderer,tableWidth:orbit.diagnostics().lightingTableWidth,staticCache:orbit.diagnostics().staticCache,maxAniso:orbit.diagnostics().maxAniso,views:report};
       }finally{orbit.dispose();}
@@ -196,6 +198,7 @@ async function orbitLightingCheck(root){
       assert(v.fractionBeyond3<.001,'lighting visible pixel deviations: '+v.scene);
       assert(v.maxRgb<=8,'lighting max RGB deviation: '+v.scene);
       if(v.differences.cache){const c=v.differences.cache;assert(c.meanAbsoluteRgb<.5&&c.fractionBeyond3<.001&&c.maxRgb<=8,'native static cache image equivalence: '+v.scene);}
+      if(v.differences.day){const d=v.differences.day;assert(v.dayFrames>0,'day specialization must actually execute');assert(d.meanAbsoluteRgb<.1&&d.fractionBeyond3<.0001&&d.maxRgb<=4,'day specialization image equivalence: '+v.scene);}
     }
   }finally{await b.close();await site.close();}
 }

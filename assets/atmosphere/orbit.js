@@ -16,6 +16,21 @@
     }
     return out;
   }
+  // Conservative interval proof including adjacent fragment derivative lanes.
+  // Every pixel must be inside the opaque sphere and fully sunlit. If either
+  // bound is uncertain, retain the complete original shader.
+  const sunLength=Math.hypot(-.69,.65,.32);
+  const sunX=-.69/sunLength,sunY=.65/sunLength,sunZ=.32/sunLength;
+  function fullyLitViewport(width,height,cx,cy,radius){
+    if(![width,height,cx,cy,radius].every(Number.isFinite)||width<=0||height<=0||radius<=2)return false;
+    const x0=(-2-cx)/radius,x1=(width+2-cx)/radius;
+    const y0=(-2-cy)/radius,y1=(height+2-cy)/radius;
+    const bound=Math.max(x0*x0,x1*x1)+Math.max(y0*y0,y1*y1);
+    const opaque=1-1.2/radius;
+    if(bound>=opaque*opaque)return false;
+    const minimum=sunX*x1+sunY*y0+sunZ*Math.sqrt(Math.max(0,1-bound));
+    return minimum>=.161;
+  }
   const vertex = `#version 300 es
 layout(location=0) in vec2 position;
 void main() { gl_Position=vec4(position,0.,1.); }`;
@@ -102,6 +117,50 @@ void main() {
   color=vec4(earth*alpha,alpha);
 }`;
 
+  // A separate opaque/daylit analytic variant. All geographic math, texture
+  // filtering and visible lighting are identical to the full shader.
+  const dayFragment=`#version 300 es
+precision highp float;
+uniform vec2 centre;
+uniform float radius,longitude;
+uniform vec2 cameraLat;
+uniform sampler2D surfaceMap,cloudMap;
+out vec4 color;
+const float PI=3.14159265359;
+void main(){
+  vec2 p=(gl_FragCoord.xy-centre)/radius;
+  float d2=dot(p,p);
+  float z=sqrt(max(0.,1.-d2));
+  vec3 normal=vec3(p,z),sun=normalize(vec3(-.69,.65,.32));
+  float lat=asin(clamp(p.y*cameraLat.y+z*cameraLat.x,-1.,1.));
+  float lon=longitude+atan(p.x,z*cameraLat.y-p.y*cameraLat.x);
+  vec2 uv=vec2(lon/(2.*PI)+.5,.5-lat/PI);
+  vec2 wrapped=vec2(fract(uv.x),uv.y);
+  vec2 dx=dFdx(uv),dy=dFdy(uv);
+  dx.x-=round(dx.x);dy.x-=round(dy.x);
+  vec3 ground=textureGrad(surfaceMap,wrapped,dx,dy).rgb;
+  float clouds=pow(textureGrad(cloudMap,wrapped,dx,dy).r,1.15)*.87;
+  float facing=dot(normal,sun);
+  float water=smoothstep(.015,.105,ground.b-max(ground.r,ground.g));
+  vec3 land=ground*vec3(.89,.92,.85)+vec3(.029,.020,.021);
+  vec3 ocean=ground*vec3(.59,.69,.73)+vec3(.027,.084,.136);
+  vec3 surface=mix(land,ocean,water);
+  float lit=.12+1.16*pow(max(facing,0.),.45);
+  float cloudLight=.106+1.01*pow(max(facing,0.),.42);
+  float specular=0.;
+  if(water>0.)specular=pow(max(dot(normal,normalize(sun+vec3(0.,0.,1.))),0.),43.);
+  vec3 daytime=surface*lit+specular*water*vec3(.27,.34,.39);
+  vec3 cloudy=cloudLight*vec3(.91,.96,1.);
+  vec3 earth=mix(daytime,cloudy,clamp(clouds,0.,.94));
+  float angle=(facing-.025)/.15;
+  float twilight=exp(-angle*angle);
+  earth+=twilight*(.4+.6*clouds)*vec3(.051,.024,.015);
+  earth+=pow(1.-z,4.6)*(.035+.35*smoothstep(.01,.75,facing))*vec3(.33,.65,.96);
+  float rim=(1.-sqrt(d2))/.006;
+  earth+=exp(-rim*rim)*twilight*smoothstep(-.6,.25,p.y)*vec3(.58,.26,.055);
+  color=vec4(earth,1.);
+}`;
+
   // Recolor the exact, premultiplied stationary Earth image. Native-resolution
   // texelFetch avoids spatial resampling.
   const cacheFragment=`#version 300 es
@@ -145,6 +204,23 @@ void main(){
     gl.enableVertexAttribArray(position);gl.vertexAttribPointer(position,2,gl.FLOAT,false,0,0);
     const uniforms={};
     for(const name of ['resolution','centre','radius','cameraLat','longitude','digital','lightingWidth']) uniforms[name]=gl.getUniformLocation(program,name);
+    let dayProgram=null,dayUniforms=null,dayEnabled=options.day!==false,dayFrames=0,dayEligibleFrames=0;
+    if(dayEnabled){
+      // Compile in preparation, never at the first zoomed frame.
+      const candidate=gl.createProgram();
+      try{
+        for(const [type,src] of [[gl.VERTEX_SHADER,vertex],[gl.FRAGMENT_SHADER,dayFragment]]){
+          const s=shader(type,src);gl.attachShader(candidate,s);gl.deleteShader(s);
+        }
+        gl.linkProgram(candidate);
+        if(!gl.getProgramParameter(candidate,gl.LINK_STATUS))throw Error('day-only shader');
+        dayUniforms=Object.fromEntries(['centre','radius','cameraLat','longitude','surfaceMap','cloudMap'].map(n=>[n,gl.getUniformLocation(candidate,n)]));
+        gl.useProgram(candidate);gl.uniform1i(dayUniforms.surfaceMap,0);gl.uniform1i(dayUniforms.cloudMap,1);
+        dayProgram=candidate;
+      }catch(_){gl.deleteProgram(candidate);}
+      finally{gl.useProgram(program);}
+    }
+    function setDayOptimization(enabled){dayEnabled=Boolean(enabled);return Boolean(dayEnabled&&dayProgram);}
     // 4096 x 1 RGBA16F = 32 KiB. Original globe textures remain unchanged.
     // RGBA16F is filterable in WebGL2; an incomplete texture or driver error
     // falls back to the exact analytic formula with a complete dummy sampler.
@@ -303,6 +379,9 @@ void main(){
       function clear(){gl.disable(gl.SCISSOR_TEST);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);}
       function shade(){if(visible){gl.enable(gl.SCISSOR_TEST);gl.scissor(left,bottom,right-left,top-bottom);gl.drawArrays(gl.TRIANGLES,0,3);gl.disable(gl.SCISSOR_TEST);}}
       const useCache=stationary&&direct&&cacheEnabled&&Boolean(cacheFbo)&&visible;
+      const eligibleDay=!useCache&&digital===0&&lightingMode==='analytic'&&fullyLitViewport(canvas.width,canvas.height,cx*pixelRatio,canvas.height-cy*pixelRatio,radius*pixelRatio);
+      if(eligibleDay)dayEligibleFrames++;
+      const useDay=eligibleDay&&dayEnabled&&Boolean(dayProgram);
       if(useCache){
         const key=[cx,cy,radius,lat,lon,lightingMode,textureAniso].join('|');
         if(cacheKey!==key){
@@ -314,6 +393,13 @@ void main(){
         gl.uniform2f(cacheUniforms.centre,cx*pixelRatio,canvas.height-cy*pixelRatio);
         gl.uniform1f(cacheUniforms.radius,radius*pixelRatio);gl.uniform1f(cacheUniforms.digital,digital);
         shade();gl.useProgram(program);
+      }else if(useDay){
+        // Every pixel will be overwritten with alpha=1, so a clear is redundant.
+        gl.disable(gl.SCISSOR_TEST);gl.useProgram(dayProgram);
+        gl.uniform2f(dayUniforms.centre,cx*pixelRatio,canvas.height-cy*pixelRatio);
+        gl.uniform1f(dayUniforms.radius,radius*pixelRatio);
+        gl.uniform2f(dayUniforms.cameraLat,Math.sin(phi),Math.cos(phi));gl.uniform1f(dayUniforms.longitude,lon*Math.PI/180);
+        gl.drawArrays(gl.TRIANGLES,0,3);gl.useProgram(program);dayFrames++;
       }else{clear();shade();}
       timer?.end();
       if(direct&&mounted){directFrame=true;directFrames++;return true;}
@@ -330,10 +416,10 @@ void main(){
     }
     function dispose() {
       alive=false;sealed=true;ready=false;if(mounted)canvas.remove();
-      timer?.dispose();releaseCache();if(cacheProgram)gl.deleteProgram(cacheProgram);gl.deleteTexture(lightingTexture);textures.forEach(t=>gl.deleteTexture(t));gl.deleteBuffer(buffer);gl.deleteProgram(program);
+      timer?.dispose();releaseCache();if(cacheProgram)gl.deleteProgram(cacheProgram);if(dayProgram)gl.deleteProgram(dayProgram);gl.deleteTexture(lightingTexture);textures.forEach(t=>gl.deleteTexture(t));gl.deleteBuffer(buffer);gl.deleteProgram(program);
       gl.getExtension('WEBGL_lose_context')?.loseContext();canvas.width=canvas.height=1;
     }
-    return {load,seal,resize,draw,dispose,mount,beginFrame,endFrame,setLightingMode,setTextureAnisotropy,canPresent:()=>mounted&&ready&&!lost,diagnostics:()=>({directOrbitFrames:directFrames,orbitCopyFrames:copyFrames,gpuRenderer:rendererInfo(),gpuTiming:timer?.report()||null,lightingMode,lightingTableWidth:tableWidth,textureAniso,maxAniso,staticCache:{supported:Boolean(cacheFbo),bytes:cacheBytes,hits:cacheHits,misses:cacheMisses}}),isReady:()=>ready&&!lost};
+    return {load,seal,resize,draw,dispose,mount,beginFrame,endFrame,setLightingMode,setTextureAnisotropy,setDayOptimization,canPresent:()=>mounted&&ready&&!lost,diagnostics:()=>({directOrbitFrames:directFrames,orbitCopyFrames:copyFrames,gpuRenderer:rendererInfo(),gpuTiming:timer?.report()||null,lightingMode,lightingTableWidth:tableWidth,textureAniso,maxAniso,dayOptimization:{supported:Boolean(dayProgram),enabled:dayEnabled,frames:dayFrames,eligibleFrames:dayEligibleFrames},staticCache:{supported:Boolean(cacheFbo),bytes:cacheBytes,hits:cacheHits,misses:cacheMisses}}),isReady:()=>ready&&!lost};
   }
-  global.ZTOrbitHD={create,lightingFactors,makeLightingTable};
+  global.ZTOrbitHD={create,lightingFactors,makeLightingTable,fullyLitViewport};
 })(window);
