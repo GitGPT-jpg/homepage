@@ -66,7 +66,7 @@ void main() {
     const canvas=document.createElement('canvas');
     const gl=canvas.getContext('webgl2',{alpha:true,premultipliedAlpha:true,antialias:false,powerPreference:'high-performance'});
     if (!gl) return null;
-    let alive=true, ready=false, lost=false, pixelRatio=1, logicalWidth=1;
+    let alive=true, ready=false, lost=false, sealed=false, pixelRatio=1, logicalWidth=1;
     const textures=[],maximum=gl.getParameter(gl.MAX_TEXTURE_SIZE);
     function shader(type,source) {
       const s=gl.createShader(type);
@@ -90,12 +90,15 @@ void main() {
     const aniso=gl.getExtension('EXT_texture_filter_anisotropic');
     canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();lost=true;ready=false;onReady?.();});
 
-    async function texture(file,unit) {
+    async function decode(file) {
       const image=new Image();image.decoding='async';
       await new Promise((resolve,reject)=>{image.onload=resolve;image.onerror=reject;image.src=file;});
       try {await image.decode();} catch (_) { /* The completed load can still be uploaded. */ }
-      if(!alive || lost || image.naturalWidth>maximum) return false;
-      const tex=textures[unit] || gl.createTexture();textures[unit]=tex;
+      return image;
+    }
+    function upload(image,unit) {
+      if(!alive || lost || sealed || image.naturalWidth>maximum || image.naturalHeight>maximum) return false;
+      const tex=gl.createTexture();textures[unit]=tex;
       gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTURE_2D,tex);
       gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL,gl.NONE);
       gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB8,gl.RGB,gl.UNSIGNED_BYTE,image);
@@ -110,17 +113,26 @@ void main() {
     }
     async function load() {
       const big=maximum>=8192;
+      // Choose the final surface BEFORE playback. Never replace a live 8K texture
+      // with a 16K upload mid-shot: decoding, allocation and mipmaps can all stall.
+      const ultra=big && logicalWidth>=1000 && maximum>=16384 &&
+        (navigator.deviceMemory||8)>=8 && !navigator.connection?.saveData;
       const day=big?'assets/atmosphere/hd/earth-day-8192.webp':'assets/earth-day-4096.webp';
       const cloud=big?'assets/atmosphere/hd/earth-clouds-8192.webp':'assets/earth-clouds-4096.webp';
       const night=big?'assets/atmosphere/hd/earth-lights-8192.webp':'assets/earth-night-4096.webp';
-      const results=await Promise.allSettled([texture(day,0),texture(cloud,1),texture(night,2)]);
-      ready=alive && !lost && results.every(v=>v.status==='fulfilled' && v.value);
-      if(ready) onReady?.();
-      if(ready && logicalWidth>=1000 && maximum>=16384 && (navigator.deviceMemory||8)>=8 && !navigator.connection?.saveData) {
-        texture('assets/atmosphere/hd/earth-day-16384.jpg',0).then(ok=>{if(ok)onReady?.();}).catch(()=>{});
-      }
-      return ready;
+      try {
+        const surface=ultra?decode('assets/atmosphere/hd/earth-day-16384.jpg').catch(()=>decode(day)):decode(day);
+        const decoded=await Promise.all([surface,decode(cloud),decode(night)]);
+        // The preflight deadline can expire while decoding. In that case keep
+        // the 4K plates for this playback instead of uploading during a scene.
+        if(!alive || lost || sealed) return false;
+        ready=decoded.every((image,unit)=>upload(image,unit));
+        if(!ready) {textures.forEach(t=>gl.deleteTexture(t));textures.length=0;}
+        if(ready) onReady?.();
+        return ready;
+      } catch (_) {return false;}
     }
+    function seal() {sealed=true;}
     function resize(width,height,ratio) {
       logicalWidth=width;
       pixelRatio=ratio;
@@ -150,11 +162,11 @@ void main() {
       return true;
     }
     function dispose() {
-      alive=false;ready=false;
+      alive=false;sealed=true;ready=false;
       textures.forEach(t=>gl.deleteTexture(t));gl.deleteBuffer(buffer);gl.deleteProgram(program);
       gl.getExtension('WEBGL_lose_context')?.loseContext();canvas.width=canvas.height=1;
     }
-    return {load,resize,draw,dispose,isReady:()=>ready&&!lost};
+    return {load,seal,resize,draw,dispose,isReady:()=>ready&&!lost};
   }
   global.ZTOrbitHD={create};
 })(window);
