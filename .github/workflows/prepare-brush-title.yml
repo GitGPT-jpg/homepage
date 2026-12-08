@@ -1,0 +1,40 @@
+name: Prepare licensed brush title subset
+on:
+  push:
+    branches: [cinematic-flight13]
+    paths: ['.github/workflows/prepare-brush-title.yml']
+permissions:
+  contents: read
+jobs:
+  subset:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Build fixed 12-character title subset from pinned OFL source
+        run: |
+          python -m pip install 'fonttools[woff]==4.60.1'
+          curl --fail --location --retry 2 'https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/zhimangxing/ZhiMangXing-Regular.ttf' -o /tmp/source.ttf
+          python - <<'PY'
+          from fontTools import subset
+          from fontTools.ttLib import TTFont
+          import hashlib, base64
+          p='/tmp/source.ttf'
+          source=open(p,'rb').read()
+          assert hashlib.sha1(b'blob '+str(len(source)).encode()+b'\x00'+source).hexdigest()=='d037d1f00395175de01de33e62957c30a008a1b1'
+          chars='圣地亚哥安第斯北京一束光'
+          f=TTFont(p)
+          assert all(ord(c) in f.getBestCmap() for c in chars)
+          opts=subset.Options()
+          opts.flavor='woff2'
+          s=subset.Subsetter(options=opts)
+          s.populate(text=chars)
+          s.subset(f)
+          f.flavor='woff2'
+          f.save('/tmp/flight-brush.woff2')
+          data=open('/tmp/flight-brush.woff2','rb').read()
+          print('BRUSH_BYTES='+str(len(data)))
+          print('BRUSH_BASE64='+base64.b64encode(data).decode())
+          PY
