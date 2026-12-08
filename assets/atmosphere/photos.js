@@ -14,12 +14,25 @@
     return [{x:0,y:0},{x:w,y:0},{x:w,y:h},{x:0,y:h}].every(p=>poly.every((a,i)=>cross(a,poly[(i+1)%poly.length],p)*direction>=0));
   }
   function intersectsViewport(p,w,h){return p.width>0&&p.height>0&&p.x+p.width>0&&p.y+p.height>0&&p.x<w&&p.y<h;}
+  // Keep the original decoded image and its normalized source mapping. A
+  // cinema plane only needs a layout box as large as its largest projected
+  // CSS footprint, not a 5887x3790 CSS-pixel compositing layer. Native DPR
+  // rasterization is still owned by the browser; never bake a smaller image
+  // or set a smaller backing buffer. Guard against all unexpected zooms.
+  function planeLayout(p,bounded=true){
+    const iw=p.image.naturalWidth,ih=p.image.naturalHeight;
+    const width=bounded&&Number.isFinite(p.layoutWidth)&&p.layoutWidth>0
+      ?Math.ceil(Math.max(p.width,p.layoutWidth)):iw;
+    return {width,height:width*ih/iw};
+  }
   function create(before){
     if(!before?.parentNode)return null;
     const root=document.createElement('div');
     root.className='flight-photo-layer';root.setAttribute('aria-hidden','true');
     before.parentNode.insertBefore(root,before);
     const groups=new Map();
+    const bounded=!/(?:[?&])photoLayout=natural(?:&|$)/.test(global.location?.search||'');
+    let boundedFrames=0,maxCinemaLayoutArea=0,maxCinemaSourceArea=0;
     let frames=0,groupFrames=0,builds=0,warmed=0,transitions=0,regionalFrames=0,reused=0,culled=0,w=0,h=0;
     function set(node,k,v){if(node.style[k]!==v)node.style[k]=v;}
     function group(key){
@@ -43,7 +56,7 @@
           const cached=g.resident.findIndex(q=>q.image===p.image&&q.mode===p.mode);
           if(cached>=0){next.push(g.resident.splice(cached,1)[0]);reused++;continue;}
           const node=p.image.cloneNode(false);node.className='flight-photo-plane'+(p.mode==='mist'?' flight-photo-mist':'');
-          node.alt='';node.draggable=false;node.style.width=p.image.naturalWidth+'px';node.style.height=p.image.naturalHeight+'px';
+          node.alt='';node.draggable=false;
           next.push({image:p.image,mode:p.mode,node});builds++;
         }
         old.forEach(q=>{q.node.remove();if(g.resident.length<12)g.resident.push(q);});
@@ -55,7 +68,10 @@
         const visible=(!w||!h||options.transform||intersectsViewport(p,w,h))&&(p.alpha??1)>0;
         set(q.node,'display',visible?'':'none');
         if(!visible){culled++;continue;}
-        set(q.node,'transform','translate3d('+p.x.toFixed(3)+'px,'+p.y.toFixed(3)+'px,0) scale('+((p.width/p.image.naturalWidth).toFixed(7))+','+((p.height/p.image.naturalHeight).toFixed(7))+')');
+        const layout=planeLayout(p,bounded);
+        set(q.node,'width',layout.width+'px');set(q.node,'height',layout.height+'px');
+        if(bounded&&p.layoutWidth){boundedFrames++;maxCinemaLayoutArea=Math.max(maxCinemaLayoutArea,layout.width*layout.height);maxCinemaSourceArea=Math.max(maxCinemaSourceArea,p.image.naturalWidth*p.image.naturalHeight);}
+        set(q.node,'transform','translate3d('+p.x.toFixed(3)+'px,'+p.y.toFixed(3)+'px,0) scale('+((p.width/layout.width).toFixed(7))+','+((p.height/layout.height).toFixed(7))+')');
         set(q.node,'opacity',String(p.alpha??1));
       }
       set(g.node,'zIndex',String(options.z??0));
@@ -87,7 +103,7 @@
       root.dataset.active=String(used);
     }
     function dispose(){groups.clear();root.remove();}
-    return {beginFrame,draw,warm,endFrame,dispose,resize(width,height){w=width;h=height;},diagnostics:()=>({directPhotoFrames:frames,groupFrames,layerBuilds:builds,reusedPlanes:reused,culledPlanes:culled,warmedGroups:warmed,nativeTransitions:transitions,regionalFrames,activePlanes:[...groups.values()].filter(g=>g.used).reduce((n,g)=>n+g.planes.length,0)})};
+    return {beginFrame,draw,warm,endFrame,dispose,resize(width,height){w=width;h=height;},diagnostics:()=>({photoLayout:bounded?'projected':'natural',boundedFrames,maxCinemaLayoutArea,maxCinemaSourceArea,directPhotoFrames:frames,groupFrames,layerBuilds:builds,reusedPlanes:reused,culledPlanes:culled,warmedGroups:warmed,nativeTransitions:transitions,regionalFrames,activePlanes:[...groups.values()].filter(g=>g.used).reduce((n,g)=>n+g.planes.length,0)})};
   }
-  global.ZTPhotos={create,zoomPlanes,coversViewport,intersectsViewport};
+  global.ZTPhotos={create,zoomPlanes,coversViewport,intersectsViewport,planeLayout};
 })(window);

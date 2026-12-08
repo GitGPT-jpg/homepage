@@ -21,6 +21,11 @@ jobs:
           ref: 58890a77b73981774d6b1fa702c12cd717c9764e
           persist-credentials: false
           path: baseline
+      - uses: actions/checkout@v4
+        with:
+          ref: 4e5a1d5765a9cdfea7a8cffd9982fe2785f0bc01
+          persist-credentials: false
+          path: previous
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -55,7 +60,7 @@ jobs:
           python3 -c "from PIL import Image; import hashlib; p='assets/atmosphere/hd/beijing-hero-cinema.webp'; assert Image.open(p).size==(5887,3790); assert hashlib.sha256(open(p,'rb').read()).hexdigest()=='fbace0084f093a70f1ddffba9a9e510c2bc0c4697a2f9205942d8513e2fbeb1f'"
       - name: Compare real playback and capture scenes
         working-directory: candidate
-        run: node build/flight-e2e.mjs ../baseline
+        run: node build/flight-e2e.mjs ../baseline ../previous
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -449,12 +449,12 @@
     function cinemaPlane(name,t){
       const source=cinemaFor(name);if(!source)return null;
       const image=source.image,chile=name==='santiago';
-      if(source.hero){const f=templeFrame(w,h,image.naturalWidth,image.naturalHeight,smooth(17.52,21.65,t),px,py);return {image,mode:'temple-hero',...f};}
+      if(source.hero){const f=templeFrame(w,h,image.naturalWidth,image.naturalHeight,smooth(17.52,21.65,t),px,py);const peak=templeFrame(w,h,image.naturalWidth,image.naturalHeight,1);return {image,mode:'temple-hero',layoutWidth:peak.width,...f};}
       const near=chile?smooth(3.3,7.55,t):smooth(17.52,21.65,t),out=chile?smooth(7.55,9.73,t):smooth(21.65,22.41,t);
       const zoom=chile?1.025+.15*near+.19*out:1.025+.105*near-.05*out,scale=Math.max(w/image.naturalWidth,h/image.naturalHeight)*zoom;
       const width=image.naturalWidth*scale,height=image.naturalHeight*scale;
       const focusX=chile?.5+.023*near:.5,focusY=chile?.48:.43;
-      return {image,x:clamp(w*.5-width*focusX-px*w*.012,Math.min(0,w-width),0),y:clamp((h-height)*focusY-py*h*.009,Math.min(0,h-height),0),width,height};
+      return {image,layoutWidth:Math.max(w,h*image.naturalWidth/image.naturalHeight)*(1.025+.15+.19),x:clamp(w*.5-width*focusX-px*w*.012,Math.min(0,w-width),0),y:clamp((h-height)*focusY-py*h*.009,Math.min(0,h-height),0),width,height};
     }
 
     function mistPlanes(t,name){

@@ -27,3 +27,19 @@ test('fully offscreen foreground and regional images can be culled without clipp
   assert(!intersectsViewport({x:5,y:901,width:100,height:80},1440,900));
   assert(intersectsViewport({x:-10000,y:-10000,width:22000,height:22000},1440,900));
 });
+
+test('cinema layout retains original image identity and exact screen mapping without upscaling its layout box',()=>{
+  const image={naturalWidth:5887,naturalHeight:3790},layout=window.ZTPhotos.planeLayout;
+  for(const peak of [1440,2100,8000])for(const width of [peak*.85,peak,peak*1.2]){
+    const p={image,width,height:width*image.naturalHeight/image.naturalWidth,layoutWidth:peak,x:-33,y:20};
+    const q=layout(p);
+    assert(q.width>=p.width);
+    assert(Math.abs(q.height/q.width-image.naturalHeight/image.naturalWidth)<1e-12);
+    for(const u of [0,.25,.5,1])for(const v of [0,.5,1]){
+      assert(Math.abs(p.x+u*q.width*(p.width/q.width)-(p.x+u*p.width))<1e-9);
+      assert(Math.abs(p.y+v*q.height*(p.height/q.height)-(p.y+v*p.height))<1e-9);
+    }
+    assert.equal(p.image,image);assert.equal(layout(p,false).width,5887);
+  }
+  assert.equal(layout({image,width:9999}).width,5887,'regional and non-cinema planes keep original layout');
+});

@@ -234,12 +234,13 @@ async function templeVisual(root,viewport,dpr,name){
         const c=document.querySelector('.flight-caption').getBoundingClientRect(),caption={left:c.left,top:c.top,right:c.right,bottom:c.bottom};
         const overlap=Math.max(0,Math.min(subject.right,caption.right)-Math.max(subject.left,caption.left))*Math.max(0,Math.min(subject.bottom,caption.bottom)-Math.max(subject.top,caption.top));
         const weather=document.querySelector('.flight-beijing-weather:not([hidden])');
-        return {subject,caption,overlap,iw:img.naturalWidth,ih:img.naturalHeight,protected:weather?.dataset.templeProtected,weather:weather?.dataset.weather,gradeHidden:getComputedStyle(weather.querySelector('.flight-weather-grade')).display==='none'};
+        return {subject,caption,overlap,layoutWidth:parseFloat(img.style.width),projectedWidth:a.width,iw:img.naturalWidth,ih:img.naturalHeight,protected:weather?.dataset.templeProtected,weather:weather?.dataset.weather,gradeHidden:getComputedStyle(weather.querySelector('.flight-weather-grade')).display==='none'};
       });
       assert(info.subject.left>=0&&info.subject.right<=viewport.width+.5&&info.subject.top>=0&&info.subject.bottom<=viewport.height+.5,'whole architectural subject is visible');
       assert.equal(info.overlap,0,'title must not overlap roof or facade');
       assert.equal(info.protected,'true');assert.equal(info.weather,'snow');assert(info.gradeHidden,'no opaque weather grade across the temple');
       assert.equal(info.iw,5887);assert.equal(info.ih,3790);
+      assert(info.layoutWidth+.02>=info.projectedWidth,'photo layout must not be upscaled beyond its native-DPR display footprint');
       const shot=await page.screenshot({path:resolve(out,'temple-hero-'+name+'-'+t+'.png')});
       const pixels=await page.evaluate(async({encoded,subject})=>{
         const shot=new Image();shot.src='data:image/png;base64,'+encoded;await shot.decode();
@@ -271,15 +272,17 @@ if(process.env.FLIGHT_TEMPLE_VISUAL==='1'){
   console.log('Temple native-DPR visual checks passed.');
   process.exit(0);
 }
-let baseline=null;
+let baseline=null,previous=null;
 if(process.argv[2]){
   try{baseline=await fullPlayback(process.argv[2],'baseline');}
   catch(e){console.warn('Baseline run failed:',e.message);}
 }
+if(process.argv[3]){previous=await fullPlayback(process.argv[3],'previous');}
 const candidate=await fullPlayback(root,'candidate');
 assert(candidate.internal?.rendering?.pointCloud?.gpuFrames>0,'real browser must execute the accelerated point renderer, not silently fall back');
 assert(candidate.internal.rendering.pointCloud.directPointFrames>0,'GPU points must be presented directly');
 assert(candidate.internal.rendering.photography.directPhotoFrames>0,'native photo compositor must run');
+assert(candidate.internal.rendering.photography.photoLayout==='projected'&&candidate.internal.rendering.photography.boundedFrames>0,'cinema layout optimization must actually run');
 assert(candidate.internal.rendering.photography.nativeTransitions>0,'native masked transition must run');
 assert(candidate.internal.rendering.photography.regionalFrames>0,'native regional maps must run');
 assert(candidate.internal.rendering.coveredGlassFrames>0,'must exercise occlusion-aware glass composition');
@@ -321,6 +324,6 @@ if(process.env.FLIGHT_COMPARE_REGION==='1'){
   writeFileSync(resolve(out,'regional-backend-comparison.json'),JSON.stringify(comparison,null,2));
   console.log('REGIONAL BACKEND A/B',JSON.stringify(comparison));
 }
-writeFileSync(resolve(out,'comparison.json'),JSON.stringify({baseline,candidate},null,2));
+writeFileSync(resolve(out,'comparison.json'),JSON.stringify({baseline,previous,candidate},null,2));
 console.log('Real browser playback, native DPR, scene seeks, captions and skip passed.');
 if(strict)assert(performance.accepted,'Native 60/120 FPS acceptance failed; see performance-gate.json');
