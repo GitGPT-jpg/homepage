@@ -9,7 +9,7 @@ jobs:
   prepare:
     if: github.ref == 'refs/heads/beijing-hero-assets'
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
         with:
@@ -23,6 +23,6 @@ jobs:
       - run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -- assets/atmosphere/hd/beijing-hero-wide.webp assets/atmosphere/hd/beijing-hero-alt.webp
+          git add -- assets/atmosphere/hd/beijing-hero-winter8.webp assets/atmosphere/hd/beijing-hero-winter12.webp assets/atmosphere/hd/beijing-hero-full.webp assets/atmosphere/hd/beijing-hero-portrait.webp
           git commit -m "Stage two verified full-view temple photographs for visual selection"
           git push origin HEAD:refs/heads/beijing-hero-assets
