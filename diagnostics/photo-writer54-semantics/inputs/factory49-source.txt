@@ -1,0 +1,11 @@
+function createStyleWriter(){
+    const state=new WeakMap();let writes=0,reuses=0,avoidedSerializationWrites=0;
+    function set(node,k,v){
+      let entries=state.get(node);if(!entries){entries=new Map();state.set(node,entries);}
+      const actual=node.style[k],last=entries.get(k);
+      if(last&&last.requested===v&&last.serialized===actual){reuses++;if(actual!==v)avoidedSerializationWrites++;return false;}
+      if(actual===v){entries.set(k,{requested:v,serialized:actual});reuses++;return false;}
+      node.style[k]=v;entries.set(k,{requested:v,serialized:node.style[k]});writes++;return true;
+    }
+    return {set,diagnostics:()=>({styleWrites:writes,styleReuses:reuses,avoidedSerializationWrites})};
+  }
