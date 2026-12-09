@@ -64,9 +64,11 @@
     const flakes=[0,1,2].map((_,i)=>{const n=document.createElement('div');n.className='flight-weather-particles';n.setAttribute('aria-hidden','true');root.append(n);return n;});
     const meta=document.createElement('div');meta.className='flight-weather-meta';
     const state=document.createElement('span'),credit=document.createElement('a');
-    credit.target='_blank';credit.rel='noopener noreferrer';meta.append(state,credit);root.append(meta);
+    credit.target='_blank';credit.rel='noopener noreferrer';credit.hidden=true;meta.append(state,credit);root.append(meta);
     before.parentNode.insertBefore(root,before);
-    let weather=classify(cached()),locked=null,alive=true,used=false,mode='',frames=0,requests=0;
+    let weather=classify(cached()),locked=null,alive=true,used=false,mode='',frames=0,requests=0,lastCredit='',lastMeta='';
+    const set=(node,k,v)=>{if(node.style[k]!==v)node.style[k]=v;};
+    const setData=(k,v)=>{if(root.dataset[k]!==v)root.dataset[k]=v;};
     const fetchPromise=currentWeather().then(c=>{if(alive&&c)weather=classify(c);return c;});requests++;
     function beginFrame(){used=false;}
     const sizes=[317,257,401],counts=[13,10,7],speeds=[21,48,89];
@@ -74,8 +76,8 @@
       if(strength<=.002)return;
       used=true;frames++;locked||=weather;
       const p=locked;
-      root.dataset.weather=p.kind;root.dataset.artistic=String(p.artistic);root.dataset.live=String(p.valid);
-      root.style.opacity=String(clamp(strength,0,1));
+      setData('weather',p.kind);setData('artistic',String(p.artistic));setData('live',String(p.valid));
+      set(root,'opacity',clamp(strength,0,1).toFixed(3));
       if(mode!==p.kind){
         mode=p.kind;
         for(let i=0;i<3;i++){
@@ -84,17 +86,18 @@
           flakes[i].style.left=flakes[i].style.top=-sizes[i]+'px';
         }
         grade.style.opacity=String(p.kind==='snow'?.25+p.cloud*.16:p.kind==='rain'?.24:p.cloud*.10);
-        state.textContent=(p.valid?'北京 '+p.condition+' · '+p.temperature+'°C':'北京天气暂不可用')+(p.artistic?' · 冬季意境飘雪':'')+(p.valid?' · Open-Meteo':'');
-      }
-      if(photo){credit.hidden=false;credit.textContent=photo.credit;credit.href=photo.source;}
-      else{credit.hidden=true;credit.removeAttribute('href');}
+              }
+      const label=(p.valid?'北京 '+p.condition+' · '+p.temperature+'°C':'北京天气暂不可用')+(p.artistic?' · 冬季意境飘雪':'')+(p.valid?' · Open-Meteo':'');
+      if(label!==lastMeta){lastMeta=label;state.textContent=label;}
+      const creditKey=photo?photo.source+'|'+photo.credit:'';
+      if(creditKey!==lastCredit){lastCredit=creditKey;credit.hidden=!photo;if(photo){credit.textContent=photo.credit;credit.href=photo.source;}else credit.removeAttribute('href');}
       if(p.kind==='clear')return;
       const elapsed=t-17.52;
       for(let i=0;i<3;i++){
         const size=sizes[i],speed=speeds[i]*(p.kind==='rain'?4:1),drift=(p.direction*p.wind+(i-1)*4)*(1+i*.36);
         const wrap=v=>((v%size)+size)%size;
-        flakes[i].style.transform='translate3d('+wrap(elapsed*drift+Math.sin(elapsed*.8+i)*7).toFixed(2)+'px,'+wrap(elapsed*speed).toFixed(2)+'px,0)';
-        flakes[i].style.opacity=String(p.intensity*[.55,.8,.64][i]);
+        set(flakes[i],'transform','translate3d('+wrap(elapsed*drift+Math.sin(elapsed*.8+i)*7).toFixed(2)+'px,'+wrap(elapsed*speed).toFixed(2)+'px,0)');
+        set(flakes[i],'opacity',String(p.intensity*[.55,.8,.64][i]));
       }
     }
     function endFrame(){if(root.hidden===used)root.hidden=!used;}

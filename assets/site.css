@@ -554,3 +554,8 @@ html.is-opening .opening{background-size:100% 100%;background-position:center;ba
 .flight-weather-meta a{display:block;color:inherit;pointer-events:auto;text-decoration:none;font-size:.86em;opacity:.84}
 .flight-weather-meta a[hidden]{display:none}
 @media(max-width:600px){.flight-weather-meta{top:max(14px,env(safe-area-inset-top));right:14px;max-width:85vw}}
+
+/* Flight 24: a protected architectural axis, not a cropped monument detail. */
+.flight-photo-group[data-key="beijing"],.flight-photo-group[data-key="beijing-tall"]{background:#253442}
+.flight-weather-grade{background:linear-gradient(155deg,#b6cfdf35 0%,transparent 48%,#15263859 100%),radial-gradient(ellipse at 50% 39%,transparent 53%,#18273942 100%)}
+@media(min-width:601px){.flight-caption[data-scene="beijing"]{left:max(5vw,26px);bottom:max(12%,86px)}.flight-caption[data-scene="beijing"] strong.flight-brush-title{font-size:clamp(62px,8vw,132px)}.flight-caption[data-scene="beijing"] strong.flight-yuwei-title{max-width:min(31vw,440px)}}

@@ -25,7 +25,7 @@
     function group(key){
       if(groups.has(key))return groups.get(key);
       const node=document.createElement('div');
-      node.className='flight-photo-group';node.dataset.active='false';node.style.visibility='hidden';
+      node.className='flight-photo-group';node.dataset.key=key;node.dataset.active='false';node.style.visibility='hidden';
       root.appendChild(node);
       const g={node,planes:[],resident:[],used:false};groups.set(key,g);return g;
     }
@@ -83,7 +83,7 @@
         if(g.node.dataset.active!==active){g.node.dataset.active=active;set(g.node,'visibility',g.used?'visible':'hidden');}
       }
       if(used)frames++;
-      root.dataset.active=String(used);
+      if(root.dataset.active!==String(used))root.dataset.active=String(used);
     }
     function dispose(){groups.clear();root.remove();}
     return {beginFrame,draw,warm,endFrame,dispose,resize(width,height){w=width;h=height;},diagnostics:()=>({directPhotoFrames:frames,groupFrames,layerBuilds:builds,reusedPlanes:reused,culledPlanes:culled,warmedGroups:warmed,nativeTransitions:transitions,regionalFrames,activePlanes:[...groups.values()].filter(g=>g.used).reduce((n,g)=>n+g.planes.length,0)})};

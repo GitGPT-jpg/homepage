@@ -326,7 +326,7 @@ void main(){
       const big=maximum>=8192;
       // Choose the final surface BEFORE playback. Never replace a live 8K texture
       // with a 16K upload mid-shot: decoding, allocation and mipmaps can all stall.
-      const ultra=big && logicalWidth>=1000 && Math.max(canvas.width,canvas.height)>=2048 && maximum>=16384 &&
+      const ultra=options.ultra!==false && big && logicalWidth>=1000 && Math.max(canvas.width,canvas.height)>=2048 && maximum>=16384 &&
         (navigator.deviceMemory||8)>=8 && !navigator.connection?.saveData;
       const day=big?'assets/atmosphere/hd/earth-day-8192.webp':'assets/earth-day-4096.webp';
       const cloud=big?'assets/atmosphere/hd/earth-clouds-8192.webp':'assets/earth-clouds-4096.webp';

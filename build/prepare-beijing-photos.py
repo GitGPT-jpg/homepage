@@ -26,3 +26,24 @@ for file,url,digest,size in SOURCES:
         assert im.size==size
         im.save(dest,format="WEBP",quality=94,method=6,icc_profile=im.info.get("icc_profile"))
     print("verified",file,size,dest.stat().st_size,hashlib.sha256(dest.read_bytes()).hexdigest())
+
+# A real February panorama, with the historic central axis retained.
+# Crop the outermost side wings to fit 16:9 / 21:9 without a 60 MiB decode.
+PANORAMA_URL="https://upload.wikimedia.org/wikipedia/commons/2/23/Hall_of_Prayer_for_Good_Harvests.JPG"
+PANORAMA_SHA1="b060efaa424e9d71a396fd2c573971fe44be971c"
+PANORAMA_SIZE=(8192,1856)
+PANORAMA_CROP=(1220,0,6260,1856)
+dest=base/"beijing-panorama-cinema.webp"
+if dest.exists():
+    with Image.open(dest) as im: assert im.size==(5040,1856)
+    print("existing panorama",dest)
+else:
+    req=urllib.request.Request(PANORAMA_URL,headers={"User-Agent":"GitGPT-homepage/1.0 (personal noncommercial website; https://github.com/GitGPT-jpg/homepage)"})
+    with urllib.request.urlopen(req,timeout=45) as response:
+        raw=response.read(20*1024*1024+1)
+    assert hashlib.sha1(raw).hexdigest()==PANORAMA_SHA1, "Panorama source checksum changed"
+    with Image.open(io.BytesIO(raw)) as im:
+        im=ImageOps.exif_transpose(im).convert("RGB")
+        assert im.size==PANORAMA_SIZE
+        im.crop(PANORAMA_CROP).save(dest,format="WEBP",quality=92,method=6,icc_profile=im.info.get("icc_profile"))
+    print("verified panorama",dest.stat().st_size,hashlib.sha256(dest.read_bytes()).hexdigest())
