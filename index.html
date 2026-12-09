@@ -9,14 +9,28 @@
 <meta property="og:title" content="江尘 · 一束光，从智利到北京">
 <meta property="og:description" content="我做面向真实工程任务的智能体。点开光束的两端，看我在智利和北京做的事。">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2304070d'/%3E%3Cpath d='M25 24C23 11 15 7 7 11' fill='none' stroke='%23e9eff8' stroke-width='1.6'/%3E%3Ccircle cx='25' cy='24' r='3.2' fill='%23ffb347'/%3E%3Ccircle cx='7' cy='11' r='3.2' fill='%235fe1ff'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="assets/flight-brush.css?v=flight24">
-<link rel="stylesheet" href="assets/site.css?v=flight24">
+<link rel="stylesheet" href="assets/flight-brush.css?v=cinematic-reconcile53">
+<link rel="stylesheet" href="assets/site.css?v=cinematic-reconcile53">
 <script>
 (function (d) {
   // 够宽够高就整屏铺地图；否则地图在上、内容在下
   window.ZT_MODE = function () { var w = innerWidth, h = innerHeight; return w >= 900 && h >= 560 && w / h >= 1.15 ? 'wide' : 'stack'; };
   d.className = 'js';
   d.dataset.mode = window.ZT_MODE();
+  // Keep the wide layout's soon-hidden glass card out of the initial raster queue.
+  // The actual opening, controls and watchdog keep their owner.
+  // Parsing errors or a stalled script request must not leave content hidden.
+  if (d.dataset.mode === 'wide' && !/(?:[?&])openingPrepaint=0(?:&|$)/.test(location.search) &&
+      !matchMedia('(prefers-reduced-motion: reduce)').matches && !location.hash && !document.hidden) {
+    d.classList.add('opening-prepaint');
+    var prepaintFallback = setTimeout(function () {
+      d.classList.remove('opening-prepaint');
+    }, 4000);
+    document.addEventListener('DOMContentLoaded', function () {
+      clearTimeout(prepaintFallback);
+      d.classList.remove('opening-prepaint');
+    }, {once:true});
+  }
 })(document.documentElement);
 </script>
 </head>
@@ -179,13 +193,13 @@
 
 <footer class="foot" id="foot">
   <p class="route"><a href="#chile">智利</a><i aria-hidden="true">→</i><a href="#beijing">北京</a></p>
-  <p class="meta"><span id="beam-meta">圣地亚哥 → 北京 · 大圆航线</span><span>地图的明暗是此刻的昼夜</span><a class="replay-flight" href="?opening=24">重看开场</a><a href="https://github.com/GitGPT-jpg/homepage/blob/main/assets/atmosphere/CREDITS.md">影像来源</a></p>
+  <p class="meta"><span id="beam-meta">圣地亚哥 → 北京 · 大圆航线</span><span>地图的明暗是此刻的昼夜</span><a class="replay-flight" href="?opening=53">重看开场</a><a href="https://github.com/GitGPT-jpg/homepage/blob/main/assets/atmosphere/CREDITS.md">影像来源</a></p>
 </footer>
 
 <!-- 同一条时间轴控制镜头、景深分层和光线。项目深链接直接进入正文。 -->
 <div class="opening" id="opening" role="dialog" aria-modal="true" aria-label="一束光，从智利到北京">
   <canvas class="flight-stage" aria-hidden="true"></canvas>
-  <div class="flight-caption" aria-hidden="true"><strong class="flight-brush-title"></strong><small></small></div>
+  <div class="flight-caption" aria-hidden="true"><strong class="flight-brush-title"></strong><small></small><span class="flight-panorama-note"><span>天坛 · 祈年殿</span><span>山海共此一束光</span></span></div>
   <span class="flight-status" role="status" aria-live="polite"></span>
   <div class="flight-controls" aria-label="开场播放控制">
     <button type="button" id="flight-pause" class="flight-pause" aria-label="暂停播放" title="暂停播放（空格）"><span aria-hidden="true"></span></button>
@@ -197,18 +211,18 @@
 <script src="assets/core.js?v=dive3"></script>
 <script src="assets/land.js?v=flight7"></script>
 <script src="assets/coastlines.js?v=flight7"></script>
-<script src="assets/map.js?v=flight24"></script>
+<script src="assets/map.js?v=cinematic-reconcile53"></script>
 <script src="assets/app.js?v=dive3"></script>
-<script src="assets/atmosphere/gpu-ready.js?v=flight24"></script>
-<script src="assets/atmosphere/gpu-timer.js?v=flight24"></script>
-<script src="assets/atmosphere/orbit.js?v=flight24"></script>
-<script src="assets/atmosphere/points.js?v=flight24"></script>
-<script src="assets/atmosphere/unfold.js?v=flight24"></script>
-<script src="assets/atmosphere/photos.js?v=flight24"></script>
-<script src="assets/atmosphere/beijing-weather.js?v=flight24"></script>
-<script src="assets/atmosphere/render.js?v=flight24"></script>
-<script src="assets/atmosphere/titles.js?v=flight24"></script>
-<script src="assets/atmosphere/perf-gate.js?v=flight24"></script>
-<script src="assets/opening.js?v=flight24"></script>
+<script src="assets/atmosphere/gpu-ready.js?v=cinematic-reconcile53"></script>
+<script src="assets/atmosphere/gpu-timer.js?v=cinematic-reconcile53"></script>
+<script src="assets/atmosphere/orbit.js?v=cinematic-reconcile53"></script>
+<script src="assets/atmosphere/points.js?v=cinematic-reconcile53"></script>
+<script src="assets/atmosphere/unfold.js?v=cinematic-reconcile53"></script>
+<script src="assets/atmosphere/photos.js?v=cinematic-reconcile53"></script>
+<script src="assets/atmosphere/beijing-weather.js?v=cinematic-reconcile53"></script>
+<script src="assets/atmosphere/render.js?v=cinematic-reconcile53"></script>
+<script src="assets/atmosphere/titles.js?v=cinematic-reconcile53"></script>
+<script src="assets/atmosphere/perf-gate.js?v=cinematic-reconcile53"></script>
+<script src="assets/opening.js?v=cinematic-reconcile53"></script>
 </body>
 </html>

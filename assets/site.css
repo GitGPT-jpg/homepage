@@ -455,6 +455,8 @@ html.is-opening .top,html.is-opening .foot{opacity:0}
 html.is-opening.settled .top,html.is-opening.settled .foot{opacity:1}
 html.is-opening .intro{opacity:0;transform:translateY(14px);visibility:hidden}
 html.is-opening.settled .intro{opacity:1;transform:none;visibility:visible}
+html[data-mode=wide].opening-prepaint:not(.ready):not(.settled) #map-fx{opacity:0}
+html[data-mode=wide].opening-prepaint:not(.ready):not(.settled) .intro{opacity:0;transform:translateY(14px);visibility:hidden}
 html.is-opening .top,html.is-opening .foot,html.ready .top,html.ready .foot{transition:opacity .7s ease}
 html.is-opening .intro,html.ready .intro{transition:opacity .85s ease .35s,transform .85s ease .35s,visibility 0s .35s}
 html.ready .top,html.ready .foot{opacity:1}
@@ -546,8 +548,8 @@ html.is-opening .opening{background-size:100% 100%;background-position:center;ba
 @media(max-width:600px){.flight-yuwei-art{max-width:84vw}}
 
 /* Weather is a separate compositor layer, not a blur over the native photograph. */
-.flight-beijing-weather{position:absolute;inset:0;overflow:hidden;pointer-events:none;contain:layout paint style;isolation:isolate;will-change:opacity}
-.flight-beijing-weather[hidden]{display:none}
+.flight-city-weather{position:absolute;inset:0;overflow:hidden;pointer-events:none;contain:layout paint style;isolation:isolate;will-change:opacity}
+.flight-city-weather[hidden]{display:none}
 .flight-weather-grade{position:absolute;inset:0;background:linear-gradient(155deg,#a4c4e252,transparent 58%,#102b4c80),radial-gradient(ellipse at 52% 38%,transparent 44%,#08152568 100%);pointer-events:none}
 .flight-weather-particles{position:absolute;inset:0;pointer-events:none;background-repeat:repeat;will-change:transform,opacity}
 .flight-weather-meta{position:absolute;top:max(18px,4vh);right:max(18px,4vw);color:#e5eaf0;text-align:right;font:500 clamp(10px,.82vw,13px)/1.65 system-ui,sans-serif;letter-spacing:.045em;text-shadow:0 1px 5px #050a14,0 2px 10px #050a14}
@@ -555,7 +557,46 @@ html.is-opening .opening{background-size:100% 100%;background-position:center;ba
 .flight-weather-meta a[hidden]{display:none}
 @media(max-width:600px){.flight-weather-meta{top:max(14px,env(safe-area-inset-top));right:14px;max-width:85vw}}
 
-/* Flight 24: a protected architectural axis, not a cropped monument detail. */
-.flight-photo-group[data-key="beijing"],.flight-photo-group[data-key="beijing-tall"]{background:#253442}
-.flight-weather-grade{background:linear-gradient(155deg,#b6cfdf35 0%,transparent 48%,#15263859 100%),radial-gradient(ellipse at 50% 39%,transparent 53%,#18273942 100%)}
-@media(min-width:601px){.flight-caption[data-scene="beijing"]{left:max(5vw,26px);bottom:max(12%,86px)}.flight-caption[data-scene="beijing"] strong.flight-brush-title{font-size:clamp(62px,8vw,132px)}.flight-caption[data-scene="beijing"] strong.flight-yuwei-title{max-width:min(31vw,440px)}}
+/* Two hemispheres, one restrained cinematic light language. Static gradient
+   textures are moved by the compositor instead of recalculated per pixel. */
+.flight-santiago-weather .flight-weather-grade{background:linear-gradient(160deg,#f8c97e42,transparent 46%,#19292c40),radial-gradient(ellipse at 50% 43%,transparent 42%,#1a201b72 100%)}
+.flight-santiago-weather[data-day=false] .flight-weather-grade{background:linear-gradient(180deg,#0d233baf,#182b4080 46%,#0915239a)}
+.flight-santiago-weather[data-weather=rain] .flight-weather-grade{background:linear-gradient(180deg,#7792a68a,transparent 65%,#172c4260)}
+.flight-city-light{position:absolute;left:0;top:0;width:clamp(120px,32vw,430px);aspect-ratio:1;background:radial-gradient(circle,#fff5cfb0 0%,#ffc56a65 3%,#ffc16b2c 17%,#f6bd6810 37%,transparent 70%);will-change:transform,opacity;mix-blend-mode:screen;pointer-events:none;opacity:0}
+.flight-beijing-weather .flight-city-light{width:clamp(110px,26vw,340px);background:radial-gradient(circle,#fff5c8bd 0%,#ffc4647d 4%,#ffbb5a33 18%,#d9913612 36%,transparent 70%)}
+.flight-city-sweep{position:absolute;inset:-15% -15%;background:linear-gradient(115deg,transparent 29%,#ffd58b0b 39%,#ffe7aa57 48%,#ffdc9b22 53%,transparent 68%);will-change:transform,opacity;mix-blend-mode:screen;pointer-events:none;opacity:0}
+.flight-beijing-weather .flight-city-sweep{background:linear-gradient(78deg,transparent 32%,#fcd39409 42%,#ffd9a237 49%,#ffe3b40d 55%,transparent 68%)}
+
+/* Beijing: the architectural hero owns the frame. Never lay the title, a
+   dark grade, or a broad light sweep across the photographed temple. */
+.flight-photo-group[data-temple-matte="true"]{background:linear-gradient(180deg,#edf1f3,#e6e5df 55%,#b8b3a9)}
+.opening[data-beijing-hero="true"] .flight-caption[data-scene="beijing"]{left:max(5.2vw,20px);top:29%;bottom:auto;max-width:30vw;color:#233747;text-shadow:none}
+.opening[data-beijing-hero="true"] .flight-caption[data-scene="beijing"]::before{background:linear-gradient(90deg,#987345,#9d856746);height:2px}
+.opening[data-beijing-hero="true"] .flight-caption[data-scene="beijing"] strong.flight-brush-title{font-size:clamp(42px,min(7.4vw,12vh),112px);max-width:30vw;color:#243849}
+.opening[data-beijing-hero="true"] .flight-caption[data-scene="beijing"] .flight-yuwei-art{max-width:30vw;filter:brightness(.19) sepia(.16) drop-shadow(0 1px 1px #fff7)}
+.opening[data-beijing-hero="true"] .flight-caption[data-scene="beijing"] small{color:#273d50;max-width:30vw;text-shadow:0 1px 1px #fff8}
+.flight-beijing-weather[data-temple-protected="true"] .flight-weather-meta{color:#243849;text-shadow:0 1px 1px #fff9}
+.flight-beijing-weather[data-temple-protected="true"] .flight-weather-grade{display:none}
+@media(max-aspect-ratio:6/5){
+  .opening[data-beijing-hero="true"] .flight-caption[data-scene="beijing"]{left:6vw;top:clamp(48px,8.1vh,84px);max-width:88vw;bottom:auto}
+  .opening[data-beijing-hero="true"] .flight-caption[data-scene="beijing"] strong.flight-brush-title{font-size:clamp(38px,min(13vw,8.3vh),74px);max-width:85vw}
+  .opening[data-beijing-hero="true"] .flight-caption[data-scene="beijing"] .flight-yuwei-art{max-width:85vw}
+  .opening[data-beijing-hero="true"] .flight-caption[data-scene="beijing"] small{max-width:86vw;padding-top:8px}
+}
+
+/* Beijing: ink-and-light panorama. Keep the entire native photograph,
+   make its surrounding negative space intentional, and never grade the roof. */
+.flight-photo-group[data-temple-panorama="true"]{background:linear-gradient(180deg,#eef5f7,#eae6dd 48%,#cfc0ab 80%,#b8aa98)}
+.flight-panorama-note{display:none}
+.opening[data-beijing-panorama="true"] .flight-caption[data-scene="beijing"]{left:6vw;top:16%;max-width:26vw;--panorama-caption-top:16vh}
+.opening[data-beijing-panorama="true"] .flight-caption[data-scene="beijing"] strong.flight-brush-title,.opening[data-beijing-panorama="true"] .flight-caption[data-scene="beijing"] .flight-yuwei-art,.opening[data-beijing-panorama="true"] .flight-caption[data-scene="beijing"] small{max-width:26vw}
+.opening[data-beijing-panorama="true"] .flight-caption[data-scene="beijing"]::before{background:linear-gradient(90deg,#9a533b,#b79c7540);width:clamp(32px,4vw,72px);height:1px}
+.opening[data-beijing-panorama="true"] .flight-caption[data-scene="beijing"] .flight-panorama-note{display:block;width:max-content;max-width:100%;margin-top:clamp(12px,1.6vh,22px);padding-left:10px;border-left:2px solid #aa5140;color:#695547;font:400 clamp(13px,1.15vw,19px)/1.65 "Songti SC","Noto Serif CJK SC",serif;letter-spacing:.12em;text-shadow:0 1px 1px #fff9}
+.flight-panorama-note span{display:block}
+.flight-panorama-note span+span{color:#877766;font-size:.84em;letter-spacing:.13em}
+@media(max-aspect-ratio:6/5){
+  .flight-photo-group[data-temple-panorama="true"]{background:linear-gradient(180deg,#dbe8ef,#f2f7f8 31%,#d4c8b8 58%,#e7d8bf)}
+  .opening[data-beijing-panorama="true"] .flight-caption[data-scene="beijing"]{--panorama-caption-top:min(15vh,max(48px,calc(var(--temple-panorama-top,31vh) - 145px)));top:var(--panorama-caption-top);left:6vw;max-width:88vw}
+  .opening[data-beijing-panorama="true"] .flight-caption[data-scene="beijing"] strong.flight-brush-title,.opening[data-beijing-panorama="true"] .flight-caption[data-scene="beijing"] .flight-yuwei-art,.opening[data-beijing-panorama="true"] .flight-caption[data-scene="beijing"] small{max-width:85vw}
+  .opening[data-beijing-panorama="true"] .flight-caption[data-scene="beijing"] .flight-panorama-note{position:absolute;left:0;top:calc(var(--temple-panorama-bottom,62vh) + clamp(12px,2vh,20px) - var(--panorama-caption-top));margin-top:0;max-width:84vw;font-size:clamp(12px,1.85vh,17px)}
+}

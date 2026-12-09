@@ -1,7 +1,7 @@
 name: Cinematic flight regression
 on:
   push:
-    branches: [cinematic-performance, cinematic-gpu, cinematic-flight13, cinematic-flight14]
+    branches: [cinematic-performance, cinematic-gpu, cinematic-flight13, cinematic-flight14, visual-beijing-panorama48, cinematic-reconcile53]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -18,9 +18,14 @@ jobs:
           path: candidate
       - uses: actions/checkout@v4
         with:
-          ref: cd7f0e7e83d703bdae2a2e6cc04da80aeea4dec6
+          ref: 99be7266d6e8b814b43f40b27afd53c8a4e8e985
           persist-credentials: false
           path: baseline
+      - uses: actions/checkout@v4
+        with:
+          ref: 882345e24d5762ff4d5ac8c63aa3e15fc85c97f2
+          persist-credentials: false
+          path: previous
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -51,9 +56,11 @@ jobs:
         run: |
           python3 -m pip install --break-system-packages 'Pillow==11.3.0'
           python3 build/prepare-beijing-photos.py
+          python3 build/prepare-santiago-photo.py
+          python3 -c "from PIL import Image; import hashlib; p='assets/atmosphere/hd/beijing-hero-cinema.webp'; assert Image.open(p).size==(5887,3790); assert hashlib.sha256(open(p,'rb').read()).hexdigest()=='fbace0084f093a70f1ddffba9a9e510c2bc0c4697a2f9205942d8513e2fbeb1f'"
       - name: Compare real playback and capture scenes
         working-directory: candidate
-        run: node build/flight-e2e.mjs ../baseline
+        run: node build/flight-e2e.mjs ../baseline ../previous
       - uses: actions/upload-artifact@v4
         if: always()
         with:

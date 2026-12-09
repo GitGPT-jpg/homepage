@@ -1,0 +1,46 @@
+name: Beijing panorama and original native-DPR visual acceptance
+on:
+  push:
+    branches: [visual-beijing-panorama48, cinematic-reconcile53]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  temple:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install existing browser runtime
+        run: |
+          npm install --no-save --package-lock=false playwright@1.55.0
+          npx playwright install --with-deps chromium
+      - name: Original photo SHA and source dimensions
+        run: |
+          python3 -m pip install --break-system-packages 'Pillow==11.3.0'
+          python3 build/prepare-beijing-photos.py
+          python3 -c "from PIL import Image; import hashlib; p='assets/atmosphere/hd/beijing-hero-cinema.webp'; assert Image.open(p).size==(5887,3790); assert hashlib.sha256(open(p,'rb').read()).hexdigest()=='fbace0084f093a70f1ddffba9a9e510c2bc0c4697a2f9205942d8513e2fbeb1f'"
+      - name: Panorama native DPR, original subject and environment pixel gates
+        env:
+          FLIGHT_TEMPLE_VISUAL: '1'
+        run: node build/flight-e2e.mjs
+      - name: Preserve original hero opt-out and all original visual gates
+        if: always()
+        env:
+          FLIGHT_TEMPLE_VISUAL: '1'
+          FLIGHT_TEMPLE_LEGACY: '1'
+          FLIGHT_ARTIFACT_DIR: flight-legacy-artifacts
+        run: node build/flight-e2e.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: beijing-panorama-and-original-visual
+          path: |
+            flight-artifacts
+            flight-legacy-artifacts
+          if-no-files-found: ignore

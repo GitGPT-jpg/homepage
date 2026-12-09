@@ -29,10 +29,48 @@ const mix = (a, b, t) => Math.round(lerp(a[0], b[0], t)) + ',' + Math.round(lerp
 const beamRgb = t => (t < .5 ? mix(WARM, WHITE, t * 2) : mix(WHITE, COOL, t * 2 - 1));   // 暖色出发，冷色到达
 const LEVELS = 10, DAY = .82, NIGHT = .4;
 
+// Shared geographic base. These are the original 1280x720
+// overview parameters, not a target count or a decimation rule. Every accepted
+// original sample survives; viewport size and DPR never enter this sampler.
+const CANONICAL = Object.freeze({width:1280,height:720,pitch:4.6,
+  k:Math.min(720/VIEW.h,1280/VIEW.minW),mid:VIEW.x});
+function canonicalGeography(land) {
+  const sp=CANONICAL.pitch/CANONICAL.k,rowH=sp*.8660254;
+  const wx=[],wy=[],longitude=[],sinLat=[],cosLat=[],coverage=[],radius=[],chile=[],row=[],column=[];
+  for(let j=Math.floor(geo.millerY(-60)/rowH),last=Math.ceil(geo.millerY(84)/rowH);j<=last;j++) {
+    const y=j*rowH,lat=geo.millerLat(y);
+    if(lat>=land.latTop||lat<=land.latBottom)continue;
+    const off=(j&1)?sp/2:0,dLat=sp*.866*Math.cos(.8*lat*D2R);
+    for(let i=Math.ceil((CANONICAL.mid-180-off)/sp),end=Math.floor((CANONICAL.mid+180-off)/sp);i<=end;i++) {
+      const x=i*sp+off,cov=land.cover(x,lat,sp,dLat);
+      if(cov<.22)continue;
+      const isChile=land.isChile(x,lat);
+      wx.push(x);wy.push(y);longitude.push(x);sinLat.push(Math.sin(lat*D2R));cosLat.push(Math.cos(lat*D2R));
+      coverage.push(cov);radius.push(CANONICAL.pitch*.225*(.62+.38*cov)*(isChile?1.14:1));
+      chile.push(Number(isChile));row.push(j);column.push(i);
+    }
+  }
+  const data={n:wx.length,step:sp,wx:Float32Array.from(wx),wy:Float32Array.from(wy),
+    longitude:Float64Array.from(longitude),sinLat:Float64Array.from(sinLat),cosLat:Float64Array.from(cosLat),
+    coverage:Float64Array.from(coverage),radius:Float32Array.from(radius),chile:Uint8Array.from(chile),
+    row:Int32Array.from(row),column:Int32Array.from(column)};
+  // Cheap runtime identity telemetry; tests additionally lock SHA-256 over all
+  // original Float32 coordinates and compare every original sample in order.
+  let hash=2166136261;
+  for(const field of [data.wx,data.wy])for(const byte of new Uint8Array(field.buffer))hash=Math.imul(hash^byte,16777619)>>>0;
+  data.geographyHash='fnv1a32:'+hash.toString(16).padStart(8,'0');
+  return data;
+}
+
 function create(o) {
   const stage = o.stage, base = o.base, fx = o.fx, land = o.land, L = o.labels;
   const bc = base.getContext('2d'), fc = fx.getContext('2d');
   const still = () => !!o.reduced();
+  // Keep the full original geographic set on every device. The old viewport
+  // sampler is available only as an explicit diagnostic comparison.
+  const canonicalEnabled=!/(?:[?&])canonicalPoints=0(?:&|$)/.test(G.location?.search||'');
+  const dotKeys=['x','y','r','wx','wy','a'];
+  if(canonicalEnabled)dotKeys.push('mapAlpha','mapWarm','id','level');
   let W = 1, H = 1, dpr = 1, k0 = 1, pitch = 7, wide = true;
   let cam = {x: VIEW.x, y: VIEW.y, k: 1, ax: 0, ay: 0};      // 世界点 (x, y) 落在屏幕 (ax, ay)，k 是每度多少像素
   let view = 'overview', fly = null, inset = {right: 0, bottom: 0};
@@ -41,6 +79,11 @@ function create(o) {
   let beam = null, lit = [], chile = [], pulses = [], bursts = [], nextPulse = 0, reveal = 0;
   let hold = 0, spots = {chile: CHIPS.chile, beijing: CHIPS.beijing};
   let dots = {n: 0, x: new Float32Array(4096), y: new Float32Array(4096), r: new Float32Array(4096), wx: new Float32Array(4096), wy: new Float32Array(4096), a: new Float32Array(4096)};
+  if(canonicalEnabled)for(const k of dotKeys)if(!dots[k])dots[k]=new Float32Array(4096);
+  let canonical=null,canonicalFrame=null,canonicalEpoch=null,canonicalBuildMs=0,canonicalVisible=0,extraVisible=0;
+  let pointRevision=0,measuredRect=null;
+  const pointListeners=new Set();
+  function pointChanged(){if(canonicalEnabled){pointRevision++;for(const notify of pointListeners)notify();}}
   let opening = true, chileLit = 0, litT0 = 0, revealed = false;   // 开场：opening.js 调用 begin() 之前，智利保持蓝色、光束憋着不发
 
   const sx = x => (x - cam.x) * cam.k + cam.ax, sy = y => (cam.y - y) * cam.k + cam.ay;
@@ -56,7 +99,8 @@ function create(o) {
   function measure() {
     const r = stage.getBoundingClientRect();
     W = Math.max(1, Math.round(r.width)); H = Math.max(1, Math.round(r.height));
-    dpr = Math.min(G.devicePixelRatio || 1, 3, Math.sqrt(16777216 / (W * H)));
+    if(canonicalEnabled)measuredRect={left:r.left,top:r.top,width:W,height:H};
+    dpr = Number.isFinite(G.devicePixelRatio) && G.devicePixelRatio > 0 ? G.devicePixelRatio : 1;
     wide = !!o.wide();
     k0 = Math.min(H / VIEW.h, W / VIEW.minW);
     pitch = wide ? clamp(H / 162, 4.6, 7) : clamp(W / 108, 3.6, 5);
@@ -66,6 +110,9 @@ function create(o) {
     const left = W / 2 + (55 - target('overview').x) * k0;
     const bottom = H / 2 - (VIEW.y - geo.millerY(-50)) * k0;
     if (o.onLayout) o.onLayout({wide, k0, left, bottom, width: Math.max(80 * k0, 330)});
+    // app.js measures in a deferred resize RAF, after opening.js may already
+    // have invalidated and drawn. Notify only after this snapshot is complete.
+    pointChanged();
   }
 
   /* ---------- 底层：经纬网 + 点阵陆地 ---------- */
@@ -90,8 +137,9 @@ function create(o) {
   }
 
   function push(px, py, r, wx, wy, a) {
-    if (dots.n === dots.x.length) for (const k of ['x', 'y', 'r', 'wx', 'wy', 'a']) { const a = new Float32Array(dots.n * 2); a.set(dots[k]); dots[k] = a; }
+    if (dots.n === dots.x.length) for (const k of dotKeys) { const a = new Float32Array(dots.n * 2); a.set(dots[k]); dots[k] = a; }
     dots.x[dots.n] = px; dots.y[dots.n] = py; dots.r[dots.n] = r; dots.wx[dots.n] = wx; dots.wy[dots.n] = wy; dots.a[dots.n] = a; dots.n++;
+    return dots.n-1;
   }
   // 扫一级三角点阵。onlyNew：只画这一级比上一级多出来的点（它们随着镜头拉近渐渐显现）。
   function scan(paths, sp, onlyNew, a, sunNow, wholeWorld=false) {
@@ -137,7 +185,78 @@ function create(o) {
     c.lineWidth=.8;c.strokeStyle='rgba('+mix([137,177,215],WARM,chileLit)+','+(.32+.4*chileLit)+')';c.beginPath();
     data.chile.forEach(projectLine);c.stroke();
   }
+  function drawCanonicalBase() {
+    if(!canonical) {
+      const start=performance.now();canonical=canonicalGeography(land);canonicalBuildMs=performance.now()-start;
+      canonicalFrame={n:canonical.n};
+      for(const key of dotKeys)canonicalFrame[key]=new Float32Array(canonical.n);
+      canonicalFrame.wx.set(canonical.wx);canonicalFrame.wy.set(canonical.wy);
+      for(let i=0;i<canonical.n;i++)canonicalFrame.id[i]=i;
+    }
+    // The film and the prepared live map share one light epoch. Keep it through
+    // the existing closing fade; live minute updates resume with Chile's reveal.
+    const now=Date.now(),holdEpoch=opening||(litT0&&chileLit===0);
+    if(canonicalEpoch===null||(!holdEpoch&&Math.floor(now/60000)!==Math.floor(canonicalEpoch/60000)))canonicalEpoch=now;
+    const sunNow=geo.sun(canonicalEpoch),sinS=Math.sin(sunNow.lat*D2R),cosS=Math.cos(sunNow.lat*D2R);
+    const paths=Array.from({length:LEVELS*2},()=>new Path2D());
+    const inks=Array.from({length:LEVELS*2},(_,i)=>{
+      const warm=i>=LEVELS,level=i%LEVELS/(LEVELS-1);
+      return {warm:Number(warm),alpha:Math.fround(Number((warm?(.25+.75*level)*chileLit:level*DAY).toFixed(3)))};
+    });
+    const c=bc;c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,W,H);graticule(c);coasts(c);
+    dots.n=0;chile=[];canonicalVisible=0;extraVisible=0;
+    // At overview, radius follows the fixed geographic base. On an interactive
+    // zoom the original points stay present while nested refinements appear;
+    // their screen radii need not grow into overlapping discs.
+    const radiusScale=Math.min(cam.k,k0)/CANONICAL.k,screenPitch=CANONICAL.pitch*radiusScale;
+    function add(px,py,r,x,y,a,isChile,id,level,frameIndex=-1) {
+      const index=(isChile&&chileLit>.02?LEVELS:0)+clamp(Math.round(a*(LEVELS-1)),0,LEVELS-1),ink=inks[index];
+      if(frameIndex>=0) {
+        canonicalFrame.x[frameIndex]=px;canonicalFrame.y[frameIndex]=py;canonicalFrame.r[frameIndex]=r;
+        canonicalFrame.a[frameIndex]=a;canonicalFrame.mapAlpha[frameIndex]=ink.alpha;canonicalFrame.mapWarm[frameIndex]=ink.warm;
+      }
+      if(px+r<0||px-r>W||py+r<0||py-r>H)return;
+      const path=paths[index];path.moveTo(px+r,py);path.arc(px,py,r,0,TAU);
+      const n=push(px,py,r,x,y,a);dots.mapAlpha[n]=ink.alpha;dots.mapWarm[n]=ink.warm;dots.id[n]=id;dots.level[n]=level;
+      if(isChile)chile.push(px,py,r);
+      if(id>=0)canonicalVisible++;else extraVisible++;
+    }
+    for(let i=0;i<canonical.n;i++) {
+      const x=canonical.wx[i],y=canonical.wy[i],isChile=canonical.chile[i]===1;
+      const day=smooth(-.16,.09,canonical.sinLat[i]*sinS+canonical.cosLat[i]*cosS*Math.cos((canonical.longitude[i]-sunNow.lon)*D2R));
+      const a=(isChile?1:lerp(NIGHT,DAY,day)/DAY)*(.5+.5*canonical.coverage[i]);
+      const r=Math.fround(canonical.radius[i]*radiusScale);
+      add(sx(x),sy(y),r,x,y,a,isChile,i,0,i);
+    }
+    // Refinement is strictly additive: all 24,579 base identities remain.
+    // A half-step triangular lattice shares its parent rows/columns exactly;
+    // only genuinely new positions are drawn, with the original smooth reveal.
+    const zoom=Math.max(0,Math.log2(cam.k/k0)),full=Math.floor(zoom+.001),fraction=clamp(zoom-full,0,1);
+    for(let level=1;level<=full+1;level++) {
+      const weight=level<=full?1:smooth(.1,.9,fraction);if(weight<=0)continue;
+      const sp=canonical.step/Math.pow(2,level),rowH=sp*.8660254;
+      const xa=Math.max(ux(-screenPitch),CANONICAL.mid-180),xb=Math.min(ux(W+screenPitch),CANONICAL.mid+180);
+      for(let j=Math.floor(uy(H+screenPitch)/rowH),end=Math.ceil(uy(-screenPitch)/rowH);j<=end;j++) {
+        const y=j*rowH,lat=geo.millerLat(y);if(lat>=land.latTop||lat<=land.latBottom)continue;
+        const odd=j&1,off=odd?sp/2:0,shift=(j>>1)&1,dLat=sp*.866*Math.cos(.8*lat*D2R);
+        const sinL=Math.sin(lat*D2R)*sinS,cosL=Math.cos(lat*D2R)*cosS;
+        for(let i=Math.ceil((xa-off)/sp),last=Math.floor((xb-off)/sp);i<=last;i++) {
+          if(!odd&&!((i-shift)&1))continue;
+          const x=i*sp+off,cov=land.cover(x,lat,sp,dLat);if(cov<.22)continue;
+          const isChile=land.isChile(x,lat),day=smooth(-.16,.09,sinL+cosL*Math.cos((x-sunNow.lon)*D2R));
+          const a=(isChile?1:lerp(NIGHT,DAY,day)/DAY)*(.5+.5*cov)*weight;
+          const r=screenPitch*.225*(.62+.38*cov)*(.55+.45*weight)*(isChile?1.14:1);
+          add(sx(x),sy(y),r,x,y,a,isChile,-1,level);
+        }
+      }
+    }
+    for(let i=0;i<inks.length;i++) {
+      const ink=inks[i];c.fillStyle='rgba('+(ink.warm?'255,188,92':'160,186,226')+','+ink.alpha+')';c.fill(paths[i]);
+    }
+    pointRevision++;
+  }
   function drawBase() {
+    if(canonicalEnabled){drawCanonicalBase();return;}
     const c = bc, z = cam.k / k0, lg = Math.log2(z), lv = Math.floor(lg + .001), f = clamp(lg - lv, 0, 1);
     const sp = pitch / k0 / Math.pow(2, lv), fine = smooth(.1, .9, f), sunNow = geo.sun(Date.now());
     const paths = Array.from({length: LEVELS * 2}, () => new Path2D());
@@ -352,11 +471,12 @@ function create(o) {
     cam = {x, y, k, ax: lerp(a.from.ax, a.to.ax, e), ay: lerp(a.from.ay, a.to.ay, e)};
     dirty = true;
     if (t >= 1) { cam = a.to; fly = null; if (a.ride > 0) bursts.push({id: 'beijing', t0: now}); }
+    pointChanged();
   }
   function flyTo(name, opt) {
     const prev = view, to = target(name);
     view = name; reveal = 1;
-    if (still() || !wide || (opt && opt.jump)) { fly = null; cam = to; dirty = true; kick(); return; }
+    if (still() || !wide || (opt && opt.jump)) { fly = null; cam = to; dirty = true; pointChanged(); kick(); return; }
     const ride = prev !== 'overview' && name !== 'overview' && prev !== name ? (name === 'beijing' ? 1 : -1) : 0;
     const far = Math.hypot(to.x - cam.x, to.y - cam.y) * k0;
     fly = {from: cam, to, t0: 0, dur: ride ? 3200 : clamp(700 + far * .8, 850, 1500), ride, e: ride > 0 ? 0 : 1};
@@ -432,6 +552,15 @@ function create(o) {
   }
   function snapshot(wholeWorld=false) {
     if (dirty) {project();drawBase();dirty=false;place();}
+    if(canonicalEnabled) {
+      const src=wholeWorld?canonicalFrame:dots,rect=measuredRect;
+      const result={n:src.n,canonical:true,epoch:canonicalEpoch,geographyHash:canonical.geographyHash,
+        revision:pointRevision,
+        canonicalCount:canonical.n,visibleCanonicalCount:canonicalVisible,extraVisibleCount:extraVisible,
+        projection:{...cam},rect:{left:rect.left,top:rect.top,width:W,height:H}};
+      for(const key of dotKeys)result[key]=src[key].slice(0,src.n);
+      return result;
+    }
     const saved=dots, savedChile=chile;
     if (wholeWorld) {
       dots={n:0};
@@ -450,7 +579,7 @@ function create(o) {
   return {
     flyTo, setHover, kick,
     resize() { measure(); kick(); },
-    setInset(v) { inset = {right: v.right || 0, bottom: v.bottom || 0}; if (!fly) { cam = target(view); dirty = true; } else fly.to = target(view); kick(); },
+    setInset(v) { inset = {right: v.right || 0, bottom: v.bottom || 0}; if (!fly) { cam = target(view); dirty = true; pointChanged(); } else fly.to = target(view); kick(); },
     // —— 开场动画接口（由 opening.js 调用）——
     begin() {                                            // 地球动画结束：点亮智利 → 900ms 后光束出发（遮罩散尽后）
       if (!opening && !litT0) return;
@@ -463,10 +592,14 @@ function create(o) {
       kick();
     },
     finishOpening,
+    pointPolicy:()=>({canonical:canonicalEnabled,canonicalCount:canonical?.n||0,geographyHash:canonical?.geographyHash||null,
+      canonicalBuildMs,epoch:canonicalEpoch,revision:pointRevision,visibleCanonicalCount:canonicalVisible,extraVisibleCount:extraVisible,totalVisibleCount:dots.n}),
+    pointRevision:()=>canonicalEnabled?pointRevision:null,
+    onPointChange(notify){if(!canonicalEnabled||typeof notify!=='function')return()=>{};pointListeners.add(notify);return()=>pointListeners.delete(notify);},
     w2s(lon, lat) { return [sx(lon), sy(geo.millerY(lat))]; },
     dots: snapshot
   };
 }
 
-G.ZTMap = {create};
+G.ZTMap = {create,canonicalGeography};
 })(window);

@@ -1,0 +1,16 @@
+{
+  "kind": "original recorded reference bytes, not regenerated",
+  "archive": "homepage-canonical39-handoff-and-startup-8e6f896.zip",
+  "member": "logs/canonical39-native/remaining-native-linear-03/reference-legacy/deferred-01-t31_80-geography.bin",
+  "bytes": 196632,
+  "sha256": "513413e071477ad4f36a1826f22fd367ae9468926032c1271fe61b18348d081a",
+  "expectedCount": 24579,
+  "expectedFnv": "fnv1a32:6f5b9188",
+  "historicalTests": "Seven old canonical39 test sources were absent from both archives. New contract tests do not claim to restore them or the historical 137-test run.",
+  "source48": {
+    "assets/map.js": "b4a27b6309560d3621afb0ccba93d03e02c9341b4d3f18c69f0e31fc6729b566",
+    "assets/atmosphere/points.js": "fbdefe7e25568b6cc110895bc546e431d9292378992b9c5f9a63b3d4d143a65f",
+    "assets/atmosphere/unfold.js": "8b6fce9325427b3254c8287af4c2ff78db3201b3cdc2fc9227903c6430fb9b28"
+  },
+  "coordinateLayout": "Float32 little-endian: all wx in original order, followed by all wy in original order; original canonical39 native-page identity() serialization"
+}

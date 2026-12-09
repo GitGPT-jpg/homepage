@@ -61,5 +61,12 @@ python tools/make-coastlines.py --input /tmp/flight-ne/coastline.geojson
 - 竖屏摄影：Marek Śliwecki，2024-02-28，原图 2894×3835，CC BY-SA 4.0，https://commons.wikimedia.org/wiki/File:Beijing_-_Hall_of_Prayer_for_Good_Harvests_at_the_Temple_of_Heaven.jpg 。WebP 重新编码，运行时裁切、调色及动态叠加；衍生照片同许可 https://creativecommons.org/licenses/by-sa/4.0/ 。
 - 天气模型数据：Open-Meteo https://open-meteo.com/ ，CC BY 4.0 https://creativecommons.org/licenses/by/4.0/ 。使用固定祈年殿坐标，不读取访客定位。冬季意境飘雪与真实天气分别标记。
 
-### 北京全景（Flight 24）
-- [Hall of Prayer for Good Harvests.JPG](https://commons.wikimedia.org/wiki/File:Hall_of_Prayer_for_Good_Harvests.JPG), photographed 2011-02-02 by Zcm11, [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). 原始 8192×1856；中央取景 (1220,0,6260,1856)，WebP 5040×1856。裁切及编码后的影像仍为 CC BY-SA 3.0；原照片未声称是当前天气。天空色调、冬日粒子和镜头运动为独立呈现效果。保留旧实景作为离线/网络失败回退。
+## 圣地亚哥新镜头
+- Melnavala, *Sky Costanera 2024.jpg*, 2024-01-12，3898×2041，CC BY-SA 4.0。https://commons.wikimedia.org/wiki/File:Sky_Costanera_2024.jpg ，https://creativecommons.org/licenses/by-sa/4.0/ 。WebP 重新编码，运行时裁切、色调与动态叠加；衍生照片继续使用相同许可。原始 SHA-256 4c9a605f83e6506c88c227d7141072a379eba28aae35887f772f2417ccae652d。
+- 天气数据固定圣地亚哥大塔坐标、America/Santiago 时区。12–2 月为南半球夏季，夏日光尘与电影灯光为艺术效果，天气码及温度不代表照片实时拍摄。
+
+## 北京完整祈年殿主镜头（flight26）
+- Daniel Case, *Hall of Prayer for Good Harvest full exterior view.jpg*, 2014-03-31，5887×3790，CC BY-SA 3.0。https://commons.wikimedia.org/wiki/File:Hall_of_Prayer_for_Good_Harvest_full_exterior_view.jpg ，https://creativecommons.org/licenses/by-sa/3.0/ 。原始 SHA-256 19a1e777b47016d8bcd65febcf2f4ac4b02986b38c85aa91eb59775421d598d4；原生分辨率色彩、对比度、清晰度校正后 WebP，衍生 SHA-256 fbace0084f093a70f1ddffba9a9e510c2bc0c4697a2f9205942d8513e2fbeb1f。没有合成建筑、增减真实人物或改变建筑结构，冬季飘雪是电影化实时叠加。衍生照片同原许可。
+
+## 历史 Flight 24 全景资产（非当前默认）
+- [Hall of Prayer for Good Harvests.JPG](https://commons.wikimedia.org/wiki/File:Hall_of_Prayer_for_Good_Harvests.JPG), photographed 2011-02-02 by Zcm11, [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). 原始 8192×1856；中央取景 (1220,0,6260,1856)，WebP 5040×1856。裁切及编码后的影像仍为 CC BY-SA 3.0；原照片未声称是当前天气。`hd/beijing-panorama-cinema.webp` 与其来源、构建记录保留为历史资产；当前北京默认主镜头使用上方 Daniel Case 完整摄影。
