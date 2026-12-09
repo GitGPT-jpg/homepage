@@ -5,6 +5,7 @@ import { createServer } from 'node:http';
 import { createReadStream, statSync, mkdirSync, writeFileSync } from 'node:fs';
 import { resolve, extname, sep } from 'node:path';
 import assert from 'node:assert/strict';
+import {nativeTrialIssues} from './native-trial-integrity.mjs';
 import {readAndesTransition,compareTransitionPixels,assertAndesTransition} from './transition-visual.mjs';
 
 const out=resolve(process.env.FLIGHT_ARTIFACT_DIR||'flight-artifacts');
@@ -366,6 +367,7 @@ if(process.argv[3]){
 // Collect candidate evidence even when a reference fails; missing valid
 // comparisons remain a hard failure at the end, with no automatic retries.
 const candidate=await fullPlayback(root,'candidate');
+function assertCandidateRendering(candidate){
 assert(candidate.internal?.rendering?.pointCloud?.gpuFrames>0,'real browser must execute the accelerated point renderer, not silently fall back');
 assert(candidate.internal.rendering.pointCloud.directPointFrames>0,'GPU points must be presented directly');
 assert(candidate.internal.rendering.photography.directPhotoFrames>0,'native photo compositor must run');
@@ -394,10 +396,17 @@ assert(candidate.internal.rendering.templeHeroFrames>0,'protected full exterior 
 assert(candidate.internal.rendering.weather.frames>0,'Beijing weather layer must render');
 assert(candidate.internal.rendering.pointCloud.warmups>0,'point pipeline must be prewarmed before playback');
 assert(candidate.internal.rendering.pointCloud.gpuFrames===candidate.internal.rendering.pointCloud.directPointFrames+candidate.internal.rendering.pointCloud.pointCopyFrames,'preflight draws must not inflate displayed point frames');
+}
+assertCandidateRendering(candidate);
 const repeats=Math.max(1,Math.min(5,Number(process.env.FLIGHT_REPEATS||1)));
 const trials=[candidate];
-for(let i=1;i<repeats;i++)trials.push(await fullPlayback(root,'candidate-'+(i+1)));
-const performance={target,nativeRequested:native,requiredTrials:strict?3:1,trials:trials.map(d=>({name:d.name,gate:d.internal?.performanceGate||null})),accepted:trials.length>=(strict?3:1)&&trials.every(d=>d.internal?.performanceGate?.passed)};
+for(let i=1;i<repeats;i++){
+  const trial=await fullPlayback(root,'candidate-'+(i+1));
+  assertCandidateRendering(trial);
+  trials.push(trial);
+}
+const evidence=trials.map(d=>({name:d.name,gate:d.internal?.performanceGate||null,integrityIssues:nativeTrialIssues(d,{native,width:testWidth,height:testHeight,dpr:testDpr,target})}));
+const performance={target,nativeRequested:native,requiredTrials:strict?3:1,trials:evidence,accepted:trials.length>=(strict?3:1)&&evidence.every(d=>d.gate?.passed&&d.integrityIssues.length===0)};
 writeFileSync(resolve(out,'performance-gate.json'),JSON.stringify(performance,null,2));
 console.log('FRAME BUDGET AUDIT',JSON.stringify(performance));
 writeFileSync(resolve(out,'comparison.json'),JSON.stringify({baseline,previous,candidate,referenceFailures},null,2));

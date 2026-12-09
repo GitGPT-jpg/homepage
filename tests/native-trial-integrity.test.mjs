@@ -1,0 +1,14 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {nativeTrialIssues} from '../build/native-trial-integrity.mjs';
+const expected={"native":true,"width":1440,"height":900,"dpr":2,"target":60};
+const valid={"errors":[],"internal":{"completed":true,"filmSeconds":32.6,"finishReason":"completed","viewport":{"width":1440,"height":900,"dpr":2},"rendering":{"pointCloud":{"pointCount":24579},"orbit":{"gpuRenderer":"ANGLE (NVIDIA, RTX, D3D11)"}},"performanceGate":{"target":60,"hardware":"reported-hardware","status":"pass","passed":true,"frameBudgetPassed":true,"renderer":"ANGLE (NVIDIA, RTX, D3D11)"}}};
+test("valid reported hardware",()=>{const x=JSON.parse(JSON.stringify(valid));(x=>{})(x);assert.deepEqual(nativeTrialIssues(x,expected),[]);});
+test("wrong dpr",()=>{const x=JSON.parse(JSON.stringify(valid));(x=>x.internal.viewport.dpr=1)(x);assert.deepEqual(nativeTrialIssues(x,expected),["viewport-mismatch"]);});
+test("lost points",()=>{const x=JSON.parse(JSON.stringify(valid));(x=>x.internal.rendering.pointCloud.pointCount=1000)(x);assert.deepEqual(nativeTrialIssues(x,expected),["point-count-mismatch"]);});
+test("software spoof",()=>{const x=JSON.parse(JSON.stringify(valid));(x=>{x.internal.performanceGate.renderer=x.internal.rendering.orbit.gpuRenderer="SwiftShader";})(x);assert.deepEqual(nativeTrialIssues(x,expected),["original-native-performance-gate-failed"]);});
+test("wrong renderer",()=>{const x=JSON.parse(JSON.stringify(valid));(x=>x.internal.rendering.orbit.gpuRenderer="other")(x);assert.deepEqual(nativeTrialIssues(x,expected),["original-native-performance-gate-failed"]);});
+test("missing errors",()=>{const x=JSON.parse(JSON.stringify(valid));(x=>delete x.errors)(x);assert.deepEqual(nativeTrialIssues(x,expected),["page-errors-or-missing"]);});
+test("skipped finale",()=>{const x=JSON.parse(JSON.stringify(valid));(x=>x.internal.finishReason="skip")(x);assert.deepEqual(nativeTrialIssues(x,expected),["incomplete-playback"]);});
+test("failed numeric gate",()=>{const x=JSON.parse(JSON.stringify(valid));(x=>x.internal.performanceGate.frameBudgetPassed=false)(x);assert.deepEqual(nativeTrialIssues(x,expected),["original-native-performance-gate-failed"]);});
+test('software mode request rejected',()=>assert.deepEqual(nativeTrialIssues(valid,{...expected,native:false}),['native-mode-not-requested']));

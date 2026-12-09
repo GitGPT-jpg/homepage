@@ -1,0 +1,5 @@
+# Repeat-trial evidence integrity (independent diagnostic, no render changes)
+
+Base 882345e24d5762ff4d5ac8c63aa3e15fc85c97f2. The existing runner applies full-rendering assertions only to the first candidate; repeat trials can reach the original numerical gate without the same full-render assertions. Each repeat now runs the same original assertions; the additional audit checks requested native mode, exact profile viewport/DPR, 24579 points, completion, page errors and original numeric gate consistency. The original gate budgets, production code, images, shaders and timeline are unchanged. Reported-hardware identity is not physical-GPU attestation; the operator must still verify actual hardware and native presentation. Existing deterministic weather fixtures remain fixtures, not live-weather evidence. This branch does not run a new GPU experiment or trigger the normal branch workflow. No result qualifies for publication until full visual and actual hardware verification.
+
+Pure helper cases exercised in the connector runtime: 9 passed. Node full-suite and actual browser replay not run here to avoid concurrent GPU work. No FPS claim.
