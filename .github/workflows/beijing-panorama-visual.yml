@@ -1,7 +1,7 @@
 name: Beijing panorama and original native-DPR visual acceptance
 on:
   push:
-    branches: [visual-beijing-panorama48, cinematic-reconcile53]
+    branches: [visual-beijing-panorama48, cinematic-reconcile53, cinematic-batch55]
   workflow_dispatch:
 permissions:
   contents: read
@@ -15,7 +15,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
-          node-version: '22'
+          node-version: '22.23.5'
       - name: Install existing browser runtime
         run: |
           npm install --no-save --package-lock=false playwright@1.55.0
@@ -28,6 +28,13 @@ jobs:
       - name: Panorama native DPR, original subject and environment pixel gates
         env:
           FLIGHT_TEMPLE_VISUAL: '1'
+        run: node build/flight-e2e.mjs
+      - name: Scroll opt-in native DPR, original pixels and actual caption-to-photo bounds
+        if: always()
+        env:
+          FLIGHT_TEMPLE_VISUAL: '1'
+          FLIGHT_TEMPLE_SCROLL: '1'
+          FLIGHT_ARTIFACT_DIR: flight-scroll-artifacts
         run: node build/flight-e2e.mjs
       - name: Preserve original hero opt-out and all original visual gates
         if: always()
@@ -42,5 +49,6 @@ jobs:
           name: beijing-panorama-and-original-visual
           path: |
             flight-artifacts
+            flight-scroll-artifacts
             flight-legacy-artifacts
           if-no-files-found: ignore

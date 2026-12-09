@@ -143,6 +143,23 @@
     const cinemaSources={santiago:{file:'hd/santiago-cinema.webp',credit:'Photo by Melnavala · CC BY-SA 4.0',source:'https://commons.wikimedia.org/wiki/File:Sky_Costanera_2024.jpg'},beijing:{file:'hd/beijing-hero-cinema.webp',credit:'Photo by Daniel Case · CC BY-SA 3.0',source:'https://commons.wikimedia.org/wiki/File:Hall_of_Prayer_for_Good_Harvest_full_exterior_view.jpg',hero:true},'beijing-tall':{file:'hd/beijing-hero-cinema.webp',credit:'Photo by Daniel Case · CC BY-SA 3.0',source:'https://commons.wikimedia.org/wiki/File:Hall_of_Prayer_for_Good_Harvest_full_exterior_view.jpg',hero:true}};
     const regionBackend=/(?:[?&])regionBackend=crop(?:&|$)/.test(global.location?.search||'')?'crop':'dom';
     const templePanorama=!/(?:[?&])templePanorama=0(?:&|$)/.test(global.location?.search||'');
+    // Isolated, default-off visual experiment. Reuse the existing photograph
+    // bounds and caption content height; no layout read or new surface.
+    const templeScroll=/(?:[?&])templeScroll=1(?:&|$)/.test(global.location?.search||'');
+    const scrollHost=templeScroll?canvas.parentElement:null,scrollPrevious=scrollHost?.dataset?.beijingScroll;
+    let scrollWritten;
+    function setTempleScroll(active){
+      if(!scrollHost?.dataset)return;
+      const value=String(active);
+      if(scrollHost.dataset.beijingScroll!==value)scrollHost.dataset.beijingScroll=value;
+      scrollWritten=value;
+    }
+    function restoreTempleScroll(){
+      if(!scrollHost?.dataset||scrollWritten===undefined||scrollHost.dataset.beijingScroll!==scrollWritten)return;
+      if(scrollPrevious===undefined)delete scrollHost.dataset.beijingScroll;
+      else scrollHost.dataset.beijingScroll=scrollPrevious;
+      scrollWritten=undefined;
+    }
     let croppedRegionFrames=0,cinemaFrames=0,santiagoCinemaFrames=0,santiagoPortalFrames=0,templeHeroFrames=0;
     function cinemaFor(name){if(cinemaLocks.has(name))return cinemaLocks.get(name);const p=cinemaSources[name],image=p&&images.get(p.file);return image?{...p,image}:null;}
     const enhanced = file => 'hd/'+file.replace('.webp','-hd.webp');
@@ -352,6 +369,7 @@
       const nextDensity=Number.isFinite(dpr)&&dpr>0?dpr:1;
       if(width===w && height===h && nextDensity===density && canvas.width===Math.round(width*nextDensity) && canvas.height===Math.round(height*nextDensity))return;
       w=width;h=height;density=nextDensity;previewed=0;lockedScenes.clear();cinemaLocks.clear();photo?.resize?.(w,h);
+      if(templeScroll)setTempleScroll(false);
       retireSupersededImages();
       orbit?.resize(w,h,density);
       finale?.invalidate();
@@ -686,7 +704,7 @@
       const im=imageFor(name+'.webp'),cinema=cinemaPlane(name,t);
       const direct=present&&c===ctx&&photo?.draw(photoPlanes(name,t,omitCrest),{key:name,z:2});
       if(direct)c.clearRect(0,0,w,h);
-      else if(cinema){canvasPhotoFrames++;if(cinema.mode==='temple-hero'&&!cinema.fullBleed){const matte=c.createLinearGradient(0,0,0,h);if(cinema.panorama){const stops=cinema.split?[[0,'#eef5f7'],[.48,'#eae6dd'],[.80,'#cfc0ab'],[1,'#b8aa98']]:[[0,'#dbe8ef'],[.31,'#f2f7f8'],[.58,'#d4c8b8'],[1,'#e7d8bf']];for(const [at,color] of stops)matte.addColorStop(at,color);}else{matte.addColorStop(0,'#edf1f3');matte.addColorStop(.55,'#e6e5df');matte.addColorStop(1,'#b8b3a9');}c.fillStyle=matte;c.fillRect(0,0,w,h);}c.drawImage(cinema.image,cinema.x,cinema.y,cinema.width,cinema.height);}
+      else if(cinema){canvasPhotoFrames++;if(cinema.mode==='temple-hero'&&!cinema.fullBleed){const matte=c.createLinearGradient(0,0,0,h);if(cinema.panorama){const stops=templeScroll&&w<=600&&w/h<.84?[[0,'#f4f7f8'],[.392,'#f4f7f8'],[.392,'#d2c0af'],[1,'#d2c0af']]:cinema.split?[[0,'#eef5f7'],[.48,'#eae6dd'],[.80,'#cfc0ab'],[1,'#b8aa98']]:[[0,'#dbe8ef'],[.31,'#f2f7f8'],[.58,'#d4c8b8'],[1,'#e7d8bf']];for(const [at,color] of stops)matte.addColorStop(at,color);}else{matte.addColorStop(0,'#edf1f3');matte.addColorStop(.55,'#e6e5df');matte.addColorStop(1,'#b8b3a9');}c.fillStyle=matte;c.fillRect(0,0,w,h);}c.drawImage(cinema.image,cinema.x,cinema.y,cinema.width,cinema.height);}
       else if (hasPlanes(name)) {
         canvasPhotoFrames++;
         const last=planesFor(name).planes.length-1;
@@ -936,6 +954,7 @@
         const opening=canvas.parentElement,source=t>=17.52&&t<22.41?cinemaFor(temple()):null,hero=Boolean(source?.hero),value=String(hero),panorama=String(hero&&templePanorama);
         if(opening.dataset.beijingHero!==value)opening.dataset.beijingHero=value;
         if(opening.dataset.beijingPanorama!==panorama)opening.dataset.beijingPanorama=panorama;
+        if(templeScroll)setTempleScroll(hero&&templePanorama&&w<=600&&w/h<.84);
         if(hero&&templePanorama){
           const f=templePanoramaFrame(w,h,source.image.naturalWidth,source.image.naturalHeight,templePanoramaProgress(t),px,py);
           if(typeof opening.style?.setProperty==='function'&&typeof opening.style.getPropertyValue==='function'){
@@ -963,7 +982,7 @@
     return {ready,resize,preview,duration,beats,canRender,
       diagnostics:()=>{const rect=canvas.getBoundingClientRect?.();return {surface:{width:canvas.width,height:canvas.height,cssWidth:rect?.width,cssHeight:rect?.height,connected:canvas.isConnected,logicalWidth:w,logicalHeight:h,pixelRatio:density},preflightStages:{...preflightStages},preparedScenes:preparedScenes.map(scene=>({...scene,images:scene.images.map(image=>({...image}))})),previewPlateQuality:previewed,pointCloud:finale?.diagnostics?.()||null,photography:photo?.diagnostics?.()||null,canvasPhotoFrames,coveredGlassFrames,hiddenRidgeFrames,cinemaFrames,templeHeroFrames,santiagoCinemaFrames,santiagoPortalFrames,regionBackend,croppedRegionFrames,weather:weather?.diagnostics?.()||null,santiagoWeather:santiagoWeather?.diagnostics?.()||null,orbit:orbit?.diagnostics?.()||null,decodedImages:images.size,retiredImages:[...retiredImages.values()].map(image=>({...image})),webglEarth:Boolean(orbit?.isReady())};},
       render(t,x,y,animated=true){px=x;py=y;const quality=animated?'medium':'high';if(quality!==renderQuality){renderQuality=quality;ctx.imageSmoothingQuality=inc.imageSmoothingQuality=quality;}present(clamp(t,0,duration));},
-      dispose(){alive=false;clearTimeout(preflightTimer);clearTimeout(preloadTimer);releasePreflight?.();prefetchPool?.dispose();orbit?.dispose();finale?.dispose();photo?.dispose();weather?.dispose();santiagoWeather?.dispose();
+      dispose(){alive=false;if(templeScroll)restoreTempleScroll();clearTimeout(preflightTimer);clearTimeout(preloadTimer);releasePreflight?.();prefetchPool?.dispose();orbit?.dispose();finale?.dispose();photo?.dispose();weather?.dispose();santiagoWeather?.dispose();
         for(const job of [...queue,...active]){job.resolve(false);if(job.image){job.image.onload=job.image.onerror=null;job.image.removeAttribute('src');}}
         queue.length=0;active.clear();jobs.clear();images.clear();loads.clear();incoming.width=incoming.height=1;}
     };

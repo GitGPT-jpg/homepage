@@ -9,6 +9,7 @@ import {readAndesTransition,compareTransitionPixels,assertAndesTransition} from 
 import {readNativeLayer,readCanonicalPointIdentity,canonicalSourceIssues,canonicalPointIssues,nativeRenderingIssues} from './native-rendering-contract.mjs';
 import {closeFlightTrial} from './flight-trial-close.mjs';
 import {terminalNativeIssues} from './terminal-native-contract.mjs';
+import {templeVisualSelection,readTempleScrollVisual,templeScrollVisualIssues} from './temple-scroll-visual.mjs';
 
 const out=resolve(process.env.FLIGHT_ARTIFACT_DIR||'flight-artifacts');
 mkdirSync(out,{recursive:true});
@@ -277,14 +278,15 @@ async function captureFailure(page,name,errors,error){
 }
 async function templeVisual(root,viewport,dpr,name){
   const site=await serve(root),errors=[];
+  const selection=templeVisualSelection(process.env);
   let b,page,primaryError=null;
   try{
     b=await browser();
     page=await b.newPage({viewport,deviceScaleFactor:dpr,hasTouch:name==='mobile'});
     page.on('pageerror',e=>errors.push(String(e)));
     await page.route('https://api.open-meteo.com/**',r=>r.fulfill({contentType:'application/json',body:JSON.stringify({current:{temperature_2m:-3,weather_code:73,snowfall:.2,cloud_cover:90,wind_speed_10m:12,wind_direction_10m:290,is_day:0,time:'2026-12-08T19:00'}})}));
-    const legacy=process.env.FLIGHT_TEMPLE_LEGACY==='1';
-    await page.goto(site.url+'/?flightProfile=1'+(legacy?'&templePanorama=0':''),{waitUntil:'domcontentloaded'});
+    const {legacy}=selection;
+    await page.goto(site.url+'/?flightProfile=1'+selection.query,{waitUntil:'domcontentloaded'});
     await page.waitForFunction(()=>Number(document.querySelector('#flight-time')?.value)>.15,{},{timeout:18000});
     await page.locator('#flight-pause').click();
     for(const t of [19.5,20.8]){
@@ -331,6 +333,16 @@ async function templeVisual(root,viewport,dpr,name){
         }
       }
       const shot=await page.screenshot({path:resolve(out,'temple-hero-'+name+'-'+t+'.png')});
+      const frameEvidence={device:name,t,selection,expected:{...viewport,dpr},info,scrollEvidence:null,metrics:null,artisticAcceptance:'requires human inspection of original native PNG'};
+      const persistFrame=()=>writeFileSync(resolve(out,'temple-hero-'+name+'-'+t+'.json'),JSON.stringify(frameEvidence,null,2));
+      persistFrame();
+      // Keep the original first native PNG ahead of all new scroll-specific
+      // computed-style/layout reads. Default and legacy add no such reads.
+      let scrollEvidence=null;
+      if(selection.scroll){
+        try{scrollEvidence=await page.evaluate(readTempleScrollVisual);frameEvidence.scrollEvidence=scrollEvidence;persistFrame();}
+        catch(error){frameEvidence.scrollEvidenceError=String(error);try{persistFrame();}catch(writeError){console.error('Scroll metadata persistence failed:',String(writeError));}throw error;}
+      }
       const pixels=await page.evaluate(async({encoded,subject,panorama,photoRect})=>{
         const shot=new Image();shot.src='data:image/png;base64,'+encoded;await shot.decode();
         const source=document.querySelector('.flight-photo-group[data-active="true"] img[src*="beijing-hero-cinema.webp"]'),[l,t,r,b]=window.ZTAtmosphere.templeBounds;
@@ -364,16 +376,19 @@ async function templeVisual(root,viewport,dpr,name){
         return {meanRgbDelta:delta/(180*140*3),luminanceRatio:lumGot/lumRef,edgeRetention:gotEdge/Math.max(1,refEdge),nativeWidth:shot.naturalWidth,nativeHeight:shot.naturalHeight,environment,preview:preview.toDataURL('image/jpeg',.76).split(',')[1]};
       },{encoded:shot.toString('base64'),subject:info.subject,panorama:info.panorama,photoRect:info.photoRect});
       const {preview,...metrics}=pixels;console.log('TEMPLE VISUAL',name,t,JSON.stringify({info,...metrics}));console.log('TEMPLE_PREVIEW_'+name+'_'+t+'='+preview);
+      frameEvidence.metrics=metrics;persistFrame();
+      if(selection.scroll)console.log('TEMPLE SCROLL VISUAL',name,t,JSON.stringify(scrollEvidence));
       assert(metrics.meanRgbDelta<18,'temple source visibility / color difference');
       assert(metrics.luminanceRatio>.86&&metrics.luminanceRatio<1.15,'temple must not be darkened or washed out');
       assert(metrics.edgeRetention>.70,'architectural detail remains visible');
       assert.equal(metrics.nativeWidth,Math.round(viewport.width*dpr));assert.equal(metrics.nativeHeight,Math.round(viewport.height*dpr));
       if(info.panorama){assert.equal(metrics.environment.length,3);for(const patch of metrics.environment){assert(patch.meanRgbDelta<18,'actual surrounding source pixels: '+patch.label);assert(patch.luminanceRatio>.86&&patch.luminanceRatio<1.15,'surrounding environment luminance: '+patch.label);}}
+      if(selection.scroll)assert.deepEqual(templeScrollVisualIssues(scrollEvidence,info,{...viewport,dpr}),[],'scroll layout must be exercised with the actual native caption/photo bounds');
     }
     assert.equal(errors.length,0,errors.join('\n'));
   }catch(error){primaryError=error;await captureFailure(page,'temple-hero-'+name,errors,error);throw error;}
   finally{await closeFlightTrial({browser:b,site,pageErrors:errors,primaryError,persist:final=>{
-    writeFileSync(resolve(out,'temple-hero-'+name+'-final.json'),JSON.stringify({device:name,expected:{...viewport,dpr},errors:final.pageErrors,passed:final.passed,trialClosure:final},null,2));
+    writeFileSync(resolve(out,'temple-hero-'+name+'-final.json'),JSON.stringify({device:name,selection,expected:{...viewport,dpr},errors:final.pageErrors,passed:final.passed,trialClosure:final},null,2));
   }});}
 }
 const root=resolve('.');

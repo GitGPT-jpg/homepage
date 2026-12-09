@@ -23,7 +23,16 @@
     function set(node,k,v){
       let entries=state.get(node);if(!entries){entries=new Map();state.set(node,entries);}
       const actual=node.style[k],last=entries.get(k);
-      if(last&&last.requested===v&&last.serialized===actual){reuses++;if(actual!==v)avoidedSerializationWrites++;return false;}
+      if(last&&last.requested===v&&last.serialized===actual){
+        // A noncanonical repeat would make the original writer assign again,
+        // clearing !important. Reuse only when that priority is known empty.
+        let canReuse=actual===v;
+        if(!canReuse&&typeof node.style.getPropertyPriority==='function'){
+          const property=k==='clipPath'?'clip-path':k==='maskImage'?'mask-image':k==='zIndex'?'z-index':k;
+          try{canReuse=node.style.getPropertyPriority(property)==='';}catch(_){/* Unknown priority retains the original assignment. */}
+        }
+        if(canReuse){reuses++;if(actual!==v)avoidedSerializationWrites++;return false;}
+      }
       if(actual===v){entries.set(k,{requested:v,serialized:actual});reuses++;return false;}
       node.style[k]=v;entries.set(k,{requested:v,serialized:node.style[k]});writes++;return true;
     }

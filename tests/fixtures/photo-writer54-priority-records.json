@@ -1,0 +1,1360 @@
+{
+  "schema": "writer54-recorded-declaration-transitions-v1",
+  "origin": {
+    "commit": "c1d08ea9bf2a089f3e02ba7a13ace774e832b880",
+    "runId": "48269262754",
+    "planIdentity": "b1fa8399a645b1cf2a3997c610b7cdfdbf0f3bf81fca32fb944a59a686dac899",
+    "browserVersion": "140.0.7339.16",
+    "caseCount": 66,
+    "selectedRecordCount": 16
+  },
+  "scope": "Recorded JSON projections used only to check writer declaration transitions in a pure CPU CSSOM model. Real computed-style equivalence remains a separate66-case browser gate. Original records and failures stay unchanged.",
+  "legacy35Source": "function set(node,k,v){if(node.style[k]!==v)node.style[k]=v;}",
+  "legacy35Sha256": "73f4e247b1e42bb88ad08dc6f9ca5084e8a4b60316f9efc3e34734808fa62a73",
+  "records": [
+    {
+      "id": "display--priority-only-with-competing-rule",
+      "originalFile": "case-006-display--priority-only-with-competing-rule.json",
+      "originalSha256": "f36fd70d0b0219fbd50e384347ccb7eaa0d24ebb0fb7eb62f38c6b6d4dc8c38b",
+      "family": "display",
+      "scenario": "priority-only-with-competing-rule",
+      "idl": "display",
+      "property": "display",
+      "productionForm": true,
+      "requested": "none",
+      "referenceStages": {
+        "initial": {
+          "A": {
+            "serialized": "",
+            "idlSerialized": "",
+            "priority": "",
+            "computed": "block"
+          },
+          "B": {
+            "serialized": "",
+            "idlSerialized": "",
+            "priority": "",
+            "computed": "block"
+          }
+        },
+        "prime": {
+          "A": {
+            "serialized": "none",
+            "idlSerialized": "none",
+            "priority": "",
+            "computed": "block"
+          },
+          "B": {
+            "serialized": "none",
+            "idlSerialized": "none",
+            "priority": "",
+            "computed": "block"
+          }
+        },
+        "external-mutation": {
+          "A": {
+            "serialized": "none",
+            "idlSerialized": "none",
+            "priority": "important",
+            "computed": "none"
+          },
+          "B": {
+            "serialized": "none",
+            "idlSerialized": "none",
+            "priority": "important",
+            "computed": "none"
+          }
+        },
+        "request-after-external": {
+          "A": {
+            "serialized": "none",
+            "idlSerialized": "none",
+            "priority": "important",
+            "computed": "none"
+          },
+          "B": {
+            "serialized": "none",
+            "idlSerialized": "none",
+            "priority": "important",
+            "computed": "none"
+          }
+        },
+        "repeat-after-external": {
+          "A": {
+            "serialized": "none",
+            "idlSerialized": "none",
+            "priority": "important",
+            "computed": "none"
+          },
+          "B": {
+            "serialized": "none",
+            "idlSerialized": "none",
+            "priority": "important",
+            "computed": "none"
+          }
+        }
+      },
+      "originalEquivalent": true
+    },
+    {
+      "id": "plane-transform--priority-only",
+      "originalFile": "case-013-plane-transform--priority-only.json",
+      "originalSha256": "9621eadd9a3d78e159e519ec0c182122cca6584ce193e8f044c36941f52686a8",
+      "family": "plane-transform",
+      "scenario": "priority-only",
+      "idl": "transform",
+      "property": "transform",
+      "productionForm": true,
+      "requested": "translate3d(10.000px,20.000px,0) scale(0.5000000,1.0000000)",
+      "referenceStages": {
+        "initial": {
+          "A": {
+            "serialized": "",
+            "idlSerialized": "",
+            "priority": "",
+            "computed": "none"
+          },
+          "B": {
+            "serialized": "",
+            "idlSerialized": "",
+            "priority": "",
+            "computed": "none"
+          }
+        },
+        "prime": {
+          "A": {
+            "serialized": "translate3d(10px, 20px, 0px) scale(0.5, 1)",
+            "idlSerialized": "translate3d(10px, 20px, 0px) scale(0.5, 1)",
+            "priority": "",
+            "computed": "matrix(0.5, 0, 0, 1, 10, 20)"
+          },
+          "B": {
+            "serialized": "translate3d(10px, 20px, 0px) scale(0.5, 1)",
+            "idlSerialized": "translate3d(10px, 20px, 0px) scale(0.5, 1)",
+            "priority": "",
+            "computed": "matrix(0.5, 0, 0, 1, 10, 20)"
+          }
+        },
+        "external-mutation": {
+          "A": {
+            "serialized": "translate3d(10px, 20px, 0px) scale(0.5, 1)",
+            "idlSerialized": "translate3d(10px, 20px, 0px) scale(0.5, 1)",
+            "priority": "important",
+            "computed": "matrix(0.5, 0, 0, 1, 10, 20)"
+          },
+          "B": {
+            "serialized": "translate3d(10px, 20px, 0px) scale(0.5, 1)",
+            "idlSerialized": "translate3d(10px, 20px, 0px) scale(0.5, 1)",
+            "priority": "important",
+            "computed": "matrix(0.5, 0, 0, 1, 10, 20)"
+          }
+        },
+        "request-after-external": {
+          "A": {
+            "serialized": "translate3d(10px, 20px, 0px) scale(0.5, 1)",
+            "idlSerialized": "translate3d(10px, 20px, 0px) scale(0.5, 1)",
+            "priority": "important",
+            "computed": "matrix(0.5, 0, 0, 1, 10, 20)"
+          },
+          "B": {
+            "serialized": "translate3d(10px, 20px, 0px) scale(0.5, 1)",
+            "idlSerialized": "translate3d(10px, 20px, 0px) scale(0.5, 1)",
+            "priority": "",
+            "computed": "matrix(0.5, 0, 0, 1, 10, 20)"
+          }
+        },
+        "repeat-after-external": {
+          "A": {
+            "serialized": "translate3d(10px, 20px, 0px) scale(0.5, 1)",
+            "idlSerialized": "translate3d(10px, 20px, 0px) scale(0.5, 1)",
+            "priority": "important",
+            "computed": "matrix(0.5, 0, 0, 1, 10, 20)"
+          },
+          "B": {
+            "serialized": "translate3d(10px, 20px, 0px) scale(0.5, 1)",
+            "idlSerialized": "translate3d(10px, 20px, 0px) scale(0.5, 1)",
+            "priority": "",
+            "computed": "matrix(0.5, 0, 0, 1, 10, 20)"
+          }
+        }
+      },
+      "originalEquivalent": false
+    },
+    {
+      "id": "plane-transform--priority-only-with-competing-rule",
+      "originalFile": "case-014-plane-transform--priority-only-with-competing-rule.json",
+      "originalSha256": "ca5c432260b4a2e9d8a7222155f77334824dc40a3b13b0e8505a36f339bbc51c",
+      "family": "plane-transform",
+      "scenario": "priority-only-with-competing-rule",
+      "idl": "transform",
+      "property": "transform",
+      "productionForm": true,
+      "requested": "translate3d(10.000px,20.000px,0) scale(0.5000000,1.0000000)",
+      "referenceStages": {
+        "initial": {
+          "A": {
+            "serialized": "",
+            "idlSerialized": "",
+            "priority": "",
+            "computed": "none"
+          },
+          "B": {
+            "serialized": "",
+            "idlSerialized": "",
+            "priority": "",
+            "computed": "none"
+          }
+        },
+        "prime": {
+          "A": {
+            "serialized": "translate3d(10px, 20px, 0px) scale(0.5, 1)",
+            "idlSerialized": "translate3d(10px, 20px, 0px) scale(0.5, 1)",
+            "priority": "",
+            "computed": "none"
+          },
+          "B": {
+            "serialized": "translate3d(10px, 20px, 0px) scale(0.5, 1)",
+            "idlSerialized": "translate3d(10px, 20px, 0px) scale(0.5, 1)",
+            "priority": "",
+            "computed": "none"
+          }
+        },
+        "external-mutation": {
+          "A": {
+            "serialized": "translate3d(10px, 20px, 0px) scale(0.5, 1)",
+            "idlSerialized": "translate3d(10px, 20px, 0px) scale(0.5, 1)",
+            "priority": "important",
+            "computed": "matrix(0.5, 0, 0, 1, 10, 20)"
+          },
+          "B": {
+            "serialized": "translate3d(10px, 20px, 0px) scale(0.5, 1)",
+            "idlSerialized": "translate3d(10px, 20px, 0px) scale(0.5, 1)",
+            "priority": "important",
+            "computed": "matrix(0.5, 0, 0, 1, 10, 20)"
+          }
+        },
+        "request-after-external": {
+          "A": {
+            "serialized": "translate3d(10px, 20px, 0px) scale(0.5, 1)",
+            "idlSerialized": "translate3d(10px, 20px, 0px) scale(0.5, 1)",
+            "priority": "important",
+            "computed": "matrix(0.5, 0, 0, 1, 10, 20)"
+          },
+          "B": {
+            "serialized": "translate3d(10px, 20px, 0px) scale(0.5, 1)",
+            "idlSerialized": "translate3d(10px, 20px, 0px) scale(0.5, 1)",
+            "priority": "",
+            "computed": "none"
+          }
+        },
+        "repeat-after-external": {
+          "A": {
+            "serialized": "translate3d(10px, 20px, 0px) scale(0.5, 1)",
+            "idlSerialized": "translate3d(10px, 20px, 0px) scale(0.5, 1)",
+            "priority": "important",
+            "computed": "matrix(0.5, 0, 0, 1, 10, 20)"
+          },
+          "B": {
+            "serialized": "translate3d(10px, 20px, 0px) scale(0.5, 1)",
+            "idlSerialized": "translate3d(10px, 20px, 0px) scale(0.5, 1)",
+            "priority": "",
+            "computed": "none"
+          }
+        }
+      },
+      "originalEquivalent": false
+    },
+    {
+      "id": "plane-transform--external-css-text-same-important",
+      "originalFile": "case-016-plane-transform--external-css-text-same-important.json",
+      "originalSha256": "af57c2e46bfba647b20d25967593831ea6ff8cba4faa4d0f6c5cdde68338e0ee",
+      "family": "plane-transform",
+      "scenario": "external-css-text-same-important",
+      "idl": "transform",
+      "property": "transform",
+      "productionForm": true,
+      "requested": "translate3d(10.000px,20.000px,0) scale(0.5000000,1.0000000)",
+      "referenceStages": {
+        "initial": {
+          "A": {
+            "serialized": "",
+            "idlSerialized": "",
+            "priority": "",
+            "computed": "none"
+          },
+          "B": {
+            "serialized": "",
+            "idlSerialized": "",
+            "priority": "",
+            "computed": "none"
+          }
+        },
+        "prime": {
+          "A": {
+            "serialized": "translate3d(10px, 20px, 0px) scale(0.5, 1)",
+            "idlSerialized": "translate3d(10px, 20px, 0px) scale(0.5, 1)",
+            "priority": "",
+            "computed": "matrix(0.5, 0, 0, 1, 10, 20)"
+          },
+          "B": {
+            "serialized": "translate3d(10px, 20px, 0px) scale(0.5, 1)",
+            "idlSerialized": "translate3d(10px, 20px, 0px) scale(0.5, 1)",
+            "priority": "",
+            "computed": "matrix(0.5, 0, 0, 1, 10, 20)"
+          }
+        },
+        "external-mutation": {
+          "A": {
+            "serialized": "translate3d(10px, 20px, 0px) scale(0.5, 1)",
+            "idlSerialized": "translate3d(10px, 20px, 0px) scale(0.5, 1)",
+            "priority": "important",
+            "computed": "matrix(0.5, 0, 0, 1, 10, 20)"
+          },
+          "B": {
+            "serialized": "translate3d(10px, 20px, 0px) scale(0.5, 1)",
+            "idlSerialized": "translate3d(10px, 20px, 0px) scale(0.5, 1)",
+            "priority": "important",
+            "computed": "matrix(0.5, 0, 0, 1, 10, 20)"
+          }
+        },
+        "request-after-external": {
+          "A": {
+            "serialized": "translate3d(10px, 20px, 0px) scale(0.5, 1)",
+            "idlSerialized": "translate3d(10px, 20px, 0px) scale(0.5, 1)",
+            "priority": "important",
+            "computed": "matrix(0.5, 0, 0, 1, 10, 20)"
+          },
+          "B": {
+            "serialized": "translate3d(10px, 20px, 0px) scale(0.5, 1)",
+            "idlSerialized": "translate3d(10px, 20px, 0px) scale(0.5, 1)",
+            "priority": "",
+            "computed": "matrix(0.5, 0, 0, 1, 10, 20)"
+          }
+        },
+        "repeat-after-external": {
+          "A": {
+            "serialized": "translate3d(10px, 20px, 0px) scale(0.5, 1)",
+            "idlSerialized": "translate3d(10px, 20px, 0px) scale(0.5, 1)",
+            "priority": "important",
+            "computed": "matrix(0.5, 0, 0, 1, 10, 20)"
+          },
+          "B": {
+            "serialized": "translate3d(10px, 20px, 0px) scale(0.5, 1)",
+            "idlSerialized": "translate3d(10px, 20px, 0px) scale(0.5, 1)",
+            "priority": "",
+            "computed": "matrix(0.5, 0, 0, 1, 10, 20)"
+          }
+        }
+      },
+      "originalEquivalent": false
+    },
+    {
+      "id": "opacity-production--priority-only-with-competing-rule",
+      "originalFile": "case-022-opacity-production--priority-only-with-competing-rule.json",
+      "originalSha256": "f6b536484aaf3f49d51e30cc995e1c9b53ce9003587200a528ef660740021bb0",
+      "family": "opacity-production",
+      "scenario": "priority-only-with-competing-rule",
+      "idl": "opacity",
+      "property": "opacity",
+      "productionForm": true,
+      "requested": "0.5",
+      "referenceStages": {
+        "initial": {
+          "A": {
+            "serialized": "",
+            "idlSerialized": "",
+            "priority": "",
+            "computed": "0.25"
+          },
+          "B": {
+            "serialized": "",
+            "idlSerialized": "",
+            "priority": "",
+            "computed": "0.25"
+          }
+        },
+        "prime": {
+          "A": {
+            "serialized": "0.5",
+            "idlSerialized": "0.5",
+            "priority": "",
+            "computed": "0.25"
+          },
+          "B": {
+            "serialized": "0.5",
+            "idlSerialized": "0.5",
+            "priority": "",
+            "computed": "0.25"
+          }
+        },
+        "external-mutation": {
+          "A": {
+            "serialized": "0.5",
+            "idlSerialized": "0.5",
+            "priority": "important",
+            "computed": "0.5"
+          },
+          "B": {
+            "serialized": "0.5",
+            "idlSerialized": "0.5",
+            "priority": "important",
+            "computed": "0.5"
+          }
+        },
+        "request-after-external": {
+          "A": {
+            "serialized": "0.5",
+            "idlSerialized": "0.5",
+            "priority": "important",
+            "computed": "0.5"
+          },
+          "B": {
+            "serialized": "0.5",
+            "idlSerialized": "0.5",
+            "priority": "important",
+            "computed": "0.5"
+          }
+        },
+        "repeat-after-external": {
+          "A": {
+            "serialized": "0.5",
+            "idlSerialized": "0.5",
+            "priority": "important",
+            "computed": "0.5"
+          },
+          "B": {
+            "serialized": "0.5",
+            "idlSerialized": "0.5",
+            "priority": "important",
+            "computed": "0.5"
+          }
+        }
+      },
+      "originalEquivalent": true
+    },
+    {
+      "id": "z-index--priority-only-with-competing-rule",
+      "originalFile": "case-030-z-index--priority-only-with-competing-rule.json",
+      "originalSha256": "b0d0e1ca5a2531ac08810207999ca98fae0dd3e3562dd9107c4286d3a83b3102",
+      "family": "z-index",
+      "scenario": "priority-only-with-competing-rule",
+      "idl": "zIndex",
+      "property": "z-index",
+      "productionForm": true,
+      "requested": "2",
+      "referenceStages": {
+        "initial": {
+          "A": {
+            "serialized": "",
+            "idlSerialized": "",
+            "priority": "",
+            "computed": "7"
+          },
+          "B": {
+            "serialized": "",
+            "idlSerialized": "",
+            "priority": "",
+            "computed": "7"
+          }
+        },
+        "prime": {
+          "A": {
+            "serialized": "2",
+            "idlSerialized": "2",
+            "priority": "",
+            "computed": "7"
+          },
+          "B": {
+            "serialized": "2",
+            "idlSerialized": "2",
+            "priority": "",
+            "computed": "7"
+          }
+        },
+        "external-mutation": {
+          "A": {
+            "serialized": "2",
+            "idlSerialized": "2",
+            "priority": "important",
+            "computed": "2"
+          },
+          "B": {
+            "serialized": "2",
+            "idlSerialized": "2",
+            "priority": "important",
+            "computed": "2"
+          }
+        },
+        "request-after-external": {
+          "A": {
+            "serialized": "2",
+            "idlSerialized": "2",
+            "priority": "important",
+            "computed": "2"
+          },
+          "B": {
+            "serialized": "2",
+            "idlSerialized": "2",
+            "priority": "important",
+            "computed": "2"
+          }
+        },
+        "repeat-after-external": {
+          "A": {
+            "serialized": "2",
+            "idlSerialized": "2",
+            "priority": "important",
+            "computed": "2"
+          },
+          "B": {
+            "serialized": "2",
+            "idlSerialized": "2",
+            "priority": "important",
+            "computed": "2"
+          }
+        }
+      },
+      "originalEquivalent": true
+    },
+    {
+      "id": "clip-polygon--priority-only",
+      "originalFile": "case-037-clip-polygon--priority-only.json",
+      "originalSha256": "8392fab31d25fbacf0e620e90981504bb013feede247f296b4cd97f140de5750",
+      "family": "clip-polygon",
+      "scenario": "priority-only",
+      "idl": "clipPath",
+      "property": "clip-path",
+      "productionForm": true,
+      "requested": "polygon(0.00px 0.00px,120.00px 0.00px,120.00px 80.00px,0.00px 80.00px)",
+      "referenceStages": {
+        "initial": {
+          "A": {
+            "serialized": "",
+            "idlSerialized": "",
+            "priority": "",
+            "computed": "none"
+          },
+          "B": {
+            "serialized": "",
+            "idlSerialized": "",
+            "priority": "",
+            "computed": "none"
+          }
+        },
+        "prime": {
+          "A": {
+            "serialized": "polygon(0px 0px, 120px 0px, 120px 80px, 0px 80px)",
+            "idlSerialized": "polygon(0px 0px, 120px 0px, 120px 80px, 0px 80px)",
+            "priority": "",
+            "computed": "polygon(0px 0px, 120px 0px, 120px 80px, 0px 80px)"
+          },
+          "B": {
+            "serialized": "polygon(0px 0px, 120px 0px, 120px 80px, 0px 80px)",
+            "idlSerialized": "polygon(0px 0px, 120px 0px, 120px 80px, 0px 80px)",
+            "priority": "",
+            "computed": "polygon(0px 0px, 120px 0px, 120px 80px, 0px 80px)"
+          }
+        },
+        "external-mutation": {
+          "A": {
+            "serialized": "polygon(0px 0px, 120px 0px, 120px 80px, 0px 80px)",
+            "idlSerialized": "polygon(0px 0px, 120px 0px, 120px 80px, 0px 80px)",
+            "priority": "important",
+            "computed": "polygon(0px 0px, 120px 0px, 120px 80px, 0px 80px)"
+          },
+          "B": {
+            "serialized": "polygon(0px 0px, 120px 0px, 120px 80px, 0px 80px)",
+            "idlSerialized": "polygon(0px 0px, 120px 0px, 120px 80px, 0px 80px)",
+            "priority": "important",
+            "computed": "polygon(0px 0px, 120px 0px, 120px 80px, 0px 80px)"
+          }
+        },
+        "request-after-external": {
+          "A": {
+            "serialized": "polygon(0px 0px, 120px 0px, 120px 80px, 0px 80px)",
+            "idlSerialized": "polygon(0px 0px, 120px 0px, 120px 80px, 0px 80px)",
+            "priority": "important",
+            "computed": "polygon(0px 0px, 120px 0px, 120px 80px, 0px 80px)"
+          },
+          "B": {
+            "serialized": "polygon(0px 0px, 120px 0px, 120px 80px, 0px 80px)",
+            "idlSerialized": "polygon(0px 0px, 120px 0px, 120px 80px, 0px 80px)",
+            "priority": "",
+            "computed": "polygon(0px 0px, 120px 0px, 120px 80px, 0px 80px)"
+          }
+        },
+        "repeat-after-external": {
+          "A": {
+            "serialized": "polygon(0px 0px, 120px 0px, 120px 80px, 0px 80px)",
+            "idlSerialized": "polygon(0px 0px, 120px 0px, 120px 80px, 0px 80px)",
+            "priority": "important",
+            "computed": "polygon(0px 0px, 120px 0px, 120px 80px, 0px 80px)"
+          },
+          "B": {
+            "serialized": "polygon(0px 0px, 120px 0px, 120px 80px, 0px 80px)",
+            "idlSerialized": "polygon(0px 0px, 120px 0px, 120px 80px, 0px 80px)",
+            "priority": "",
+            "computed": "polygon(0px 0px, 120px 0px, 120px 80px, 0px 80px)"
+          }
+        }
+      },
+      "originalEquivalent": false
+    },
+    {
+      "id": "clip-polygon--priority-only-with-competing-rule",
+      "originalFile": "case-038-clip-polygon--priority-only-with-competing-rule.json",
+      "originalSha256": "cbb65d94d70005291d9732f7bb05e39276c0d57333a4ef055723fc215761e2d6",
+      "family": "clip-polygon",
+      "scenario": "priority-only-with-competing-rule",
+      "idl": "clipPath",
+      "property": "clip-path",
+      "productionForm": true,
+      "requested": "polygon(0.00px 0.00px,120.00px 0.00px,120.00px 80.00px,0.00px 80.00px)",
+      "referenceStages": {
+        "initial": {
+          "A": {
+            "serialized": "",
+            "idlSerialized": "",
+            "priority": "",
+            "computed": "none"
+          },
+          "B": {
+            "serialized": "",
+            "idlSerialized": "",
+            "priority": "",
+            "computed": "none"
+          }
+        },
+        "prime": {
+          "A": {
+            "serialized": "polygon(0px 0px, 120px 0px, 120px 80px, 0px 80px)",
+            "idlSerialized": "polygon(0px 0px, 120px 0px, 120px 80px, 0px 80px)",
+            "priority": "",
+            "computed": "none"
+          },
+          "B": {
+            "serialized": "polygon(0px 0px, 120px 0px, 120px 80px, 0px 80px)",
+            "idlSerialized": "polygon(0px 0px, 120px 0px, 120px 80px, 0px 80px)",
+            "priority": "",
+            "computed": "none"
+          }
+        },
+        "external-mutation": {
+          "A": {
+            "serialized": "polygon(0px 0px, 120px 0px, 120px 80px, 0px 80px)",
+            "idlSerialized": "polygon(0px 0px, 120px 0px, 120px 80px, 0px 80px)",
+            "priority": "important",
+            "computed": "polygon(0px 0px, 120px 0px, 120px 80px, 0px 80px)"
+          },
+          "B": {
+            "serialized": "polygon(0px 0px, 120px 0px, 120px 80px, 0px 80px)",
+            "idlSerialized": "polygon(0px 0px, 120px 0px, 120px 80px, 0px 80px)",
+            "priority": "important",
+            "computed": "polygon(0px 0px, 120px 0px, 120px 80px, 0px 80px)"
+          }
+        },
+        "request-after-external": {
+          "A": {
+            "serialized": "polygon(0px 0px, 120px 0px, 120px 80px, 0px 80px)",
+            "idlSerialized": "polygon(0px 0px, 120px 0px, 120px 80px, 0px 80px)",
+            "priority": "important",
+            "computed": "polygon(0px 0px, 120px 0px, 120px 80px, 0px 80px)"
+          },
+          "B": {
+            "serialized": "polygon(0px 0px, 120px 0px, 120px 80px, 0px 80px)",
+            "idlSerialized": "polygon(0px 0px, 120px 0px, 120px 80px, 0px 80px)",
+            "priority": "",
+            "computed": "none"
+          }
+        },
+        "repeat-after-external": {
+          "A": {
+            "serialized": "polygon(0px 0px, 120px 0px, 120px 80px, 0px 80px)",
+            "idlSerialized": "polygon(0px 0px, 120px 0px, 120px 80px, 0px 80px)",
+            "priority": "important",
+            "computed": "polygon(0px 0px, 120px 0px, 120px 80px, 0px 80px)"
+          },
+          "B": {
+            "serialized": "polygon(0px 0px, 120px 0px, 120px 80px, 0px 80px)",
+            "idlSerialized": "polygon(0px 0px, 120px 0px, 120px 80px, 0px 80px)",
+            "priority": "",
+            "computed": "none"
+          }
+        }
+      },
+      "originalEquivalent": false
+    },
+    {
+      "id": "clip-polygon--external-css-text-same-important",
+      "originalFile": "case-040-clip-polygon--external-css-text-same-important.json",
+      "originalSha256": "34d5e595080da75da7a2a736ee0babbc01e6dbc0f76ff491b1fe35c8bdb051c0",
+      "family": "clip-polygon",
+      "scenario": "external-css-text-same-important",
+      "idl": "clipPath",
+      "property": "clip-path",
+      "productionForm": true,
+      "requested": "polygon(0.00px 0.00px,120.00px 0.00px,120.00px 80.00px,0.00px 80.00px)",
+      "referenceStages": {
+        "initial": {
+          "A": {
+            "serialized": "",
+            "idlSerialized": "",
+            "priority": "",
+            "computed": "none"
+          },
+          "B": {
+            "serialized": "",
+            "idlSerialized": "",
+            "priority": "",
+            "computed": "none"
+          }
+        },
+        "prime": {
+          "A": {
+            "serialized": "polygon(0px 0px, 120px 0px, 120px 80px, 0px 80px)",
+            "idlSerialized": "polygon(0px 0px, 120px 0px, 120px 80px, 0px 80px)",
+            "priority": "",
+            "computed": "polygon(0px 0px, 120px 0px, 120px 80px, 0px 80px)"
+          },
+          "B": {
+            "serialized": "polygon(0px 0px, 120px 0px, 120px 80px, 0px 80px)",
+            "idlSerialized": "polygon(0px 0px, 120px 0px, 120px 80px, 0px 80px)",
+            "priority": "",
+            "computed": "polygon(0px 0px, 120px 0px, 120px 80px, 0px 80px)"
+          }
+        },
+        "external-mutation": {
+          "A": {
+            "serialized": "polygon(0px 0px, 120px 0px, 120px 80px, 0px 80px)",
+            "idlSerialized": "polygon(0px 0px, 120px 0px, 120px 80px, 0px 80px)",
+            "priority": "important",
+            "computed": "polygon(0px 0px, 120px 0px, 120px 80px, 0px 80px)"
+          },
+          "B": {
+            "serialized": "polygon(0px 0px, 120px 0px, 120px 80px, 0px 80px)",
+            "idlSerialized": "polygon(0px 0px, 120px 0px, 120px 80px, 0px 80px)",
+            "priority": "important",
+            "computed": "polygon(0px 0px, 120px 0px, 120px 80px, 0px 80px)"
+          }
+        },
+        "request-after-external": {
+          "A": {
+            "serialized": "polygon(0px 0px, 120px 0px, 120px 80px, 0px 80px)",
+            "idlSerialized": "polygon(0px 0px, 120px 0px, 120px 80px, 0px 80px)",
+            "priority": "important",
+            "computed": "polygon(0px 0px, 120px 0px, 120px 80px, 0px 80px)"
+          },
+          "B": {
+            "serialized": "polygon(0px 0px, 120px 0px, 120px 80px, 0px 80px)",
+            "idlSerialized": "polygon(0px 0px, 120px 0px, 120px 80px, 0px 80px)",
+            "priority": "",
+            "computed": "polygon(0px 0px, 120px 0px, 120px 80px, 0px 80px)"
+          }
+        },
+        "repeat-after-external": {
+          "A": {
+            "serialized": "polygon(0px 0px, 120px 0px, 120px 80px, 0px 80px)",
+            "idlSerialized": "polygon(0px 0px, 120px 0px, 120px 80px, 0px 80px)",
+            "priority": "important",
+            "computed": "polygon(0px 0px, 120px 0px, 120px 80px, 0px 80px)"
+          },
+          "B": {
+            "serialized": "polygon(0px 0px, 120px 0px, 120px 80px, 0px 80px)",
+            "idlSerialized": "polygon(0px 0px, 120px 0px, 120px 80px, 0px 80px)",
+            "priority": "",
+            "computed": "polygon(0px 0px, 120px 0px, 120px 80px, 0px 80px)"
+          }
+        }
+      },
+      "originalEquivalent": false
+    },
+    {
+      "id": "mask-gradient--priority-only",
+      "originalFile": "case-045-mask-gradient--priority-only.json",
+      "originalSha256": "40c7a5378e47b083e8b5dd996c93d98317e7a72ffb5395c3407345d5b9bab9cf",
+      "family": "mask-gradient",
+      "scenario": "priority-only",
+      "idl": "maskImage",
+      "property": "mask-image",
+      "productionForm": true,
+      "requested": "radial-gradient(circle at 60px 40px,black 0px,rgba(0,0,0,.75) 33.6px,transparent 80px)",
+      "referenceStages": {
+        "initial": {
+          "A": {
+            "serialized": "",
+            "idlSerialized": "",
+            "priority": "",
+            "computed": "none"
+          },
+          "B": {
+            "serialized": "",
+            "idlSerialized": "",
+            "priority": "",
+            "computed": "none"
+          }
+        },
+        "prime": {
+          "A": {
+            "serialized": "radial-gradient(circle at 60px 40px, black 0px, rgba(0, 0, 0, 0.75) 33.6px, transparent 80px)",
+            "idlSerialized": "radial-gradient(circle at 60px 40px, black 0px, rgba(0, 0, 0, 0.75) 33.6px, transparent 80px)",
+            "priority": "",
+            "computed": "radial-gradient(circle at 60px 40px, rgb(0, 0, 0) 0px, rgba(0, 0, 0, 0.75) 33.6px, rgba(0, 0, 0, 0) 80px)"
+          },
+          "B": {
+            "serialized": "radial-gradient(circle at 60px 40px, black 0px, rgba(0, 0, 0, 0.75) 33.6px, transparent 80px)",
+            "idlSerialized": "radial-gradient(circle at 60px 40px, black 0px, rgba(0, 0, 0, 0.75) 33.6px, transparent 80px)",
+            "priority": "",
+            "computed": "radial-gradient(circle at 60px 40px, rgb(0, 0, 0) 0px, rgba(0, 0, 0, 0.75) 33.6px, rgba(0, 0, 0, 0) 80px)"
+          }
+        },
+        "external-mutation": {
+          "A": {
+            "serialized": "radial-gradient(circle at 60px 40px, black 0px, rgba(0, 0, 0, 0.75) 33.6px, transparent 80px)",
+            "idlSerialized": "radial-gradient(circle at 60px 40px, black 0px, rgba(0, 0, 0, 0.75) 33.6px, transparent 80px)",
+            "priority": "important",
+            "computed": "radial-gradient(circle at 60px 40px, rgb(0, 0, 0) 0px, rgba(0, 0, 0, 0.75) 33.6px, rgba(0, 0, 0, 0) 80px)"
+          },
+          "B": {
+            "serialized": "radial-gradient(circle at 60px 40px, black 0px, rgba(0, 0, 0, 0.75) 33.6px, transparent 80px)",
+            "idlSerialized": "radial-gradient(circle at 60px 40px, black 0px, rgba(0, 0, 0, 0.75) 33.6px, transparent 80px)",
+            "priority": "important",
+            "computed": "radial-gradient(circle at 60px 40px, rgb(0, 0, 0) 0px, rgba(0, 0, 0, 0.75) 33.6px, rgba(0, 0, 0, 0) 80px)"
+          }
+        },
+        "request-after-external": {
+          "A": {
+            "serialized": "radial-gradient(circle at 60px 40px, black 0px, rgba(0, 0, 0, 0.75) 33.6px, transparent 80px)",
+            "idlSerialized": "radial-gradient(circle at 60px 40px, black 0px, rgba(0, 0, 0, 0.75) 33.6px, transparent 80px)",
+            "priority": "important",
+            "computed": "radial-gradient(circle at 60px 40px, rgb(0, 0, 0) 0px, rgba(0, 0, 0, 0.75) 33.6px, rgba(0, 0, 0, 0) 80px)"
+          },
+          "B": {
+            "serialized": "radial-gradient(circle at 60px 40px, black 0px, rgba(0, 0, 0, 0.75) 33.6px, transparent 80px)",
+            "idlSerialized": "radial-gradient(circle at 60px 40px, black 0px, rgba(0, 0, 0, 0.75) 33.6px, transparent 80px)",
+            "priority": "",
+            "computed": "radial-gradient(circle at 60px 40px, rgb(0, 0, 0) 0px, rgba(0, 0, 0, 0.75) 33.6px, rgba(0, 0, 0, 0) 80px)"
+          }
+        },
+        "repeat-after-external": {
+          "A": {
+            "serialized": "radial-gradient(circle at 60px 40px, black 0px, rgba(0, 0, 0, 0.75) 33.6px, transparent 80px)",
+            "idlSerialized": "radial-gradient(circle at 60px 40px, black 0px, rgba(0, 0, 0, 0.75) 33.6px, transparent 80px)",
+            "priority": "important",
+            "computed": "radial-gradient(circle at 60px 40px, rgb(0, 0, 0) 0px, rgba(0, 0, 0, 0.75) 33.6px, rgba(0, 0, 0, 0) 80px)"
+          },
+          "B": {
+            "serialized": "radial-gradient(circle at 60px 40px, black 0px, rgba(0, 0, 0, 0.75) 33.6px, transparent 80px)",
+            "idlSerialized": "radial-gradient(circle at 60px 40px, black 0px, rgba(0, 0, 0, 0.75) 33.6px, transparent 80px)",
+            "priority": "",
+            "computed": "radial-gradient(circle at 60px 40px, rgb(0, 0, 0) 0px, rgba(0, 0, 0, 0.75) 33.6px, rgba(0, 0, 0, 0) 80px)"
+          }
+        }
+      },
+      "originalEquivalent": false
+    },
+    {
+      "id": "mask-gradient--priority-only-with-competing-rule",
+      "originalFile": "case-046-mask-gradient--priority-only-with-competing-rule.json",
+      "originalSha256": "a4cfbd7920e3e8f38bdc122d174f1836f11f4fafd7f588bf49b5660847826f6f",
+      "family": "mask-gradient",
+      "scenario": "priority-only-with-competing-rule",
+      "idl": "maskImage",
+      "property": "mask-image",
+      "productionForm": true,
+      "requested": "radial-gradient(circle at 60px 40px,black 0px,rgba(0,0,0,.75) 33.6px,transparent 80px)",
+      "referenceStages": {
+        "initial": {
+          "A": {
+            "serialized": "",
+            "idlSerialized": "",
+            "priority": "",
+            "computed": "none"
+          },
+          "B": {
+            "serialized": "",
+            "idlSerialized": "",
+            "priority": "",
+            "computed": "none"
+          }
+        },
+        "prime": {
+          "A": {
+            "serialized": "radial-gradient(circle at 60px 40px, black 0px, rgba(0, 0, 0, 0.75) 33.6px, transparent 80px)",
+            "idlSerialized": "radial-gradient(circle at 60px 40px, black 0px, rgba(0, 0, 0, 0.75) 33.6px, transparent 80px)",
+            "priority": "",
+            "computed": "none"
+          },
+          "B": {
+            "serialized": "radial-gradient(circle at 60px 40px, black 0px, rgba(0, 0, 0, 0.75) 33.6px, transparent 80px)",
+            "idlSerialized": "radial-gradient(circle at 60px 40px, black 0px, rgba(0, 0, 0, 0.75) 33.6px, transparent 80px)",
+            "priority": "",
+            "computed": "none"
+          }
+        },
+        "external-mutation": {
+          "A": {
+            "serialized": "radial-gradient(circle at 60px 40px, black 0px, rgba(0, 0, 0, 0.75) 33.6px, transparent 80px)",
+            "idlSerialized": "radial-gradient(circle at 60px 40px, black 0px, rgba(0, 0, 0, 0.75) 33.6px, transparent 80px)",
+            "priority": "important",
+            "computed": "radial-gradient(circle at 60px 40px, rgb(0, 0, 0) 0px, rgba(0, 0, 0, 0.75) 33.6px, rgba(0, 0, 0, 0) 80px)"
+          },
+          "B": {
+            "serialized": "radial-gradient(circle at 60px 40px, black 0px, rgba(0, 0, 0, 0.75) 33.6px, transparent 80px)",
+            "idlSerialized": "radial-gradient(circle at 60px 40px, black 0px, rgba(0, 0, 0, 0.75) 33.6px, transparent 80px)",
+            "priority": "important",
+            "computed": "radial-gradient(circle at 60px 40px, rgb(0, 0, 0) 0px, rgba(0, 0, 0, 0.75) 33.6px, rgba(0, 0, 0, 0) 80px)"
+          }
+        },
+        "request-after-external": {
+          "A": {
+            "serialized": "radial-gradient(circle at 60px 40px, black 0px, rgba(0, 0, 0, 0.75) 33.6px, transparent 80px)",
+            "idlSerialized": "radial-gradient(circle at 60px 40px, black 0px, rgba(0, 0, 0, 0.75) 33.6px, transparent 80px)",
+            "priority": "important",
+            "computed": "radial-gradient(circle at 60px 40px, rgb(0, 0, 0) 0px, rgba(0, 0, 0, 0.75) 33.6px, rgba(0, 0, 0, 0) 80px)"
+          },
+          "B": {
+            "serialized": "radial-gradient(circle at 60px 40px, black 0px, rgba(0, 0, 0, 0.75) 33.6px, transparent 80px)",
+            "idlSerialized": "radial-gradient(circle at 60px 40px, black 0px, rgba(0, 0, 0, 0.75) 33.6px, transparent 80px)",
+            "priority": "",
+            "computed": "none"
+          }
+        },
+        "repeat-after-external": {
+          "A": {
+            "serialized": "radial-gradient(circle at 60px 40px, black 0px, rgba(0, 0, 0, 0.75) 33.6px, transparent 80px)",
+            "idlSerialized": "radial-gradient(circle at 60px 40px, black 0px, rgba(0, 0, 0, 0.75) 33.6px, transparent 80px)",
+            "priority": "important",
+            "computed": "radial-gradient(circle at 60px 40px, rgb(0, 0, 0) 0px, rgba(0, 0, 0, 0.75) 33.6px, rgba(0, 0, 0, 0) 80px)"
+          },
+          "B": {
+            "serialized": "radial-gradient(circle at 60px 40px, black 0px, rgba(0, 0, 0, 0.75) 33.6px, transparent 80px)",
+            "idlSerialized": "radial-gradient(circle at 60px 40px, black 0px, rgba(0, 0, 0, 0.75) 33.6px, transparent 80px)",
+            "priority": "",
+            "computed": "none"
+          }
+        }
+      },
+      "originalEquivalent": false
+    },
+    {
+      "id": "mask-gradient--external-css-text-same-important",
+      "originalFile": "case-048-mask-gradient--external-css-text-same-important.json",
+      "originalSha256": "c23b4d321bc1029d292cd2d31ded4d3f2f1a210c50f502d358190a504916a7b1",
+      "family": "mask-gradient",
+      "scenario": "external-css-text-same-important",
+      "idl": "maskImage",
+      "property": "mask-image",
+      "productionForm": true,
+      "requested": "radial-gradient(circle at 60px 40px,black 0px,rgba(0,0,0,.75) 33.6px,transparent 80px)",
+      "referenceStages": {
+        "initial": {
+          "A": {
+            "serialized": "",
+            "idlSerialized": "",
+            "priority": "",
+            "computed": "none"
+          },
+          "B": {
+            "serialized": "",
+            "idlSerialized": "",
+            "priority": "",
+            "computed": "none"
+          }
+        },
+        "prime": {
+          "A": {
+            "serialized": "radial-gradient(circle at 60px 40px, black 0px, rgba(0, 0, 0, 0.75) 33.6px, transparent 80px)",
+            "idlSerialized": "radial-gradient(circle at 60px 40px, black 0px, rgba(0, 0, 0, 0.75) 33.6px, transparent 80px)",
+            "priority": "",
+            "computed": "radial-gradient(circle at 60px 40px, rgb(0, 0, 0) 0px, rgba(0, 0, 0, 0.75) 33.6px, rgba(0, 0, 0, 0) 80px)"
+          },
+          "B": {
+            "serialized": "radial-gradient(circle at 60px 40px, black 0px, rgba(0, 0, 0, 0.75) 33.6px, transparent 80px)",
+            "idlSerialized": "radial-gradient(circle at 60px 40px, black 0px, rgba(0, 0, 0, 0.75) 33.6px, transparent 80px)",
+            "priority": "",
+            "computed": "radial-gradient(circle at 60px 40px, rgb(0, 0, 0) 0px, rgba(0, 0, 0, 0.75) 33.6px, rgba(0, 0, 0, 0) 80px)"
+          }
+        },
+        "external-mutation": {
+          "A": {
+            "serialized": "radial-gradient(circle at 60px 40px, black 0px, rgba(0, 0, 0, 0.75) 33.6px, transparent 80px)",
+            "idlSerialized": "radial-gradient(circle at 60px 40px, black 0px, rgba(0, 0, 0, 0.75) 33.6px, transparent 80px)",
+            "priority": "important",
+            "computed": "radial-gradient(circle at 60px 40px, rgb(0, 0, 0) 0px, rgba(0, 0, 0, 0.75) 33.6px, rgba(0, 0, 0, 0) 80px)"
+          },
+          "B": {
+            "serialized": "radial-gradient(circle at 60px 40px, black 0px, rgba(0, 0, 0, 0.75) 33.6px, transparent 80px)",
+            "idlSerialized": "radial-gradient(circle at 60px 40px, black 0px, rgba(0, 0, 0, 0.75) 33.6px, transparent 80px)",
+            "priority": "important",
+            "computed": "radial-gradient(circle at 60px 40px, rgb(0, 0, 0) 0px, rgba(0, 0, 0, 0.75) 33.6px, rgba(0, 0, 0, 0) 80px)"
+          }
+        },
+        "request-after-external": {
+          "A": {
+            "serialized": "radial-gradient(circle at 60px 40px, black 0px, rgba(0, 0, 0, 0.75) 33.6px, transparent 80px)",
+            "idlSerialized": "radial-gradient(circle at 60px 40px, black 0px, rgba(0, 0, 0, 0.75) 33.6px, transparent 80px)",
+            "priority": "important",
+            "computed": "radial-gradient(circle at 60px 40px, rgb(0, 0, 0) 0px, rgba(0, 0, 0, 0.75) 33.6px, rgba(0, 0, 0, 0) 80px)"
+          },
+          "B": {
+            "serialized": "radial-gradient(circle at 60px 40px, black 0px, rgba(0, 0, 0, 0.75) 33.6px, transparent 80px)",
+            "idlSerialized": "radial-gradient(circle at 60px 40px, black 0px, rgba(0, 0, 0, 0.75) 33.6px, transparent 80px)",
+            "priority": "",
+            "computed": "radial-gradient(circle at 60px 40px, rgb(0, 0, 0) 0px, rgba(0, 0, 0, 0.75) 33.6px, rgba(0, 0, 0, 0) 80px)"
+          }
+        },
+        "repeat-after-external": {
+          "A": {
+            "serialized": "radial-gradient(circle at 60px 40px, black 0px, rgba(0, 0, 0, 0.75) 33.6px, transparent 80px)",
+            "idlSerialized": "radial-gradient(circle at 60px 40px, black 0px, rgba(0, 0, 0, 0.75) 33.6px, transparent 80px)",
+            "priority": "important",
+            "computed": "radial-gradient(circle at 60px 40px, rgb(0, 0, 0) 0px, rgba(0, 0, 0, 0.75) 33.6px, rgba(0, 0, 0, 0) 80px)"
+          },
+          "B": {
+            "serialized": "radial-gradient(circle at 60px 40px, black 0px, rgba(0, 0, 0, 0.75) 33.6px, transparent 80px)",
+            "idlSerialized": "radial-gradient(circle at 60px 40px, black 0px, rgba(0, 0, 0, 0.75) 33.6px, transparent 80px)",
+            "priority": "",
+            "computed": "radial-gradient(circle at 60px 40px, rgb(0, 0, 0) 0px, rgba(0, 0, 0, 0.75) 33.6px, rgba(0, 0, 0, 0) 80px)"
+          }
+        }
+      },
+      "originalEquivalent": false
+    },
+    {
+      "id": "visibility--priority-only-with-competing-rule",
+      "originalFile": "case-054-visibility--priority-only-with-competing-rule.json",
+      "originalSha256": "60c865f6de0f72209a405e6182100621ad1a7bac1b343a653ee763c0b2e1872a",
+      "family": "visibility",
+      "scenario": "priority-only-with-competing-rule",
+      "idl": "visibility",
+      "property": "visibility",
+      "productionForm": true,
+      "requested": "visible",
+      "referenceStages": {
+        "initial": {
+          "A": {
+            "serialized": "",
+            "idlSerialized": "",
+            "priority": "",
+            "computed": "hidden"
+          },
+          "B": {
+            "serialized": "",
+            "idlSerialized": "",
+            "priority": "",
+            "computed": "hidden"
+          }
+        },
+        "prime": {
+          "A": {
+            "serialized": "visible",
+            "idlSerialized": "visible",
+            "priority": "",
+            "computed": "hidden"
+          },
+          "B": {
+            "serialized": "visible",
+            "idlSerialized": "visible",
+            "priority": "",
+            "computed": "hidden"
+          }
+        },
+        "external-mutation": {
+          "A": {
+            "serialized": "visible",
+            "idlSerialized": "visible",
+            "priority": "important",
+            "computed": "visible"
+          },
+          "B": {
+            "serialized": "visible",
+            "idlSerialized": "visible",
+            "priority": "important",
+            "computed": "visible"
+          }
+        },
+        "request-after-external": {
+          "A": {
+            "serialized": "visible",
+            "idlSerialized": "visible",
+            "priority": "important",
+            "computed": "visible"
+          },
+          "B": {
+            "serialized": "visible",
+            "idlSerialized": "visible",
+            "priority": "important",
+            "computed": "visible"
+          }
+        },
+        "repeat-after-external": {
+          "A": {
+            "serialized": "visible",
+            "idlSerialized": "visible",
+            "priority": "important",
+            "computed": "visible"
+          },
+          "B": {
+            "serialized": "visible",
+            "idlSerialized": "visible",
+            "priority": "important",
+            "computed": "visible"
+          }
+        }
+      },
+      "originalEquivalent": true
+    },
+    {
+      "id": "opacity-noncanonical-control--priority-only",
+      "originalFile": "case-061-opacity-noncanonical-control--priority-only.json",
+      "originalSha256": "a1f26e84f38044e36b9a75d4371bf2da10b3aa8082d65a61451ffcb2b950f604",
+      "family": "opacity-noncanonical-control",
+      "scenario": "priority-only",
+      "idl": "opacity",
+      "property": "opacity",
+      "productionForm": false,
+      "requested": "0.500",
+      "referenceStages": {
+        "initial": {
+          "A": {
+            "serialized": "",
+            "idlSerialized": "",
+            "priority": "",
+            "computed": "1"
+          },
+          "B": {
+            "serialized": "",
+            "idlSerialized": "",
+            "priority": "",
+            "computed": "1"
+          }
+        },
+        "prime": {
+          "A": {
+            "serialized": "0.5",
+            "idlSerialized": "0.5",
+            "priority": "",
+            "computed": "0.5"
+          },
+          "B": {
+            "serialized": "0.5",
+            "idlSerialized": "0.5",
+            "priority": "",
+            "computed": "0.5"
+          }
+        },
+        "external-mutation": {
+          "A": {
+            "serialized": "0.5",
+            "idlSerialized": "0.5",
+            "priority": "important",
+            "computed": "0.5"
+          },
+          "B": {
+            "serialized": "0.5",
+            "idlSerialized": "0.5",
+            "priority": "important",
+            "computed": "0.5"
+          }
+        },
+        "request-after-external": {
+          "A": {
+            "serialized": "0.5",
+            "idlSerialized": "0.5",
+            "priority": "important",
+            "computed": "0.5"
+          },
+          "B": {
+            "serialized": "0.5",
+            "idlSerialized": "0.5",
+            "priority": "",
+            "computed": "0.5"
+          }
+        },
+        "repeat-after-external": {
+          "A": {
+            "serialized": "0.5",
+            "idlSerialized": "0.5",
+            "priority": "important",
+            "computed": "0.5"
+          },
+          "B": {
+            "serialized": "0.5",
+            "idlSerialized": "0.5",
+            "priority": "",
+            "computed": "0.5"
+          }
+        }
+      },
+      "originalEquivalent": false
+    },
+    {
+      "id": "opacity-noncanonical-control--priority-only-with-competing-rule",
+      "originalFile": "case-062-opacity-noncanonical-control--priority-only-with-competing-rule.json",
+      "originalSha256": "ca0eecc06f9587e6a11155c967443f8d36924aa298267213ffe1dee5ca98da64",
+      "family": "opacity-noncanonical-control",
+      "scenario": "priority-only-with-competing-rule",
+      "idl": "opacity",
+      "property": "opacity",
+      "productionForm": false,
+      "requested": "0.500",
+      "referenceStages": {
+        "initial": {
+          "A": {
+            "serialized": "",
+            "idlSerialized": "",
+            "priority": "",
+            "computed": "0.25"
+          },
+          "B": {
+            "serialized": "",
+            "idlSerialized": "",
+            "priority": "",
+            "computed": "0.25"
+          }
+        },
+        "prime": {
+          "A": {
+            "serialized": "0.5",
+            "idlSerialized": "0.5",
+            "priority": "",
+            "computed": "0.25"
+          },
+          "B": {
+            "serialized": "0.5",
+            "idlSerialized": "0.5",
+            "priority": "",
+            "computed": "0.25"
+          }
+        },
+        "external-mutation": {
+          "A": {
+            "serialized": "0.5",
+            "idlSerialized": "0.5",
+            "priority": "important",
+            "computed": "0.5"
+          },
+          "B": {
+            "serialized": "0.5",
+            "idlSerialized": "0.5",
+            "priority": "important",
+            "computed": "0.5"
+          }
+        },
+        "request-after-external": {
+          "A": {
+            "serialized": "0.5",
+            "idlSerialized": "0.5",
+            "priority": "important",
+            "computed": "0.5"
+          },
+          "B": {
+            "serialized": "0.5",
+            "idlSerialized": "0.5",
+            "priority": "",
+            "computed": "0.25"
+          }
+        },
+        "repeat-after-external": {
+          "A": {
+            "serialized": "0.5",
+            "idlSerialized": "0.5",
+            "priority": "important",
+            "computed": "0.5"
+          },
+          "B": {
+            "serialized": "0.5",
+            "idlSerialized": "0.5",
+            "priority": "",
+            "computed": "0.25"
+          }
+        }
+      },
+      "originalEquivalent": false
+    },
+    {
+      "id": "opacity-noncanonical-control--external-css-text-same-important",
+      "originalFile": "case-064-opacity-noncanonical-control--external-css-text-same-important.json",
+      "originalSha256": "de31f359854fed9cd89d9f4fc262e96758c572a121061ac68226d55667df0b00",
+      "family": "opacity-noncanonical-control",
+      "scenario": "external-css-text-same-important",
+      "idl": "opacity",
+      "property": "opacity",
+      "productionForm": false,
+      "requested": "0.500",
+      "referenceStages": {
+        "initial": {
+          "A": {
+            "serialized": "",
+            "idlSerialized": "",
+            "priority": "",
+            "computed": "1"
+          },
+          "B": {
+            "serialized": "",
+            "idlSerialized": "",
+            "priority": "",
+            "computed": "1"
+          }
+        },
+        "prime": {
+          "A": {
+            "serialized": "0.5",
+            "idlSerialized": "0.5",
+            "priority": "",
+            "computed": "0.5"
+          },
+          "B": {
+            "serialized": "0.5",
+            "idlSerialized": "0.5",
+            "priority": "",
+            "computed": "0.5"
+          }
+        },
+        "external-mutation": {
+          "A": {
+            "serialized": "0.5",
+            "idlSerialized": "0.5",
+            "priority": "important",
+            "computed": "0.5"
+          },
+          "B": {
+            "serialized": "0.5",
+            "idlSerialized": "0.5",
+            "priority": "important",
+            "computed": "0.5"
+          }
+        },
+        "request-after-external": {
+          "A": {
+            "serialized": "0.5",
+            "idlSerialized": "0.5",
+            "priority": "important",
+            "computed": "0.5"
+          },
+          "B": {
+            "serialized": "0.5",
+            "idlSerialized": "0.5",
+            "priority": "",
+            "computed": "0.5"
+          }
+        },
+        "repeat-after-external": {
+          "A": {
+            "serialized": "0.5",
+            "idlSerialized": "0.5",
+            "priority": "important",
+            "computed": "0.5"
+          },
+          "B": {
+            "serialized": "0.5",
+            "idlSerialized": "0.5",
+            "priority": "",
+            "computed": "0.5"
+          }
+        }
+      },
+      "originalEquivalent": false
+    }
+  ]
+}

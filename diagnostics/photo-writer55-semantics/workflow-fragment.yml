@@ -1,0 +1,41 @@
+# Root merges these steps into the existing full-regression job after the
+# original browser and asset preparation, before "Compare real playback".
+# Keep actions/setup-node fixed to 22.23.5. No third workflow or trace rerun.
+- name: Freeze actual candidate writer55 against original66 CSSOM cases
+  working-directory: candidate
+  run: |
+    node --input-type=module <<'NODE'
+    import assert from 'node:assert/strict';
+    import {createRequire} from 'node:module';
+    import {dirname,resolve} from 'node:path';
+    import {realpathSync} from 'node:fs';
+    import {spawnSync} from 'node:child_process';
+    const require=createRequire(resolve('writer55-runtime.cjs'));
+    const core=dirname(require.resolve('playwright-core/package.json'));
+    const {registry}=require(resolve(core,'lib/server/registry/index.js'));
+    const executable=registry.findExecutable('chromium-headless-shell');
+    assert(executable,'Original installed headless shell is unavailable');
+    const command=[resolve('diagnostics/photo-writer55-semantics/run.mjs'),'prepare',resolve('flight-artifacts/writer55'),process.cwd(),realpathSync(executable.executablePath())];
+    const child=spawnSync(process.execPath,command,{stdio:'inherit',shell:false});
+    assert.equal(child.error,undefined);assert.equal(child.signal,null);assert.equal(child.status,0);
+    NODE
+- name: Unique candidate writer55 semantics before any natural full playback
+  working-directory: candidate
+  run: |
+    set +e
+    timeout --signal=TERM --kill-after=10s 180s node diagnostics/photo-writer55-semantics/run.mjs run flight-artifacts/writer55 > flight-artifacts/writer55-run.stdout.txt 2> flight-artifacts/writer55-run.stderr.txt
+    writer55_status=$?
+    printf '%s\n' "$writer55_status" > flight-artifacts/writer55-process.exit-code.txt
+    cat flight-artifacts/writer55-run.stdout.txt
+    cat flight-artifacts/writer55-run.stderr.txt >&2
+    if [ "$writer55_status" -ne 0 ]; then exit "$writer55_status"; fi
+    node --input-type=module <<'NODE'
+    import assert from 'node:assert/strict';
+    import {readFileSync} from 'node:fs';
+    const result=JSON.parse(readFileSync('flight-artifacts/writer55/result.json','utf8'));
+    assert.equal(readFileSync('flight-artifacts/writer55-process.exit-code.txt','utf8').trim(),'0');
+    assert.equal(result.candidate.head,process.env.GITHUB_SHA);
+    for(const key of ['browserClosed','serverClosed','sourceUnchanged','executionComplete','browserIdentityMatched','semanticEquivalencePassed','fullPlaybackCanStart'])assert.equal(result[key],true,key);
+    assert.equal(result.caseSummary.expectedCases,66);assert.equal(result.caseSummary.observedCases,66);
+    assert.equal(result.completionIssues.length,0);
+    NODE

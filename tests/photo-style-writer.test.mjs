@@ -6,7 +6,7 @@ const window={};runInNewContext(readFileSync(new URL('../assets/atmosphere/photo
 const {createStyleWriter}=window.ZTPhotos;
 function node(){
   let value='',writes=0;
-  const style={get transform(){return value},set transform(v){writes++;value=v.replaceAll(',',', ').replaceAll(', 0)',', 0px)')}};
+  const style={get transform(){return value},set transform(v){writes++;value=v.replaceAll(',',', ').replaceAll(', 0)',', 0px)')},getPropertyPriority(){return '';}};
   return {style,writes:()=>writes,external:v=>{value=v}};
 }
 test('CSSOM serialization is not mistaken for a changed requested transform',()=>{

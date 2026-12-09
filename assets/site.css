@@ -600,3 +600,13 @@ html.is-opening .opening{background-size:100% 100%;background-position:center;ba
   .opening[data-beijing-panorama="true"] .flight-caption[data-scene="beijing"] strong.flight-brush-title,.opening[data-beijing-panorama="true"] .flight-caption[data-scene="beijing"] .flight-yuwei-art,.opening[data-beijing-panorama="true"] .flight-caption[data-scene="beijing"] small{max-width:85vw}
   .opening[data-beijing-panorama="true"] .flight-caption[data-scene="beijing"] .flight-panorama-note{position:absolute;left:0;top:calc(var(--temple-panorama-bottom,62vh) + clamp(12px,2vh,20px) - var(--panorama-caption-top));margin-top:0;max-width:84vw;font-size:clamp(12px,1.85vh,17px)}
 }
+
+/* ?templeScroll=1: a mobile-only composition trial. The native photograph,
+   camera, caption typography and reveal transform remain unchanged. Anchor
+   the natural caption box to the existing photo top, not a guessed height.
+   The colophon stays at its original photo-bottom offset. */
+@media(max-width:600px) and (max-aspect-ratio:21/25){
+  .opening[data-beijing-scroll="true"] .flight-photo-group[data-temple-panorama="true"]{background:linear-gradient(180deg,#f4f7f8 0%,#f4f7f8 39.2%,#d2c0af 39.2%,#d2c0af 100%)}
+  .opening[data-beijing-scroll="true"][data-beijing-panorama="true"] .flight-caption[data-scene="beijing"]{--temple-scroll-gap:clamp(16px,2vh,20px);top:auto;bottom:calc(100% - var(--temple-panorama-top,31vh) + var(--temple-scroll-gap))}
+  .opening[data-beijing-scroll="true"][data-beijing-panorama="true"] .flight-caption[data-scene="beijing"] .flight-panorama-note{top:calc(100% + var(--temple-panorama-bottom,62vh) - var(--temple-panorama-top,31vh) + var(--temple-scroll-gap) + clamp(12px,2vh,20px))}
+}
