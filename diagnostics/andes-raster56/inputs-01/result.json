@@ -1,0 +1,1142 @@
+{
+  "version": 1,
+  "kind": "pure-node-original-renderer-input-recorder",
+  "parent": "f6036800d7db87f649fc7bcedfebfe82d4d1dbac",
+  "node": "v22.23.5",
+  "viewport": {
+    "width": 1280,
+    "height": 720,
+    "dpr": 1
+  },
+  "cases": [
+    {
+      "id": "01",
+      "kind": "observed54-submitted-time",
+      "t": 7.783300000000005,
+      "pointerX": 0,
+      "pointerY": 0,
+      "moving": true
+    },
+    {
+      "id": "02",
+      "kind": "observed54-submitted-time",
+      "t": 8.033300000000004,
+      "pointerX": 0,
+      "pointerY": 0,
+      "moving": true
+    },
+    {
+      "id": "03",
+      "kind": "observed54-submitted-time",
+      "t": 8.633300000000004,
+      "pointerX": 0,
+      "pointerY": 0,
+      "moving": true
+    },
+    {
+      "id": "04",
+      "kind": "observed54-submitted-time",
+      "t": 9.4333,
+      "pointerX": 0,
+      "pointerY": 0,
+      "moving": true
+    },
+    {
+      "id": "05",
+      "kind": "observed54-submitted-time",
+      "t": 10.766699999999997,
+      "pointerX": 0,
+      "pointerY": 0,
+      "moving": true
+    },
+    {
+      "id": "06",
+      "kind": "observed54-submitted-time",
+      "t": 11.999999999999998,
+      "pointerX": 0,
+      "pointerY": 0,
+      "moving": true
+    },
+    {
+      "id": "07",
+      "kind": "observed54-submitted-time",
+      "t": 12.049999999999999,
+      "pointerX": 0,
+      "pointerY": 0,
+      "moving": true
+    },
+    {
+      "id": "08",
+      "kind": "observed54-submitted-time",
+      "t": 12.999899999999998,
+      "pointerX": 0,
+      "pointerY": 0,
+      "moving": true
+    },
+    {
+      "id": "09",
+      "kind": "observed54-submitted-time",
+      "t": 13.849799999999998,
+      "pointerX": 0,
+      "pointerY": 0,
+      "moving": true
+    },
+    {
+      "id": "10",
+      "kind": "observed54-submitted-time",
+      "t": 14.099799999999998,
+      "pointerX": 0,
+      "pointerY": 0,
+      "moving": true
+    },
+    {
+      "id": "11-pointer-positive",
+      "kind": "diagnostic-control",
+      "t": 10.766699999999997,
+      "pointerX": 0.35,
+      "pointerY": -0.22,
+      "moving": true
+    },
+    {
+      "id": "12-neutral-restore",
+      "kind": "diagnostic-control",
+      "t": 10.766699999999997,
+      "pointerX": 0,
+      "pointerY": 0,
+      "moving": true
+    }
+  ],
+  "repoRoot": "/workspace/scratch/01e779cd12b6/homepage",
+  "evidencePath": "/workspace/scratch/01e779cd12b6/logs/diagnostic54-ci-originals/artifact/glass-trace54/page-evidence.json",
+  "browserStarted": false,
+  "imageDecoded": false,
+  "realDrawingSurfaceCreated": false,
+  "completed": true,
+  "inputQualified": true,
+  "errors": [],
+  "comparisons": [
+    {
+      "target": {
+        "t": 7.783300000000005,
+        "group": "andes",
+        "count": 6
+      },
+      "expected": {
+        "group": "andes",
+        "viewport": {
+          "width": 1280,
+          "height": 720
+        },
+        "knownViewport": true,
+        "groupOpacityPositive": true,
+        "firstOptions": {
+          "opacity": 1,
+          "transform": "none",
+          "clip": "none",
+          "mask": "radial-gradient(circle at 640px 249.50876211962634px,black 0px,rgba(0,0,0,.75) 19.81607001705098px,transparent 47.18111908821662px)",
+          "z": 2
+        },
+        "sources": [
+          {
+            "src": "assets/atmosphere/hd/andes-p0-hd.webp",
+            "width": 4096,
+            "height": 2305,
+            "mode": null,
+            "eligible": true,
+            "firstAlpha": 1,
+            "firstGeometry": {
+              "x": -103.54728960000011,
+              "y": -58.659090618181835,
+              "width": 1383.5472896,
+              "height": 778.6590906181818
+            }
+          },
+          {
+            "src": "assets/atmosphere/hd/andes-p1-hd.webp",
+            "width": 4096,
+            "height": 1691,
+            "mode": null,
+            "eligible": true,
+            "firstAlpha": 1,
+            "firstGeometry": {
+              "x": -111.55852800000025,
+              "y": 145.45042811342927,
+              "width": 1391.5585280000003,
+              "height": 574.5495718865707
+            }
+          },
+          {
+            "src": "assets/atmosphere/hd/andes-p2-hd.webp",
+            "width": 4096,
+            "height": 1690,
+            "mode": null,
+            "eligible": true,
+            "firstAlpha": 1,
+            "firstGeometry": {
+              "x": -121.02635520000013,
+              "y": 141.883412798522,
+              "width": 1401.0263552000001,
+              "height": 578.116587201478
+            }
+          },
+          {
+            "src": "assets/atmosphere/mist.webp",
+            "width": 640,
+            "height": 180,
+            "mode": "mist",
+            "eligible": true,
+            "firstAlpha": 0.32,
+            "firstGeometry": {
+              "x": -324.68560766625103,
+              "y": 315.507532156257,
+              "width": 1561.6,
+              "height": 208.79999999999998
+            }
+          },
+          {
+            "src": "assets/atmosphere/mist.webp",
+            "width": 640,
+            "height": 180,
+            "mode": "mist",
+            "eligible": true,
+            "firstAlpha": 0.32,
+            "firstGeometry": {
+              "x": 491.7144109291643,
+              "y": 269.72839876093974,
+              "width": 1561.6,
+              "height": 208.79999999999998
+            }
+          },
+          {
+            "src": "assets/atmosphere/hd/andes-p3-hd.webp",
+            "width": 3396,
+            "height": 1698,
+            "mode": null,
+            "eligible": true,
+            "firstAlpha": 1,
+            "firstGeometry": {
+              "x": -123.10032256000001,
+              "y": 132.50398793745225,
+              "width": 1174.87740075,
+              "height": 587.4960120625477
+            }
+          }
+        ]
+      },
+      "actual": {
+        "group": "andes",
+        "viewport": {
+          "width": 1280,
+          "height": 720
+        },
+        "knownViewport": true,
+        "groupOpacityPositive": true,
+        "firstOptions": {
+          "opacity": 1,
+          "transform": "none",
+          "clip": "none",
+          "mask": "radial-gradient(circle at 640px 249.50876211962634px,black 0px,rgba(0,0,0,.75) 19.81607001705098px,transparent 47.18111908821662px)",
+          "z": 2
+        },
+        "sources": [
+          {
+            "src": "assets/atmosphere/hd/andes-p0-hd.webp",
+            "width": 4096,
+            "height": 2305,
+            "mode": null,
+            "eligible": true,
+            "firstAlpha": 1,
+            "firstGeometry": {
+              "x": -103.54728960000011,
+              "y": -58.659090618181835,
+              "width": 1383.5472896,
+              "height": 778.6590906181818
+            }
+          },
+          {
+            "src": "assets/atmosphere/hd/andes-p1-hd.webp",
+            "width": 4096,
+            "height": 1691,
+            "mode": null,
+            "eligible": true,
+            "firstAlpha": 1,
+            "firstGeometry": {
+              "x": -111.55852800000025,
+              "y": 145.45042811342927,
+              "width": 1391.5585280000003,
+              "height": 574.5495718865707
+            }
+          },
+          {
+            "src": "assets/atmosphere/hd/andes-p2-hd.webp",
+            "width": 4096,
+            "height": 1690,
+            "mode": null,
+            "eligible": true,
+            "firstAlpha": 1,
+            "firstGeometry": {
+              "x": -121.02635520000013,
+              "y": 141.883412798522,
+              "width": 1401.0263552000001,
+              "height": 578.116587201478
+            }
+          },
+          {
+            "src": "assets/atmosphere/mist.webp",
+            "width": 640,
+            "height": 180,
+            "mode": "mist",
+            "eligible": true,
+            "firstAlpha": 0.32,
+            "firstGeometry": {
+              "x": -324.68560766625103,
+              "y": 315.507532156257,
+              "width": 1561.6,
+              "height": 208.79999999999998
+            }
+          },
+          {
+            "src": "assets/atmosphere/mist.webp",
+            "width": 640,
+            "height": 180,
+            "mode": "mist",
+            "eligible": true,
+            "firstAlpha": 0.32,
+            "firstGeometry": {
+              "x": 491.7144109291643,
+              "y": 269.72839876093974,
+              "width": 1561.6,
+              "height": 208.79999999999998
+            }
+          },
+          {
+            "src": "assets/atmosphere/hd/andes-p3-hd.webp",
+            "width": 3396,
+            "height": 1698,
+            "mode": null,
+            "eligible": true,
+            "firstAlpha": 1,
+            "firstGeometry": {
+              "x": -123.10032256000001,
+              "y": 132.50398793745225,
+              "width": 1174.87740075,
+              "height": 587.4960120625477
+            }
+          }
+        ]
+      },
+      "differences": [],
+      "passed": true,
+      "referenceMetadata": {
+        "firstRenderSerial": 86,
+        "lastRenderSerial": 116,
+        "count": 31,
+        "signature": "group-opacity-positive:1;6#0:4096x2305::1;7#0:4096x1691::1;8#0:4096x1690::1;9#0:640x180:mist:1;9#0:640x180:mist:1;10#0:3396x1698::1;"
+      }
+    },
+    {
+      "target": {
+        "t": 12.049999999999999,
+        "group": "andes",
+        "count": 5
+      },
+      "expected": {
+        "group": "andes",
+        "viewport": {
+          "width": 1280,
+          "height": 720
+        },
+        "knownViewport": true,
+        "groupOpacityPositive": true,
+        "firstOptions": {
+          "opacity": 1,
+          "transform": "none",
+          "clip": "none",
+          "mask": "linear-gradient(184deg,transparent -301.69px,black 0.71px)",
+          "z": 2
+        },
+        "sources": [
+          {
+            "src": "assets/atmosphere/hd/andes-p0-hd.webp",
+            "width": 4096,
+            "height": 2305,
+            "mode": null,
+            "eligible": true,
+            "firstAlpha": 1,
+            "firstGeometry": {
+              "x": -184.84373815842147,
+              "y": -66.88607996979879,
+              "width": 1520.1750898239695,
+              "height": 855.5530858399254
+            }
+          },
+          {
+            "src": "assets/atmosphere/hd/andes-p1-hd.webp",
+            "width": 4096,
+            "height": 1691,
+            "mode": null,
+            "eligible": true,
+            "firstAlpha": 1,
+            "firstGeometry": {
+              "x": -207.5689924834948,
+              "y": 168.3114412621664,
+              "width": 1541.0886796462787,
+              "height": 636.2878911047928
+            }
+          },
+          {
+            "src": "assets/atmosphere/hd/andes-p2-hd.webp",
+            "width": 4096,
+            "height": 1690,
+            "mode": null,
+            "eligible": true,
+            "firstAlpha": 1,
+            "firstGeometry": {
+              "x": -234.42611123130897,
+              "y": 177.3180498224475,
+              "width": 1565.8047403453716,
+              "height": 646.1103956771323
+            }
+          },
+          {
+            "src": "assets/atmosphere/mist.webp",
+            "width": 640,
+            "height": 180,
+            "mode": "mist",
+            "eligible": true,
+            "firstAlpha": 0.32,
+            "firstGeometry": {
+              "x": -337.19506240584553,
+              "y": 307.9416901466068,
+              "width": 1561.6,
+              "height": 208.79999999999998
+            }
+          },
+          {
+            "src": "assets/atmosphere/mist.webp",
+            "width": 640,
+            "height": 180,
+            "mode": "mist",
+            "eligible": true,
+            "firstAlpha": 0.32,
+            "firstGeometry": {
+              "x": 355.7058639681175,
+              "y": 263.2083069878077,
+              "width": 1561.6,
+              "height": 208.79999999999998
+            }
+          }
+        ]
+      },
+      "actual": {
+        "group": "andes",
+        "viewport": {
+          "width": 1280,
+          "height": 720
+        },
+        "knownViewport": true,
+        "groupOpacityPositive": true,
+        "firstOptions": {
+          "opacity": 1,
+          "transform": "none",
+          "clip": "none",
+          "mask": "linear-gradient(184deg,transparent -301.69px,black 0.71px)",
+          "z": 2
+        },
+        "sources": [
+          {
+            "src": "assets/atmosphere/hd/andes-p0-hd.webp",
+            "width": 4096,
+            "height": 2305,
+            "mode": null,
+            "eligible": true,
+            "firstAlpha": 1,
+            "firstGeometry": {
+              "x": -184.84373815842147,
+              "y": -66.88607996979879,
+              "width": 1520.1750898239695,
+              "height": 855.5530858399254
+            }
+          },
+          {
+            "src": "assets/atmosphere/hd/andes-p1-hd.webp",
+            "width": 4096,
+            "height": 1691,
+            "mode": null,
+            "eligible": true,
+            "firstAlpha": 1,
+            "firstGeometry": {
+              "x": -207.5689924834948,
+              "y": 168.3114412621664,
+              "width": 1541.0886796462787,
+              "height": 636.2878911047928
+            }
+          },
+          {
+            "src": "assets/atmosphere/hd/andes-p2-hd.webp",
+            "width": 4096,
+            "height": 1690,
+            "mode": null,
+            "eligible": true,
+            "firstAlpha": 1,
+            "firstGeometry": {
+              "x": -234.42611123130897,
+              "y": 177.3180498224475,
+              "width": 1565.8047403453716,
+              "height": 646.1103956771323
+            }
+          },
+          {
+            "src": "assets/atmosphere/mist.webp",
+            "width": 640,
+            "height": 180,
+            "mode": "mist",
+            "eligible": true,
+            "firstAlpha": 0.32,
+            "firstGeometry": {
+              "x": -337.19506240584553,
+              "y": 307.9416901466068,
+              "width": 1561.6,
+              "height": 208.79999999999998
+            }
+          },
+          {
+            "src": "assets/atmosphere/mist.webp",
+            "width": 640,
+            "height": 180,
+            "mode": "mist",
+            "eligible": true,
+            "firstAlpha": 0.32,
+            "firstGeometry": {
+              "x": 355.7058639681175,
+              "y": 263.2083069878077,
+              "width": 1561.6,
+              "height": 208.79999999999998
+            }
+          }
+        ]
+      },
+      "differences": [],
+      "passed": true,
+      "referenceMetadata": {
+        "firstRenderSerial": 117,
+        "lastRenderSerial": 132,
+        "count": 16,
+        "signature": "group-opacity-positive:1;6#0:4096x2305::1;7#0:4096x1691::1;8#0:4096x1690::1;9#0:640x180:mist:1;9#0:640x180:mist:1;"
+      }
+    },
+    {
+      "target": {
+        "t": 12.049999999999999,
+        "group": "ridge-crest",
+        "count": 1
+      },
+      "expected": {
+        "group": "ridge-crest",
+        "viewport": {
+          "width": 1280,
+          "height": 720
+        },
+        "knownViewport": true,
+        "groupOpacityPositive": true,
+        "firstOptions": {
+          "opacity": 1,
+          "transform": "none",
+          "clip": "none",
+          "mask": "none",
+          "z": 3
+        },
+        "sources": [
+          {
+            "src": "assets/atmosphere/hd/andes-p3-hd.webp",
+            "width": 3396,
+            "height": 1698,
+            "mode": null,
+            "eligible": true,
+            "firstAlpha": 1,
+            "firstGeometry": {
+              "x": -279.8766198814561,
+              "y": 188.78301039306615,
+              "width": 1332.890136788576,
+              "height": 666.5100881001791
+            }
+          }
+        ]
+      },
+      "actual": {
+        "group": "ridge-crest",
+        "viewport": {
+          "width": 1280,
+          "height": 720
+        },
+        "knownViewport": true,
+        "groupOpacityPositive": true,
+        "firstOptions": {
+          "opacity": 1,
+          "transform": "none",
+          "clip": "none",
+          "mask": "none",
+          "z": 3
+        },
+        "sources": [
+          {
+            "src": "assets/atmosphere/hd/andes-p3-hd.webp",
+            "width": 3396,
+            "height": 1698,
+            "mode": null,
+            "eligible": true,
+            "firstAlpha": 1,
+            "firstGeometry": {
+              "x": -279.8766198814561,
+              "y": 188.78301039306615,
+              "width": 1332.890136788576,
+              "height": 666.5100881001791
+            }
+          }
+        ]
+      },
+      "differences": [],
+      "passed": true,
+      "referenceMetadata": {
+        "firstRenderSerial": 117,
+        "lastRenderSerial": 131,
+        "count": 15,
+        "signature": "group-opacity-positive:1;10#0:3396x1698::1;"
+      }
+    }
+  ],
+  "limitations": [
+    "This executes original JavaScript with simulated already-loaded image metadata and non-drawing Canvas/Orbit dependencies. It is not a startup, source-decode, raster, browser, GPU or FPS result.",
+    "Ten times/pointers are original54 submissions. Only first aggregate photo records at two times independently captured full original geometry/options; remaining values are exact-parent renderer derivations.",
+    "Observer image IDs, revisions, signature counts and first/last render serials depend on original full-film history; they are preserved as reference metadata, not forged by this isolated recorder.",
+    "The eventual fixture replays original three photo.warm groups followed by twelve frozen selections. It does not reproduce every natural-film frame or full-page weather/text/Earth drawing."
+  ],
+  "reference54": {
+    "path": "/workspace/scratch/01e779cd12b6/logs/diagnostic54-ci-originals/artifact/glass-trace54/page-evidence.json",
+    "bytes": 432478,
+    "sha256": "65ab750cc7776aad6774a126196530ce11651cdc4b5affd50ec5ddf826ad6e4d",
+    "viewport": {
+      "width": 1280,
+      "height": 720,
+      "dpr": 1
+    },
+    "submissions": [
+      {
+        "serial": 86,
+        "t": 7.783300000000005,
+        "enteredAt": 21772.699999999997,
+        "pointerX": 0,
+        "pointerY": 0,
+        "moving": true,
+        "startMarker": "flight54:176:render-begin",
+        "returnedAt": 21774.699999999997,
+        "status": "returned",
+        "endMarker": "flight54:177:render-end"
+      },
+      {
+        "serial": 87,
+        "t": 8.033300000000004,
+        "enteredAt": 22246.800000000003,
+        "pointerX": 0,
+        "pointerY": 0,
+        "moving": true,
+        "startMarker": "flight54:178:render-begin",
+        "returnedAt": 22247.699999999997,
+        "status": "returned",
+        "endMarker": "flight54:179:render-end"
+      },
+      {
+        "serial": 90,
+        "t": 8.633300000000004,
+        "enteredAt": 25612,
+        "pointerX": 0,
+        "pointerY": 0,
+        "moving": true,
+        "startMarker": "flight54:184:render-begin",
+        "returnedAt": 25613.899999999994,
+        "status": "returned",
+        "endMarker": "flight54:185:render-end"
+      },
+      {
+        "serial": 103,
+        "t": 9.4333,
+        "enteredAt": 26491.199999999997,
+        "pointerX": 0,
+        "pointerY": 0,
+        "moving": true,
+        "startMarker": "flight54:210:render-begin",
+        "returnedAt": 26491.699999999997,
+        "status": "returned",
+        "endMarker": "flight54:211:render-end"
+      },
+      {
+        "serial": 109,
+        "t": 10.766699999999997,
+        "enteredAt": 27856.5,
+        "pointerX": 0,
+        "pointerY": 0,
+        "moving": true,
+        "startMarker": "flight54:222:render-begin",
+        "returnedAt": 27857,
+        "status": "returned",
+        "endMarker": "flight54:223:render-end"
+      },
+      {
+        "serial": 116,
+        "t": 11.999999999999998,
+        "enteredAt": 30263.300000000003,
+        "pointerX": 0,
+        "pointerY": 0,
+        "moving": true,
+        "startMarker": "flight54:238:render-begin",
+        "returnedAt": 30263.699999999997,
+        "status": "returned",
+        "endMarker": "flight54:239:render-end"
+      },
+      {
+        "serial": 117,
+        "t": 12.049999999999999,
+        "enteredAt": 30321.600000000006,
+        "pointerX": 0,
+        "pointerY": 0,
+        "moving": true,
+        "startMarker": "flight54:240:render-begin",
+        "returnedAt": 30327,
+        "status": "returned",
+        "endMarker": "flight54:241:render-end"
+      },
+      {
+        "serial": 126,
+        "t": 12.999899999999998,
+        "enteredAt": 31307.100000000006,
+        "pointerX": 0,
+        "pointerY": 0,
+        "moving": true,
+        "startMarker": "flight54:258:render-begin",
+        "returnedAt": 31312.199999999997,
+        "status": "returned",
+        "endMarker": "flight54:259:render-end"
+      },
+      {
+        "serial": 132,
+        "t": 13.849799999999998,
+        "enteredAt": 32173.5,
+        "pointerX": 0,
+        "pointerY": 0,
+        "moving": true,
+        "startMarker": "flight54:270:render-begin",
+        "returnedAt": 32176.100000000006,
+        "status": "returned",
+        "endMarker": "flight54:271:render-end"
+      },
+      {
+        "serial": 133,
+        "t": 14.099799999999998,
+        "enteredAt": 32538.399999999994,
+        "pointerX": 0,
+        "pointerY": 0,
+        "moving": true,
+        "startMarker": "flight54:272:render-begin",
+        "returnedAt": 32542.5,
+        "status": "returned",
+        "endMarker": "flight54:273:render-end"
+      }
+    ]
+  },
+  "restoreInputDifferences": [],
+  "inputs": {
+    "file": "draw-inputs.json",
+    "bytes": 48324,
+    "sha256": "70df80083cd8a6db8610c0a62c08571056dc24c172b55d6534fd4967a6d56fce"
+  },
+  "sourceManifest": [
+    {
+      "file": "assets/atmosphere/render.js",
+      "gitBlob": "7bc81e31a303ef9b53d2edee896f88c1392aa950",
+      "bytes": 56346,
+      "sha256": "b3a884f48a023be54e2cd96cfe6eea8f1f1775bf6c94e0e4485067744754c76b"
+    },
+    {
+      "file": "assets/atmosphere/photos.js",
+      "gitBlob": "f788638dae7e2ec5610ac77e1795e87eb4babbba",
+      "bytes": 7731,
+      "sha256": "44689441a1ebffaa001a847eaa4b104592cacb6b3db6e7aed56c28922954b7dd"
+    },
+    {
+      "file": "assets/atmosphere/planes.json",
+      "gitBlob": "a980d2059aa9549c53b23efbeba056fd850b606c",
+      "bytes": 689,
+      "sha256": "56dff96b612d15f055487aa7482a4ac73b0728dfefc4cfcff91ed90fb54f0775"
+    },
+    {
+      "file": "assets/atmosphere/hd/planes.json",
+      "gitBlob": "4c125c4543ace30027545d8d1ba4379f0c240fd5",
+      "bytes": 1312,
+      "sha256": "5f51fdbe3fb4fa906db71497a75002d25e026086d959299b2ba79d8782011a38"
+    }
+  ],
+  "loadedAssetHeaders": [
+    {
+      "src": "assets/atmosphere/earth-west.webp",
+      "gitBlob": "375dc4311ff6f9c4eec7b64eadaae0b372973261",
+      "bytes": 268076,
+      "sha256": "e424989b674f8d658993ae89781017ec6030cfe056524e37e49b422c209da6e5",
+      "width": 1536,
+      "height": 1536,
+      "headerKind": "VP8X",
+      "headerPrefixHex": "524946462417040057454250565038580a00000010000000ff0500ff0500414c5048356900000d27b0fe111181e33692dcb0f9074088e8bf64c2c0478e236202"
+    },
+    {
+      "src": "assets/atmosphere/hd/earth-west-4k.webp",
+      "gitBlob": "526683ae4bc01d7271c0f4c3c496724835cc024a",
+      "bytes": 2203584,
+      "sha256": "5b9734a6a6f91eee96e4c24aa50d43d8acd20f9818e7812029bdf59ad1fbe9a2",
+      "width": 4096,
+      "height": 4096,
+      "headerKind": "VP8X",
+      "headerPrefixHex": "52494646b89f210057454250565038580a00000010000000ff0f00ff0f00414c5048a3a201000567a0a86d1ba8e58fb8af6b031111093ed9b68de520922445ea"
+    },
+    {
+      "src": "assets/atmosphere/hd/santiago-cinema.webp",
+      "gitBlob": "9478771aef57ee029d6f3859618611cac47f1fc9",
+      "bytes": 2947460,
+      "sha256": "6b8ed4cba02a25dbcd400471673b97296cda9677a7e7279e6fb09aef45f3a5c1",
+      "width": 3898,
+      "height": 2041,
+      "headerKind": "VP8X",
+      "headerPrefixHex": "524946467cf92c0057454250565038580a00000020000000390f00f807004943435024020000000002246170706c040000006d6e74725247422058595a2007df"
+    },
+    {
+      "src": "assets/atmosphere/santiago.webp",
+      "gitBlob": "5432a363e34ebd21f3c89a52873acf98919eb09a",
+      "bytes": 355324,
+      "sha256": "ca557cf63002114f00941d9012f52241841d1913dd2a49327f85a9a384002b81",
+      "width": 1672,
+      "height": 941,
+      "headerKind": "VP8 ",
+      "headerPrefixHex": "52494646f46b05005745425056503820e86b050070d60f9d012a8806ad033e2d14884321a12126a6327b48d00589676e2dabb8ae1d4d562fa20eddcf43de3676"
+    },
+    {
+      "src": "assets/atmosphere/santiago-region.webp",
+      "gitBlob": "102f832916830f33a53fde33938617a044bece46",
+      "bytes": 90914,
+      "sha256": "0776f594f56bba3f63676cf7a2cfac3e319c47d8767f4eade75a9e5bd07b4885",
+      "width": 1024,
+      "height": 1024,
+      "headerKind": "VP8 ",
+      "headerPrefixHex": "524946461a63010057454250565038200e630100902b069d012a000400043e5d2c924723a2a1a82493d9e9000b896741a5af826738a08faea546d3f7b0dd136d"
+    },
+    {
+      "src": "assets/atmosphere/hd/santiago-region-hd.webp",
+      "gitBlob": "27def640e10b9608f3851860949b6eeb95c58f25",
+      "bytes": 2478430,
+      "sha256": "1b340c336b603c36eb2e54afd1cf9b3368347d27d22492be0e9c81cb9e41a4c5",
+      "width": 4096,
+      "height": 4096,
+      "headerKind": "VP8 ",
+      "headerPrefixHex": "5249464656d1250057454250565038204ad12500d049769d012a001000103e391a8a442221a125a5b4fa18b00709674a73d4c81bffcf374bd83dfd9cfff7cd8b"
+    },
+    {
+      "src": "assets/atmosphere/santiago-460.webp",
+      "gitBlob": "a718d4da02fbe4fd44aabaf7ead163a87939652f",
+      "bytes": 153978,
+      "sha256": "547374484a2a75f3ed4491516e2d44d903dd27f2572c451deb62d51ed5726aac",
+      "width": 1024,
+      "height": 1024,
+      "headerKind": "VP8 ",
+      "headerPrefixHex": "5249464672590200574542505650382066590200b05a099d012a000400043e5d289145a3a2a1a42772dc08800b89676ed1b456afefe80496ef3f7f5cf16b2fed"
+    },
+    {
+      "src": "assets/atmosphere/hd/santiago-460-hd.webp",
+      "gitBlob": "a114670041c13ca056fadacf3ab318108405fb5a",
+      "bytes": 4729088,
+      "sha256": "596381e2e4b38f196ba15b69e958318e8137fa6ff3a2189c931b33350079b477",
+      "width": 4096,
+      "height": 4096,
+      "headerKind": "VP8 ",
+      "headerPrefixHex": "52494646f82848005745425056503820ec284800703aa69d012a001000103e39168942a221212230588a584007096540bcc331b3f93ece7fd2b87c5b9caef03d"
+    },
+    {
+      "src": "assets/atmosphere/santiago-88.webp",
+      "gitBlob": "2f4c787e1468f20312c721f3c4a9586062a6fe7d",
+      "bytes": 263426,
+      "sha256": "c7272d589e5ce2239ebdcbf1928a4c54f095a3875d55248ca8e52f2fa8e8cb41",
+      "width": 1024,
+      "height": 1024,
+      "headerKind": "VP8 ",
+      "headerPrefixHex": "52494646fa0404005745425056503820ee040400d0be0c9d012a000400043e5d268f45a3a2211559a6bc3805c4b2805b457d5f5b9b066ff99fff3cef79cfd43f"
+    },
+    {
+      "src": "assets/atmosphere/hd/santiago-88-hd.webp",
+      "gitBlob": "49dc68d8b8749f61ca802b29fa86edefaba5e3f9",
+      "bytes": 4836770,
+      "sha256": "7beb2b6750cb39dc3ddc20eb27de571283916595eeaf3e7a8295ae5248b00468",
+      "width": 4096,
+      "height": 4096,
+      "headerKind": "VP8 ",
+      "headerPrefixHex": "524946469acd490057454250565038208ecd4900503dd79d012a001000103e39188943a221a1142a8e7c200384b2b714711b5745a6d55c830c14c4bc05751abf"
+    },
+    {
+      "src": "assets/atmosphere/mist.webp",
+      "gitBlob": "62ced202021455355576dae4fe60eb6f3a930f3e",
+      "bytes": 16278,
+      "sha256": "3dd8a2f5953414c6552357e9d17657905c17359e4e15d54682b15fff840d8ed6",
+      "width": 640,
+      "height": 180,
+      "headerKind": "VP8L",
+      "headerPrefixHex": "524946468e3f0000574542505650384c813f00002f7fc22c1009496e23499204b9bb85e76458ffffc1111999b3dd23fa3f01fc2703f29bfc3b721330c743e62e"
+    },
+    {
+      "src": "assets/atmosphere/santiago-17.webp",
+      "gitBlob": "4e624b00bd0bd4f35158d679cb063222ba655978",
+      "bytes": 239808,
+      "sha256": "1acfa2a8da83664e2e8fb637215ab63b25d40b11fb0f3a473b3a4027a642f860",
+      "width": 1024,
+      "height": 1024,
+      "headerKind": "VP8 ",
+      "headerPrefixHex": "52494646b8a803005745425056503820aca80300b0f10c9d012a000400043e59248e44a3a221188a56a8380584b2805e6f785fb7a70e5ffb67ff7d07399f8f27"
+    },
+    {
+      "src": "assets/atmosphere/hd/santiago-17-hd.webp",
+      "gitBlob": "4032aa7f187c319e552891f3309d8f7d64b0273c",
+      "bytes": 584474,
+      "sha256": "047089bcb0033b072d761ecc84ea1ba4713decbb9f01a0bd288dff9c452f3f09",
+      "width": 1700,
+      "height": 1700,
+      "headerKind": "VP8 ",
+      "headerPrefixHex": "5249464612eb0800574542505650382006eb080090b1249d012aa406a4063e31148742a2210da5a74810018259c02efbbaefc5fbd1d46f2efd17ff9ff37fe8fa"
+    },
+    {
+      "src": "assets/atmosphere/andes.webp",
+      "gitBlob": "706765473ccc5837880adffbaf8930ab7bb13186",
+      "bytes": 372760,
+      "sha256": "20b8cf32b2ed4c969dd54f391d66089e53f61a2d47c550077bd9e2c8677b1f88",
+      "width": 1672,
+      "height": 941,
+      "headerKind": "VP8 ",
+      "headerPrefixHex": "5249464610b00500574542505650382004b00500908a0e9d012a8806ad033e2d148842a1a12121ac1879b0300589674b87d3a7c54817f358b631c93b1c1c7135"
+    },
+    {
+      "src": "assets/atmosphere/hd/andes-hd.webp",
+      "gitBlob": "9722e7419f3dfea96b1c4a120a1420084b99857e",
+      "bytes": 1579086,
+      "sha256": "eb762ecd42b67baaf63012fe8069dd682cea5bf885db2f6c9f2ae68b365e7892",
+      "width": 4096,
+      "height": 2305,
+      "headerKind": "VP8 ",
+      "headerPrefixHex": "524946464618180057454250565038203a18180030d04b9d012a001001093e21108742a1a11192a9bd50300204b3b77fd5f597d5e67bf7bceec6574a748e5a9f"
+    },
+    {
+      "src": "assets/atmosphere/earth-east.webp",
+      "gitBlob": "6b52e2d5fa2c84b75854af6dae8748a153d044c0",
+      "bytes": 316384,
+      "sha256": "fb2e6aa6d4f79cb3fed701359d86742f9d54943ea2281329ec18763462d14340",
+      "width": 1536,
+      "height": 1536,
+      "headerKind": "VP8X",
+      "headerPrefixHex": "52494646d8d3040057454250565038580a00000010000000ff0500ff0500414c5048356900000d27b0fe111181e33692dcb0f9074088e8bf64c2c0478e236202"
+    },
+    {
+      "src": "assets/atmosphere/hd/andes-p0-hd.webp",
+      "gitBlob": "b3cec0820fad26c56c63e6dc611f88fe7cfcc0f8",
+      "bytes": 153384,
+      "sha256": "62f7b1d81d34dceec6ce2d468a827e216f707f9e67c856cfde5d18074fa4cfe0",
+      "width": 4096,
+      "height": 2305,
+      "headerKind": "VP8 ",
+      "headerPrefixHex": "52494646205702005745425056503820145702001024119d012a001001093e29148843a1a127a8a051a839100509696effaeebe3cbba834d81f77a4b9d2b88f1"
+    },
+    {
+      "src": "assets/atmosphere/hd/andes-p1-hd.webp",
+      "gitBlob": "461bd1a2ff64aec9aca7e52329a6273da0577357",
+      "bytes": 347146,
+      "sha256": "df4df96bd8243a705431e288f5021214d978787e1aa97c9d383f691644241dd8",
+      "width": 4096,
+      "height": 1691,
+      "headerKind": "VP8X",
+      "headerPrefixHex": "52494646024c050057454250565038580a00000010000000ff0f009a0600414c5048972900000147a024001a360a1e4782a9d91f11013ae72b44621b406d1c03"
+    },
+    {
+      "src": "assets/atmosphere/hd/andes-p2-hd.webp",
+      "gitBlob": "c729059e212120ba5fd0a6eba4b45fffe6132858",
+      "bytes": 261828,
+      "sha256": "fc7f7cbf0f1475790576c43f3c3246b5ca87b9af78b3879ebc70e7b476786434",
+      "width": 4096,
+      "height": 1690,
+      "headerKind": "VP8X",
+      "headerPrefixHex": "52494646bcfe030057454250565038580a00000010000000ff0f00990600414c5048ef2100000147a0a48d2438bb0bd7c0e183c7fe8b88002df6d34562dcb691"
+    },
+    {
+      "src": "assets/atmosphere/hd/andes-p3-hd.webp",
+      "gitBlob": "53af1046d16cf0dd407b6801efd88eac105957e3",
+      "bytes": 1008314,
+      "sha256": "37896307906da6b325023581b7eba449250c4a0c81e1858cadd8df80a1183b4f",
+      "width": 3396,
+      "height": 1698,
+      "headerKind": "VP8X",
+      "headerPrefixHex": "52494646b2620f0057454250565038580a00000010000000430d00a10600414c5048997400000df0646bdb234992243deff71331108cb1889a79440e6b58c3ea"
+    },
+    {
+      "src": "assets/atmosphere/hd/beijing-hero-cinema.webp",
+      "gitBlob": "01a7c154763cb4c9f47a7faa94f280cf9222c11a",
+      "bytes": 4182226,
+      "sha256": "fbace0084f093a70f1ddffba9a9e510c2bc0c4697a2f9205942d8513e2fbeb1f",
+      "width": 5887,
+      "height": 3790,
+      "headerKind": "VP8X",
+      "headerPrefixHex": "52494646cad03f0057454250565038580a00000020000000fe1600cd0e0049434350300200000000023041444245021000006d6e74725247422058595a2007cf"
+    },
+    {
+      "src": "assets/atmosphere/hd/earth-east-4k.webp",
+      "gitBlob": "8c21736bf2ab9ff902a0029234c23326cae496c4",
+      "bytes": 2753612,
+      "sha256": "bb747001e7ebf829af3992fc695330dde581690c87a92ac9fe64000c4f6d11a8",
+      "width": 4096,
+      "height": 4096,
+      "headerKind": "VP8X",
+      "headerPrefixHex": "5249464644042a0057454250565038580a00000010000000ff0f00ff0f00414c5048a3a201000567a0a86d1ba8e58fb8af6b031111093ed9b68de520922445ea"
+    },
+    {
+      "src": "assets/atmosphere/beijing-region.webp",
+      "gitBlob": "932f267ead61cc97c386bd0f5c5e00b5ae696cca",
+      "bytes": 178300,
+      "sha256": "b08313d2ee1a1b51b6548a57ba37f78667a88b5f514ad1549cc5153a52b0d963",
+      "width": 1024,
+      "height": 1024,
+      "headerKind": "VP8 ",
+      "headerPrefixHex": "5249464674b80200574542505650382068b8020050380a9d012a000400043e5d28904623a221a12713fc40700b896740b2af0ce06975eb1183587f7fd0f23dfa"
+    },
+    {
+      "src": "assets/atmosphere/hd/beijing-region-hd.webp",
+      "gitBlob": "b58c25c40fedcf2d0ef08da018958adb9ca3d387",
+      "bytes": 4913520,
+      "sha256": "2d0b561e4ecf8c6c10d89c8a01a80ed790b4da4f474d9a15b7197d2af0ce2e5e",
+      "width": 4096,
+      "height": 4096,
+      "headerKind": "VP8 ",
+      "headerPrefixHex": "5249464668f94a0057454250565038205cf94a00f01ebe9d012a001000103e391889432221a115cb4df0200384b3b6e21aae8ca07ee7d507f817c7f59ffb5e8c"
+    },
+    {
+      "src": "assets/atmosphere/beijing-460.webp",
+      "gitBlob": "62abbef8298b7d27008ab818de4067e6784010b1",
+      "bytes": 175266,
+      "sha256": "51b44c0eaed7e592959e566c246d32d11cdc5d54587b5fe023eca7369af03bfc",
+      "width": 1024,
+      "height": 1024,
+      "headerKind": "VP8 ",
+      "headerPrefixHex": "524946469aac020057454250565038208eac020030700b9d012a000400043e5d268f4523a221162a3e083805c4b3b4125259b5d9bcb3486392674ff206d510ff"
+    },
+    {
+      "src": "assets/atmosphere/hd/beijing-460-hd.webp",
+      "gitBlob": "b883d1e9204591d3b0fc867b54d2de85ff0e6ab3",
+      "bytes": 6200698,
+      "sha256": "f871e33b6161281a512da750fd0173fc199714194e104288b505dfb703ecb0b9",
+      "width": 4096,
+      "height": 4096,
+      "headerKind": "VP8 ",
+      "headerPrefixHex": "52494646729d5e005745425056503820669d5e00105fcd9d012a001000103e35148842a22121243276dd008006896567348658fee5c793e63aa9b2ffabf1ecbd"
+    },
+    {
+      "src": "assets/atmosphere/beijing-88.webp",
+      "gitBlob": "21f028b12064927453676c9d9c5b5cea749afc00",
+      "bytes": 190656,
+      "sha256": "3c35b87463599e31ec91b62c7ccdc3f9fa6eb2989f55f8e737bafda961b71e63",
+      "width": 1024,
+      "height": 1024,
+      "headerKind": "VP8 ",
+      "headerPrefixHex": "52494646b8e802005745425056503820ace8020070430c9d012a000400043e55248f44a3a221991936e4380544b2a60de9187d4034400680852bf968375dc7a9"
+    },
+    {
+      "src": "assets/atmosphere/hd/beijing-88-hd.webp",
+      "gitBlob": "bfc547e86cf2723f9ac6923ca99d6c585323a319",
+      "bytes": 5885202,
+      "sha256": "69015f745be3459047d025831feaa36aa01fe61d39ed4636dc7c2f9ca83312a0",
+      "width": 4096,
+      "height": 4096,
+      "headerKind": "VP8 ",
+      "headerPrefixHex": "524946460acd59005745425056503820fecc5900b08cd69d012a001000103e39168842a2212120af553d384007096561d9b5d808cc7426d97992fcffe10f214c"
+    },
+    {
+      "src": "assets/atmosphere/beijing-17.webp",
+      "gitBlob": "84892207d54cf902074ce551567a32f9f671c223",
+      "bytes": 245906,
+      "sha256": "22cc8664e70f71f1df92ff26c6816bb9c4e19194df04202a8c06e291b44c88a8",
+      "width": 1024,
+      "height": 1024,
+      "headerKind": "VP8 ",
+      "headerPrefixHex": "524946468ac0030057454250565038207ec00300d0a00c9d012a000400043e59248f44a3a22197d94f30380584b2805c17843f97a2ee73fb4ffefd00f9df8f3f"
+    },
+    {
+      "src": "assets/atmosphere/hd/beijing-17-hd.webp",
+      "gitBlob": "0d49d7d6b669ff3657d18ae790d36c0f0ea5fde8",
+      "bytes": 591530,
+      "sha256": "b28f52f0dec9acf8a60cd1d9c8005abd44deecf2707ab6b5a14412d4acb7e8a8",
+      "width": 1700,
+      "height": 1700,
+      "headerKind": "VP8 ",
+      "headerPrefixHex": "52494646a206090057454250565038209606090050ef229d012aa406a4063e31148742a2210e652782100182595ac25444bfa7d7e6ed9afe55ffaf3b3e67f36b"
+    },
+    {
+      "src": "assets/atmosphere/beijing.webp",
+      "gitBlob": "260770f65984ee6098c1723d9ad20ad915f987e6",
+      "bytes": 265594,
+      "sha256": "a6ffb15f04ca3a69439080de41bec10615c4c17a13aa4aad35d444c0c1783f65",
+      "width": 1672,
+      "height": 941,
+      "headerKind": "VP8 ",
+      "headerPrefixHex": "52494646720d04005745425056503820660d0400107c0c9d012a8806ad033e2912884321a12121a49389e0300509656e50d4658f81c5efeb3a0aaa7f59f1b9a4"
+    }
+  ],
+  "loadOrder": [
+    "assets/atmosphere/earth-west.webp",
+    "assets/atmosphere/hd/earth-west-4k.webp",
+    "assets/atmosphere/hd/santiago-cinema.webp",
+    "assets/atmosphere/santiago.webp",
+    "assets/atmosphere/santiago-region.webp",
+    "assets/atmosphere/hd/santiago-region-hd.webp",
+    "assets/atmosphere/santiago-460.webp",
+    "assets/atmosphere/hd/santiago-460-hd.webp",
+    "assets/atmosphere/santiago-88.webp",
+    "assets/atmosphere/hd/santiago-88-hd.webp",
+    "assets/atmosphere/mist.webp",
+    "assets/atmosphere/santiago-17.webp",
+    "assets/atmosphere/hd/santiago-17-hd.webp",
+    "assets/atmosphere/andes.webp",
+    "assets/atmosphere/hd/andes-hd.webp",
+    "assets/atmosphere/earth-east.webp",
+    "assets/atmosphere/hd/andes-p0-hd.webp",
+    "assets/atmosphere/hd/andes-p1-hd.webp",
+    "assets/atmosphere/hd/andes-p2-hd.webp",
+    "assets/atmosphere/hd/andes-p3-hd.webp",
+    "assets/atmosphere/hd/beijing-hero-cinema.webp",
+    "assets/atmosphere/hd/earth-east-4k.webp",
+    "assets/atmosphere/beijing-region.webp",
+    "assets/atmosphere/hd/beijing-region-hd.webp",
+    "assets/atmosphere/beijing-460.webp",
+    "assets/atmosphere/hd/beijing-460-hd.webp",
+    "assets/atmosphere/beijing-88.webp",
+    "assets/atmosphere/hd/beijing-88-hd.webp",
+    "assets/atmosphere/beijing-17.webp",
+    "assets/atmosphere/hd/beijing-17-hd.webp",
+    "assets/atmosphere/beijing.webp"
+  ],
+  "simulation": {
+    "readyStarted": true,
+    "readyCompleted": true,
+    "disposed": true,
+    "noOp2dCalls": {
+      "setTransform": 2,
+      "clearRect": 12,
+      "beginPath": 392,
+      "arc": 264,
+      "fill": 264,
+      "fillRect": 8,
+      "moveTo": 128,
+      "lineTo": 128,
+      "stroke": 128
+    },
+    "browserStarted": false,
+    "imageDecoded": false,
+    "realDrawingSurfaceCreated": false
+  }
+}

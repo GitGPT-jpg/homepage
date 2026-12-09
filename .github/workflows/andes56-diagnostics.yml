@@ -1,0 +1,123 @@
+name: Diagnostic56 Andes original Photos pixel equivalence
+on:
+  push:
+    branches: [diagnostic-andes-raster56]
+permissions:
+  contents: read
+concurrency:
+  group: cinematic-diagnostic56-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  pixels:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      PLAYWRIGHT_BROWSERS_PATH: ${{ github.workspace }}/work/browser-cache
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: work/homepage
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.23.5'
+      - name: Exact commit identity and original complete unit gates
+        working-directory: work/homepage
+        run: |
+          test "$GITHUB_RUN_ATTEMPT" = "1"
+          mkdir -p ../evidence
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          import {execFileSync} from 'node:child_process';
+          import {writeFileSync} from 'node:fs';
+          const head=execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim();
+          const parent=execFileSync('git',['rev-parse','HEAD^'],{encoding:'utf8'}).trim();
+          assert.equal(head,process.env.GITHUB_SHA);
+          assert.equal(parent,'f6036800d7db87f649fc7bcedfebfe82d4d1dbac');
+          assert.equal(process.versions.node,'22.23.5');
+          writeFileSync('../evidence/ci-identity.json',JSON.stringify({head,parent,runId:process.env.GITHUB_RUN_ID,attempt:process.env.GITHUB_RUN_ATTEMPT,ref:process.env.GITHUB_REF,node:process.version,scope:'unique isolated Photos DPR1 pixel comparison; no fullfilm or performance qualification'},null,2)+'\n');
+          NODE
+          node --check assets/atmosphere/photos.js
+          node --check diagnostics/andes-raster56/run.mjs
+          node --check diagnostics/andes-raster56/page.mjs
+          node --check diagnostics/andes-raster56/contracts.mjs
+          python3 -c "import ast; ast.parse(open('diagnostics/andes-raster56/compare.py').read())"
+          set +e
+          node --test > ../evidence/unit.stdout.tap 2> ../evidence/unit.stderr.txt
+          andes56_unit_status=$?
+          printf '%s\n' "$andes56_unit_status" > ../evidence/unit.exit-code.txt
+          cat ../evidence/unit.stdout.tap
+          cat ../evidence/unit.stderr.txt >&2
+          exit "$andes56_unit_status"
+      - name: Install the existing pinned browser and PNG decoder
+        id: runtime
+        working-directory: work/homepage
+        run: |
+          npm install --no-save --package-lock=false playwright@1.55.0
+          npx playwright install --with-deps chromium
+          python3 -m pip install --break-system-packages 'Pillow==11.3.0' 'numpy==2.3.5'
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          import {createRequire} from 'node:module';
+          import {dirname,resolve} from 'node:path';
+          import {realpathSync,accessSync,constants,appendFileSync,writeFileSync} from 'node:fs';
+          import {execFileSync} from 'node:child_process';
+          const require=createRequire(resolve('andes56-runtime.cjs'));
+          const core=dirname(require.resolve('playwright-core/package.json'));
+          assert.equal(require(resolve(core,'package.json')).version,'1.55.0');
+          const {registry}=require(resolve(core,'lib/server/registry/index.js'));
+          const entry=registry.findExecutable('chromium-headless-shell');
+          assert(entry,'Installed headless shell is missing');
+          const browser=realpathSync(entry.executablePath());accessSync(browser,constants.X_OK);
+          const python=JSON.parse(execFileSync('python3',['-c','import json,sys,numpy,PIL;print(json.dumps({"path":sys.executable,"numpy":numpy.__version__,"pillow":PIL.__version__}))'],{encoding:'utf8'}));
+          assert.equal(python.numpy,'2.3.5');assert.equal(python.pillow,'11.3.0');
+          python.path=realpathSync(python.path);
+          writeFileSync('../evidence/runtime-selection.json',JSON.stringify({browser,registryEntry:'chromium-headless-shell',expectedVersion:'140.0.7339.16',expectedRevision:'1187',python,localBrowserRetry:false},null,2)+'\n');
+          appendFileSync(process.env.GITHUB_OUTPUT,'browser='+browser+'\npython='+python.path+'\n');
+          NODE
+      - name: Freeze the unique12-state original-source A then B plan
+        working-directory: work/homepage
+        env:
+          ANDES56_BROWSER: ${{ steps.runtime.outputs.browser }}
+          ANDES56_PYTHON: ${{ steps.runtime.outputs.python }}
+        run: |
+          node diagnostics/andes-raster56/run.mjs prepare "$GITHUB_WORKSPACE/work/evidence/pixels56" "$GITHUB_WORKSPACE/work/homepage" "$GITHUB_WORKSPACE/work/homepage/diagnostics/andes-raster56/inputs-01/draw-inputs.json" "$GITHUB_WORKSPACE/work/homepage/assets/atmosphere/photos.js" "$ANDES56_BROWSER" "$ANDES56_PYTHON" > ../evidence/prepare.stdout.txt 2> ../evidence/prepare.stderr.txt
+      - name: One serial fresh A and B; first PNG before metadata
+        working-directory: work/homepage
+        run: |
+          set +e
+          timeout --signal=TERM --kill-after=10s 300s node diagnostics/andes-raster56/run.mjs run "$GITHUB_WORKSPACE/work/evidence/pixels56" > ../evidence/pixels-run.stdout.txt 2> ../evidence/pixels-run.stderr.txt
+          andes56_pixel_status=$?
+          printf '%s\n' "$andes56_pixel_status" > ../evidence/pixels-run.exit-code.txt
+          cat ../evidence/pixels-run.stdout.txt
+          cat ../evidence/pixels-run.stderr.txt >&2
+          exit "$andes56_pixel_status"
+      - name: Preserve actual process and strict pixel verdict
+        if: always()
+        working-directory: work/homepage
+        run: |
+          node --input-type=module <<'NODE'
+          import {existsSync,readFileSync,mkdirSync,writeFileSync} from 'node:fs';
+          const read=file=>existsSync(file)?JSON.parse(readFileSync(file,'utf8')):null;
+          const raw=existsSync('../evidence/pixels-run.exit-code.txt')?readFileSync('../evidence/pixels-run.exit-code.txt','utf8').trim():null;
+          const r=read('../evidence/pixels56/result.json');
+          const verdict={head:process.env.GITHUB_SHA,processExitText:raw,isolatedPixelQualified:raw==='0'&&r?.isolatedPixelQualified===true,
+            metadataQualified:r?.metadataQualified===true,pixelQualified:r?.pixelQualified===true,allBrowsersClosed:r?.allBrowsersClosed===true,
+            serverClosed:r?.serverClosed===true,sourceUnchanged:r?.sourceUnchanged===true,fullFilmQualified:false,nativeDpr2Or3Qualified:false,
+            performanceQualified:false,physical60FpsQualified:false,releaseQualified:false,
+            interpretation:'Only a strict isolated original Photos DPR1 pixel pair. Any first failure is preserved; no retry or threshold override.'};
+          mkdirSync('../evidence',{recursive:true});
+          writeFileSync('../evidence/verdict.json',JSON.stringify(verdict,null,2)+'\n');
+          console.log(JSON.stringify(verdict,null,2));
+          if(!verdict.isolatedPixelQualified)process.exitCode=1;
+          NODE
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: diagnostic56-andes-original-photos-pixels
+          path: work/evidence
+          compression-level: 0
+          retention-days: 7
+          if-no-files-found: warn
+

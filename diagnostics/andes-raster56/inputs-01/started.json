@@ -1,0 +1,114 @@
+{
+  "version": 1,
+  "kind": "pure-node-original-renderer-input-recorder",
+  "parent": "f6036800d7db87f649fc7bcedfebfe82d4d1dbac",
+  "node": "v22.23.5",
+  "viewport": {
+    "width": 1280,
+    "height": 720,
+    "dpr": 1
+  },
+  "cases": [
+    {
+      "id": "01",
+      "kind": "observed54-submitted-time",
+      "t": 7.783300000000005,
+      "pointerX": 0,
+      "pointerY": 0,
+      "moving": true
+    },
+    {
+      "id": "02",
+      "kind": "observed54-submitted-time",
+      "t": 8.033300000000004,
+      "pointerX": 0,
+      "pointerY": 0,
+      "moving": true
+    },
+    {
+      "id": "03",
+      "kind": "observed54-submitted-time",
+      "t": 8.633300000000004,
+      "pointerX": 0,
+      "pointerY": 0,
+      "moving": true
+    },
+    {
+      "id": "04",
+      "kind": "observed54-submitted-time",
+      "t": 9.4333,
+      "pointerX": 0,
+      "pointerY": 0,
+      "moving": true
+    },
+    {
+      "id": "05",
+      "kind": "observed54-submitted-time",
+      "t": 10.766699999999997,
+      "pointerX": 0,
+      "pointerY": 0,
+      "moving": true
+    },
+    {
+      "id": "06",
+      "kind": "observed54-submitted-time",
+      "t": 11.999999999999998,
+      "pointerX": 0,
+      "pointerY": 0,
+      "moving": true
+    },
+    {
+      "id": "07",
+      "kind": "observed54-submitted-time",
+      "t": 12.049999999999999,
+      "pointerX": 0,
+      "pointerY": 0,
+      "moving": true
+    },
+    {
+      "id": "08",
+      "kind": "observed54-submitted-time",
+      "t": 12.999899999999998,
+      "pointerX": 0,
+      "pointerY": 0,
+      "moving": true
+    },
+    {
+      "id": "09",
+      "kind": "observed54-submitted-time",
+      "t": 13.849799999999998,
+      "pointerX": 0,
+      "pointerY": 0,
+      "moving": true
+    },
+    {
+      "id": "10",
+      "kind": "observed54-submitted-time",
+      "t": 14.099799999999998,
+      "pointerX": 0,
+      "pointerY": 0,
+      "moving": true
+    },
+    {
+      "id": "11-pointer-positive",
+      "kind": "diagnostic-control",
+      "t": 10.766699999999997,
+      "pointerX": 0.35,
+      "pointerY": -0.22,
+      "moving": true
+    },
+    {
+      "id": "12-neutral-restore",
+      "kind": "diagnostic-control",
+      "t": 10.766699999999997,
+      "pointerX": 0,
+      "pointerY": 0,
+      "moving": true
+    }
+  ],
+  "repoRoot": "/workspace/scratch/01e779cd12b6/homepage",
+  "evidencePath": "/workspace/scratch/01e779cd12b6/logs/diagnostic54-ci-originals/artifact/glass-trace54/page-evidence.json",
+  "browserStarted": false,
+  "imageDecoded": false,
+  "realDrawingSurfaceCreated": false
+}

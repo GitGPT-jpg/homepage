@@ -1,0 +1,238 @@
+{
+  "kind": "original55-photo-compositor-and-recorded54-geometry-reference",
+  "baseCommit": "f6036800d7db87f649fc7bcedfebfe82d4d1dbac",
+  "originalFile": "assets/atmosphere/photos.js",
+  "originalBytes": 7731,
+  "originalSha256": "44689441a1ebffaa001a847eaa4b104592cacb6b3db6e7aed56c28922954b7dd",
+  "originalGitBlob": "f788638dae7e2ec5610ac77e1795e87eb4babbba",
+  "originalSource": "// Persistent, full-resolution compositor groups. Scene transitions animate\n// clips, masks and transforms, rather than rebuilding or resampling images.\n(function(global){\n  'use strict';\n  // Compose a camera zoom into individual image geometry instead of scaling a\n  // viewport-sized intermediate compositing surface. Source pixels are unchanged.\n  function zoomPlanes(planes,anchor,aim,scale){return planes.map(p=>({...p,x:aim.x+(p.x-anchor.x)*scale,y:aim.y+(p.y-anchor.y)*scale,width:p.width*scale,height:p.height*scale}));}\n  function coversViewport(poly,w,h){\n    if(poly.length<3||!(w>0&&h>0))return false;\n    const cross=(a,b,p)=>(b.x-a.x)*(p.y-a.y)-(b.y-a.y)*(p.x-a.x);\n    const signed=poly.reduce((sum,p,i)=>{const q=poly[(i+1)%poly.length];return sum+p.x*q.y-p.y*q.x;},0);\n    if(!Number.isFinite(signed)||Math.abs(signed)<1e-8)return false;\n    const direction=Math.sign(signed);\n    return [{x:0,y:0},{x:w,y:0},{x:w,y:h},{x:0,y:h}].every(p=>poly.every((a,i)=>cross(a,poly[(i+1)%poly.length],p)*direction>=0));\n  }\n  function intersectsViewport(p,w,h){return p.width>0&&p.height>0&&p.x+p.width>0&&p.y+p.height>0&&p.x<w&&p.y<h;}\n  // CSSOM canonicalizes transform/mask/opacity strings (spaces, zero units,\n  // numeric precision). Comparing the original string to the serialization\n  // alone repeatedly writes an identical declaration. Remember both forms;\n  // detect external writes rather than trusting a stale requested-value cache.\n  function createStyleWriter(){\n    const state=new WeakMap();let writes=0,reuses=0,avoidedSerializationWrites=0;\n    function set(node,k,v){\n      let entries=state.get(node);if(!entries){entries=new Map();state.set(node,entries);}\n      const actual=node.style[k],last=entries.get(k);\n      if(last&&last.requested===v&&last.serialized===actual){\n        // A noncanonical repeat would make the original writer assign again,\n        // clearing !important. Reuse only when that priority is known empty.\n        let canReuse=actual===v;\n        if(!canReuse&&typeof node.style.getPropertyPriority==='function'){\n          const property=k==='clipPath'?'clip-path':k==='maskImage'?'mask-image':k==='zIndex'?'z-index':k;\n          try{canReuse=node.style.getPropertyPriority(property)==='';}catch(_){/* Unknown priority retains the original assignment. */}\n        }\n        if(canReuse){reuses++;if(actual!==v)avoidedSerializationWrites++;return false;}\n      }\n      if(actual===v){entries.set(k,{requested:v,serialized:actual});reuses++;return false;}\n      node.style[k]=v;entries.set(k,{requested:v,serialized:node.style[k]});writes++;return true;\n    }\n    return {set,diagnostics:()=>({styleWrites:writes,styleReuses:reuses,avoidedSerializationWrites})};\n  }\n  function create(before){\n    if(!before?.parentNode)return null;\n    const root=document.createElement('div');\n    root.className='flight-photo-layer';root.setAttribute('aria-hidden','true');\n    before.parentNode.insertBefore(root,before);\n    const groups=new Map();\n    let frames=0,groupFrames=0,builds=0,warmed=0,transitions=0,regionalFrames=0,reused=0,culled=0,w=0,h=0;\n    const styleWriter=createStyleWriter(),{set}=styleWriter;\n    function group(key){\n      if(groups.has(key))return groups.get(key);\n      const node=document.createElement('div');\n      node.className='flight-photo-group';node.dataset.scene=key;node.dataset.key=key;node.dataset.active='false';node.style.visibility='hidden';\n      root.appendChild(node);\n      const g={node,planes:[],resident:[],used:false};groups.set(key,g);return g;\n    }\n    function update(planes,options={}){\n      if(!planes.length||planes.some(p=>!p.image||!p.image.naturalWidth||!p.image.naturalHeight))return null;\n      const g=group(options.key||'scene');\n      const matte=String(planes.some(p=>p.mode==='temple-hero'&&!p.fullBleed));if(g.node.dataset.templeMatte!==matte)g.node.dataset.templeMatte=matte;\n      const panorama=String(planes.some(p=>p.mode==='temple-hero'&&p.panorama));if(g.node.dataset.templePanorama!==panorama)g.node.dataset.templePanorama=panorama;\n      const same=g.planes.length===planes.length&&g.planes.every((p,i)=>p.image===planes[i].image&&p.mode===planes[i].mode);\n      if(!same){\n        // Reuse matching image nodes even when a finer regional plate enters.\n        const old=g.planes.slice(),next=[];\n        for(const p of planes){\n          const i=old.findIndex(q=>q.image===p.image&&q.mode===p.mode);\n          if(i>=0){next.push(old.splice(i,1)[0]);continue;}\n          const cached=g.resident.findIndex(q=>q.image===p.image&&q.mode===p.mode);\n          if(cached>=0){next.push(g.resident.splice(cached,1)[0]);reused++;continue;}\n          const node=p.image.cloneNode(false);node.className='flight-photo-plane'+(p.mode==='mist'?' flight-photo-mist':'');\n          // Background sources decode asynchronously, but a visible clone must\n          // request atomic presentation with its caption and foreground effects.\n          // Inheriting async can expose the empty scene before its photo arrives.\n          node.decoding='sync';\n          node.alt='';node.draggable=false;node.style.width=p.image.naturalWidth+'px';node.style.height=p.image.naturalHeight+'px';\n          next.push({image:p.image,mode:p.mode,node});builds++;\n        }\n        old.forEach(q=>{q.node.remove();if(g.resident.length<12)g.resident.push(q);});\n        next.forEach((q,i)=>{if(g.node.children[i]!==q.node)g.node.insertBefore(q.node,g.node.children[i]||null);});\n        g.planes=next;\n      }\n      for(let i=0;i<planes.length;i++){\n        const p=planes[i],q=g.planes[i];\n        const visible=(!w||!h||options.transform||intersectsViewport(p,w,h))&&(p.alpha??1)>0;\n        set(q.node,'display',visible?'':'none');\n        if(!visible){culled++;continue;}\n        set(q.node,'transform','translate3d('+p.x.toFixed(3)+'px,'+p.y.toFixed(3)+'px,0) scale('+((p.width/p.image.naturalWidth).toFixed(7))+','+((p.height/p.image.naturalHeight).toFixed(7))+')');\n        set(q.node,'opacity',String(p.alpha??1));\n      }\n      set(g.node,'zIndex',String(options.z??0));\n      set(g.node,'opacity',String(options.opacity??1));\n      set(g.node,'transform',options.transform||'none');\n      set(g.node,'clipPath',options.clip||'none');\n      set(g.node,'maskImage',options.mask||'none');\n      return g;\n    }\n    function beginFrame(){for(const g of groups.values())g.used=false;}\n    function draw(planes,options={}){\n      const g=update(planes,options);if(!g)return false;\n      g.used=true;groupFrames++;\n      if(options.mask||options.clip||options.transform||options.transition)transitions++;\n      if(options.key==='region')regionalFrames++;\n      return true;\n    }\n    function warm(planes,key){\n      const g=update(planes,{key});if(g){warmed++;return true;}return false;\n    }\n    function endFrame(){\n      let used=false;\n      for(const g of groups.values()){\n        used ||= g.used;\n        const active=String(g.used);\n        if(g.node.dataset.active!==active){g.node.dataset.active=active;set(g.node,'visibility',g.used?'visible':'hidden');}\n      }\n      if(used)frames++;\n      const active=String(used);if(root.dataset.active!==active)root.dataset.active=active;\n    }\n    function dispose(){groups.clear();root.remove();}\n    return {beginFrame,draw,warm,endFrame,dispose,resize(width,height){w=width;h=height;},diagnostics:()=>({directPhotoFrames:frames,groupFrames,layerBuilds:builds,reusedPlanes:reused,culledPlanes:culled,warmedGroups:warmed,nativeTransitions:transitions,regionalFrames,...styleWriter.diagnostics(),activePlanes:[...groups.values()].filter(g=>g.used).reduce((n,g)=>n+g.planes.length,0)})};\n  }\n  global.ZTPhotos={create,zoomPlanes,coversViewport,intersectsViewport,createStyleWriter};\n})(window);\n",
+  "recorded54GeometrySourceSha256": "af1d57a68d1747bdc011b542df726fa24e851ce0e4fdeb7b63968eac638b3bd6",
+  "cases": [
+    {
+      "group": "andes",
+      "t": 7.783300000000005,
+      "renderSerial": 86,
+      "options": {
+        "opacity": 1,
+        "transform": "none",
+        "clip": "none",
+        "mask": "radial-gradient(circle at 640px 249.50876211962634px,black 0px,rgba(0,0,0,.75) 19.81607001705098px,transparent 47.18111908821662px)",
+        "z": 2
+      },
+      "planes": [
+        {
+          "src": "assets/atmosphere/hd/andes-p0-hd.webp",
+          "width": 4096,
+          "height": 2305,
+          "mode": null,
+          "alpha": 1,
+          "geometry": {
+            "x": -103.54728960000011,
+            "y": -58.659090618181835,
+            "width": 1383.5472896,
+            "height": 778.6590906181818
+          }
+        },
+        {
+          "src": "assets/atmosphere/hd/andes-p1-hd.webp",
+          "width": 4096,
+          "height": 1691,
+          "mode": null,
+          "alpha": 1,
+          "geometry": {
+            "x": -111.55852800000025,
+            "y": 145.45042811342927,
+            "width": 1391.5585280000003,
+            "height": 574.5495718865707
+          }
+        },
+        {
+          "src": "assets/atmosphere/hd/andes-p2-hd.webp",
+          "width": 4096,
+          "height": 1690,
+          "mode": null,
+          "alpha": 1,
+          "geometry": {
+            "x": -121.02635520000013,
+            "y": 141.883412798522,
+            "width": 1401.0263552000001,
+            "height": 578.116587201478
+          }
+        },
+        {
+          "src": "assets/atmosphere/mist.webp",
+          "width": 640,
+          "height": 180,
+          "mode": "mist",
+          "alpha": 0.32,
+          "geometry": {
+            "x": -324.68560766625103,
+            "y": 315.507532156257,
+            "width": 1561.6,
+            "height": 208.79999999999998
+          }
+        },
+        {
+          "src": "assets/atmosphere/mist.webp",
+          "width": 640,
+          "height": 180,
+          "mode": "mist",
+          "alpha": 0.32,
+          "geometry": {
+            "x": 491.7144109291643,
+            "y": 269.72839876093974,
+            "width": 1561.6,
+            "height": 208.79999999999998
+          }
+        },
+        {
+          "src": "assets/atmosphere/hd/andes-p3-hd.webp",
+          "width": 3396,
+          "height": 1698,
+          "mode": null,
+          "alpha": 1,
+          "geometry": {
+            "x": -123.10032256000001,
+            "y": 132.50398793745225,
+            "width": 1174.87740075,
+            "height": 587.4960120625477
+          }
+        }
+      ]
+    },
+    {
+      "group": "andes",
+      "t": 12.049999999999999,
+      "renderSerial": 117,
+      "options": {
+        "opacity": 1,
+        "transform": "none",
+        "clip": "none",
+        "mask": "linear-gradient(184deg,transparent -301.69px,black 0.71px)",
+        "z": 2
+      },
+      "planes": [
+        {
+          "src": "assets/atmosphere/hd/andes-p0-hd.webp",
+          "width": 4096,
+          "height": 2305,
+          "mode": null,
+          "alpha": 1,
+          "geometry": {
+            "x": -184.84373815842147,
+            "y": -66.88607996979879,
+            "width": 1520.1750898239695,
+            "height": 855.5530858399254
+          }
+        },
+        {
+          "src": "assets/atmosphere/hd/andes-p1-hd.webp",
+          "width": 4096,
+          "height": 1691,
+          "mode": null,
+          "alpha": 1,
+          "geometry": {
+            "x": -207.5689924834948,
+            "y": 168.3114412621664,
+            "width": 1541.0886796462787,
+            "height": 636.2878911047928
+          }
+        },
+        {
+          "src": "assets/atmosphere/hd/andes-p2-hd.webp",
+          "width": 4096,
+          "height": 1690,
+          "mode": null,
+          "alpha": 1,
+          "geometry": {
+            "x": -234.42611123130897,
+            "y": 177.3180498224475,
+            "width": 1565.8047403453716,
+            "height": 646.1103956771323
+          }
+        },
+        {
+          "src": "assets/atmosphere/mist.webp",
+          "width": 640,
+          "height": 180,
+          "mode": "mist",
+          "alpha": 0.32,
+          "geometry": {
+            "x": -337.19506240584553,
+            "y": 307.9416901466068,
+            "width": 1561.6,
+            "height": 208.79999999999998
+          }
+        },
+        {
+          "src": "assets/atmosphere/mist.webp",
+          "width": 640,
+          "height": 180,
+          "mode": "mist",
+          "alpha": 0.32,
+          "geometry": {
+            "x": 355.7058639681175,
+            "y": 263.2083069878077,
+            "width": 1561.6,
+            "height": 208.79999999999998
+          }
+        }
+      ]
+    },
+    {
+      "group": "ridge-crest",
+      "t": 12.049999999999999,
+      "renderSerial": 117,
+      "options": {
+        "opacity": 1,
+        "transform": "none",
+        "clip": "none",
+        "mask": "none",
+        "z": 3
+      },
+      "planes": [
+        {
+          "src": "assets/atmosphere/hd/andes-p3-hd.webp",
+          "width": 3396,
+          "height": 1698,
+          "mode": null,
+          "alpha": 1,
+          "geometry": {
+            "x": -279.8766198814561,
+            "y": 188.78301039306615,
+            "width": 1332.890136788576,
+            "height": 666.5100881001791
+          }
+        }
+      ]
+    }
+  ],
+  "assets": {
+    "assets/atmosphere/hd/andes-p0-hd.webp": {
+      "bytes": 153384,
+      "sha256": "62f7b1d81d34dceec6ce2d468a827e216f707f9e67c856cfde5d18074fa4cfe0",
+      "gitBlob": "b3cec0820fad26c56c63e6dc611f88fe7cfcc0f8"
+    },
+    "assets/atmosphere/hd/andes-p1-hd.webp": {
+      "bytes": 347146,
+      "sha256": "df4df96bd8243a705431e288f5021214d978787e1aa97c9d383f691644241dd8",
+      "gitBlob": "461bd1a2ff64aec9aca7e52329a6273da0577357"
+    },
+    "assets/atmosphere/hd/andes-p2-hd.webp": {
+      "bytes": 261828,
+      "sha256": "fc7f7cbf0f1475790576c43f3c3246b5ca87b9af78b3879ebc70e7b476786434",
+      "gitBlob": "c729059e212120ba5fd0a6eba4b45fffe6132858"
+    },
+    "assets/atmosphere/hd/andes-p3-hd.webp": {
+      "bytes": 1008314,
+      "sha256": "37896307906da6b325023581b7eba449250c4a0c81e1858cadd8df80a1183b4f",
+      "gitBlob": "53af1046d16cf0dd407b6801efd88eac105957e3"
+    },
+    "assets/atmosphere/mist.webp": {
+      "bytes": 16278,
+      "sha256": "3dd8a2f5953414c6552357e9d17657905c17359e4e15d54682b15fff840d8ed6",
+      "gitBlob": "62ced202021455355576dae4fe60eb6f3a930f3e"
+    }
+  },
+  "scope": "Original source/draw-call/DOM-write CPU contracts only. Does not simulate browser rasterization or prove native pixels."
+}

@@ -1,0 +1,1388 @@
+{
+  "version": 1,
+  "parent": "f6036800d7db87f649fc7bcedfebfe82d4d1dbac",
+  "viewport": {
+    "width": 1280,
+    "height": 720,
+    "dpr": 1
+  },
+  "sourceManifest": [
+    {
+      "file": "assets/atmosphere/render.js",
+      "gitBlob": "7bc81e31a303ef9b53d2edee896f88c1392aa950",
+      "bytes": 56346,
+      "sha256": "b3a884f48a023be54e2cd96cfe6eea8f1f1775bf6c94e0e4485067744754c76b"
+    },
+    {
+      "file": "assets/atmosphere/photos.js",
+      "gitBlob": "f788638dae7e2ec5610ac77e1795e87eb4babbba",
+      "bytes": 7731,
+      "sha256": "44689441a1ebffaa001a847eaa4b104592cacb6b3db6e7aed56c28922954b7dd"
+    },
+    {
+      "file": "assets/atmosphere/planes.json",
+      "gitBlob": "a980d2059aa9549c53b23efbeba056fd850b606c",
+      "bytes": 689,
+      "sha256": "56dff96b612d15f055487aa7482a4ac73b0728dfefc4cfcff91ed90fb54f0775"
+    },
+    {
+      "file": "assets/atmosphere/hd/planes.json",
+      "gitBlob": "4c125c4543ace30027545d8d1ba4379f0c240fd5",
+      "bytes": 1312,
+      "sha256": "5f51fdbe3fb4fa906db71497a75002d25e026086d959299b2ba79d8782011a38"
+    }
+  ],
+  "reference54": {
+    "path": "/workspace/scratch/01e779cd12b6/logs/diagnostic54-ci-originals/artifact/glass-trace54/page-evidence.json",
+    "bytes": 432478,
+    "sha256": "65ab750cc7776aad6774a126196530ce11651cdc4b5affd50ec5ddf826ad6e4d",
+    "viewport": {
+      "width": 1280,
+      "height": 720,
+      "dpr": 1
+    },
+    "submissions": [
+      {
+        "serial": 86,
+        "t": 7.783300000000005,
+        "enteredAt": 21772.699999999997,
+        "pointerX": 0,
+        "pointerY": 0,
+        "moving": true,
+        "startMarker": "flight54:176:render-begin",
+        "returnedAt": 21774.699999999997,
+        "status": "returned",
+        "endMarker": "flight54:177:render-end"
+      },
+      {
+        "serial": 87,
+        "t": 8.033300000000004,
+        "enteredAt": 22246.800000000003,
+        "pointerX": 0,
+        "pointerY": 0,
+        "moving": true,
+        "startMarker": "flight54:178:render-begin",
+        "returnedAt": 22247.699999999997,
+        "status": "returned",
+        "endMarker": "flight54:179:render-end"
+      },
+      {
+        "serial": 90,
+        "t": 8.633300000000004,
+        "enteredAt": 25612,
+        "pointerX": 0,
+        "pointerY": 0,
+        "moving": true,
+        "startMarker": "flight54:184:render-begin",
+        "returnedAt": 25613.899999999994,
+        "status": "returned",
+        "endMarker": "flight54:185:render-end"
+      },
+      {
+        "serial": 103,
+        "t": 9.4333,
+        "enteredAt": 26491.199999999997,
+        "pointerX": 0,
+        "pointerY": 0,
+        "moving": true,
+        "startMarker": "flight54:210:render-begin",
+        "returnedAt": 26491.699999999997,
+        "status": "returned",
+        "endMarker": "flight54:211:render-end"
+      },
+      {
+        "serial": 109,
+        "t": 10.766699999999997,
+        "enteredAt": 27856.5,
+        "pointerX": 0,
+        "pointerY": 0,
+        "moving": true,
+        "startMarker": "flight54:222:render-begin",
+        "returnedAt": 27857,
+        "status": "returned",
+        "endMarker": "flight54:223:render-end"
+      },
+      {
+        "serial": 116,
+        "t": 11.999999999999998,
+        "enteredAt": 30263.300000000003,
+        "pointerX": 0,
+        "pointerY": 0,
+        "moving": true,
+        "startMarker": "flight54:238:render-begin",
+        "returnedAt": 30263.699999999997,
+        "status": "returned",
+        "endMarker": "flight54:239:render-end"
+      },
+      {
+        "serial": 117,
+        "t": 12.049999999999999,
+        "enteredAt": 30321.600000000006,
+        "pointerX": 0,
+        "pointerY": 0,
+        "moving": true,
+        "startMarker": "flight54:240:render-begin",
+        "returnedAt": 30327,
+        "status": "returned",
+        "endMarker": "flight54:241:render-end"
+      },
+      {
+        "serial": 126,
+        "t": 12.999899999999998,
+        "enteredAt": 31307.100000000006,
+        "pointerX": 0,
+        "pointerY": 0,
+        "moving": true,
+        "startMarker": "flight54:258:render-begin",
+        "returnedAt": 31312.199999999997,
+        "status": "returned",
+        "endMarker": "flight54:259:render-end"
+      },
+      {
+        "serial": 132,
+        "t": 13.849799999999998,
+        "enteredAt": 32173.5,
+        "pointerX": 0,
+        "pointerY": 0,
+        "moving": true,
+        "startMarker": "flight54:270:render-begin",
+        "returnedAt": 32176.100000000006,
+        "status": "returned",
+        "endMarker": "flight54:271:render-end"
+      },
+      {
+        "serial": 133,
+        "t": 14.099799999999998,
+        "enteredAt": 32538.399999999994,
+        "pointerX": 0,
+        "pointerY": 0,
+        "moving": true,
+        "startMarker": "flight54:272:render-begin",
+        "returnedAt": 32542.5,
+        "status": "returned",
+        "endMarker": "flight54:273:render-end"
+      }
+    ]
+  },
+  "originalWarmCalls": [
+    {
+      "key": "santiago",
+      "planes": [
+        {
+          "x": -137.41018371704263,
+          "y": -35.931665507836314,
+          "width": 1518.0573576571392,
+          "height": 794.857636474659,
+          "src": "assets/atmosphere/hd/santiago-cinema.webp",
+          "naturalWidth": 3898,
+          "naturalHeight": 2041,
+          "assetSha256": "6b8ed4cba02a25dbcd400471673b97296cda9677a7e7279e6fb09aef45f3a5c1"
+        }
+      ]
+    },
+    {
+      "key": "andes",
+      "planes": [
+        {
+          "x": -182.96255975090207,
+          "y": -75.98175723632674,
+          "width": 1462.962559750902,
+          "height": 823.3539286636357,
+          "src": "assets/atmosphere/hd/andes-p0-hd.webp",
+          "naturalWidth": 4096,
+          "naturalHeight": 2305,
+          "assetSha256": "62f7b1d81d34dceec6ce2d468a827e216f707f9e67c856cfde5d18074fa4cfe0"
+        },
+        {
+          "x": -191.33051953107642,
+          "y": 143.16999388147173,
+          "width": 1478.139447099674,
+          "height": 610.2972813801547,
+          "src": "assets/atmosphere/hd/andes-p1-hd.webp",
+          "naturalWidth": 4096,
+          "naturalHeight": 1691,
+          "assetSha256": "df4df96bd8243a705431e288f5021214d978787e1aa97c9d383f691644241dd8"
+        },
+        {
+          "x": -200.00967266218237,
+          "y": 143.33300132660008,
+          "width": 1496.075768511859,
+          "height": 617.3375784664927,
+          "src": "assets/atmosphere/hd/andes-p2-hd.webp",
+          "naturalWidth": 4096,
+          "naturalHeight": 1690,
+          "assetSha256": "fc7f7cbf0f1475790576c43f3c3246b5ca87b9af78b3879ebc70e7b476786434"
+        },
+        {
+          "mode": "mist",
+          "alpha": 0.32,
+          "x": -324.7070295150394,
+          "y": 310.6445676374002,
+          "width": 1561.6,
+          "height": 208.79999999999998,
+          "src": "assets/atmosphere/mist.webp",
+          "naturalWidth": 640,
+          "naturalHeight": 180,
+          "assetSha256": "3dd8a2f5953414c6552357e9d17657905c17359e4e15d54682b15fff840d8ed6"
+        },
+        {
+          "mode": "mist",
+          "alpha": 0.32,
+          "x": 398.0944259651452,
+          "y": 264.56989051162964,
+          "width": 1561.6,
+          "height": 208.79999999999998,
+          "src": "assets/atmosphere/mist.webp",
+          "naturalWidth": 640,
+          "naturalHeight": 180,
+          "assetSha256": "3dd8a2f5953414c6552357e9d17657905c17359e4e15d54682b15fff840d8ed6"
+        },
+        {
+          "x": -214.69747026866943,
+          "y": 140.01649227657774,
+          "width": 1265.565119321077,
+          "height": 632.8442951851501,
+          "src": "assets/atmosphere/hd/andes-p3-hd.webp",
+          "naturalWidth": 3396,
+          "naturalHeight": 1698,
+          "assetSha256": "37896307906da6b325023581b7eba449250c4a0c81e1858cadd8df80a1183b4f"
+        }
+      ]
+    },
+    {
+      "key": "beijing",
+      "planes": [
+        {
+          "mode": "temple-hero",
+          "x": 86.40453825857526,
+          "y": 3.6000000000000227,
+          "width": 1107.1909234828495,
+          "height": 712.8,
+          "fullBleed": false,
+          "panorama": true,
+          "split": true,
+          "subject": {
+            "left": 457.31349762532983,
+            "top": 204.6096,
+            "right": 748.5047105013192,
+            "bottom": 492.5808
+          },
+          "src": "assets/atmosphere/hd/beijing-hero-cinema.webp",
+          "naturalWidth": 5887,
+          "naturalHeight": 3790,
+          "assetSha256": "fbace0084f093a70f1ddffba9a9e510c2bc0c4697a2f9205942d8513e2fbeb1f"
+        }
+      ]
+    }
+  ],
+  "frames": [
+    {
+      "id": "01",
+      "kind": "observed54-submitted-time",
+      "t": 7.783300000000005,
+      "pointerX": 0,
+      "pointerY": 0,
+      "moving": true,
+      "draws": [
+        {
+          "options": {
+            "key": "santiago",
+            "z": 1,
+            "transition": true
+          },
+          "planes": [
+            {
+              "x": -209.38749645443295,
+              "y": -62.57516975733937,
+              "width": 1624.0678708497762,
+              "height": 850.364936994457,
+              "src": "assets/atmosphere/hd/santiago-cinema.webp",
+              "naturalWidth": 3898,
+              "naturalHeight": 2041,
+              "assetSha256": "6b8ed4cba02a25dbcd400471673b97296cda9677a7e7279e6fb09aef45f3a5c1"
+            }
+          ],
+          "returned": true
+        },
+        {
+          "options": {
+            "key": "andes",
+            "z": 2,
+            "mask": "radial-gradient(circle at 640px 249.50876211962634px,black 0px,rgba(0,0,0,.75) 19.81607001705098px,transparent 47.18111908821662px)",
+            "transition": true
+          },
+          "planes": [
+            {
+              "x": -103.54728960000011,
+              "y": -58.659090618181835,
+              "width": 1383.5472896,
+              "height": 778.6590906181818,
+              "src": "assets/atmosphere/hd/andes-p0-hd.webp",
+              "naturalWidth": 4096,
+              "naturalHeight": 2305,
+              "assetSha256": "62f7b1d81d34dceec6ce2d468a827e216f707f9e67c856cfde5d18074fa4cfe0"
+            },
+            {
+              "x": -111.55852800000025,
+              "y": 145.45042811342927,
+              "width": 1391.5585280000003,
+              "height": 574.5495718865707,
+              "src": "assets/atmosphere/hd/andes-p1-hd.webp",
+              "naturalWidth": 4096,
+              "naturalHeight": 1691,
+              "assetSha256": "df4df96bd8243a705431e288f5021214d978787e1aa97c9d383f691644241dd8"
+            },
+            {
+              "x": -121.02635520000013,
+              "y": 141.883412798522,
+              "width": 1401.0263552000001,
+              "height": 578.116587201478,
+              "src": "assets/atmosphere/hd/andes-p2-hd.webp",
+              "naturalWidth": 4096,
+              "naturalHeight": 1690,
+              "assetSha256": "fc7f7cbf0f1475790576c43f3c3246b5ca87b9af78b3879ebc70e7b476786434"
+            },
+            {
+              "mode": "mist",
+              "alpha": 0.32,
+              "x": -324.68560766625103,
+              "y": 315.507532156257,
+              "width": 1561.6,
+              "height": 208.79999999999998,
+              "src": "assets/atmosphere/mist.webp",
+              "naturalWidth": 640,
+              "naturalHeight": 180,
+              "assetSha256": "3dd8a2f5953414c6552357e9d17657905c17359e4e15d54682b15fff840d8ed6"
+            },
+            {
+              "mode": "mist",
+              "alpha": 0.32,
+              "x": 491.7144109291643,
+              "y": 269.72839876093974,
+              "width": 1561.6,
+              "height": 208.79999999999998,
+              "src": "assets/atmosphere/mist.webp",
+              "naturalWidth": 640,
+              "naturalHeight": 180,
+              "assetSha256": "3dd8a2f5953414c6552357e9d17657905c17359e4e15d54682b15fff840d8ed6"
+            },
+            {
+              "x": -123.10032256000001,
+              "y": 132.50398793745225,
+              "width": 1174.87740075,
+              "height": 587.4960120625477,
+              "src": "assets/atmosphere/hd/andes-p3-hd.webp",
+              "naturalWidth": 3396,
+              "naturalHeight": 1698,
+              "assetSha256": "37896307906da6b325023581b7eba449250c4a0c81e1858cadd8df80a1183b4f"
+            }
+          ],
+          "returned": true
+        }
+      ]
+    },
+    {
+      "id": "02",
+      "kind": "observed54-submitted-time",
+      "t": 8.033300000000004,
+      "pointerX": 0,
+      "pointerY": 0,
+      "moving": true,
+      "draws": [
+        {
+          "options": {
+            "key": "santiago",
+            "z": 1,
+            "transition": true
+          },
+          "planes": [
+            {
+              "x": -222.19760213425207,
+              "y": -68.73109633065933,
+              "width": 1648.561380753828,
+              "height": 863.1897840222069,
+              "src": "assets/atmosphere/hd/santiago-cinema.webp",
+              "naturalWidth": 3898,
+              "naturalHeight": 2041,
+              "assetSha256": "6b8ed4cba02a25dbcd400471673b97296cda9677a7e7279e6fb09aef45f3a5c1"
+            }
+          ],
+          "returned": true
+        },
+        {
+          "options": {
+            "key": "andes",
+            "z": 2,
+            "mask": "radial-gradient(circle at 640px 248.0595544054906px,black 0px,rgba(0,0,0,.75) 76.48499321256332px,transparent 182.10712669657934px)",
+            "transition": true
+          },
+          "planes": [
+            {
+              "x": -103.8047438776589,
+              "y": -58.80398563928054,
+              "width": 1383.804743877659,
+              "height": 778.8039856392805,
+              "src": "assets/atmosphere/hd/andes-p0-hd.webp",
+              "naturalWidth": 4096,
+              "naturalHeight": 2305,
+              "assetSha256": "62f7b1d81d34dceec6ce2d468a827e216f707f9e67c856cfde5d18074fa4cfe0"
+            },
+            {
+              "x": -111.83775256556737,
+              "y": 145.33514129553484,
+              "width": 1391.8377525655674,
+              "height": 574.664858704465,
+              "src": "assets/atmosphere/hd/andes-p1-hd.webp",
+              "naturalWidth": 4096,
+              "naturalHeight": 1691,
+              "assetSha256": "df4df96bd8243a705431e288f5021214d978787e1aa97c9d383f691644241dd8"
+            },
+            {
+              "x": -121.33130828764092,
+              "y": 141.75757759376003,
+              "width": 1401.331308287641,
+              "height": 578.2424224062399,
+              "src": "assets/atmosphere/hd/andes-p2-hd.webp",
+              "naturalWidth": 4096,
+              "naturalHeight": 1690,
+              "assetSha256": "fc7f7cbf0f1475790576c43f3c3246b5ca87b9af78b3879ebc70e7b476786434"
+            },
+            {
+              "mode": "mist",
+              "alpha": 0.32,
+              "x": -323.2204655416288,
+              "y": 315.20518318399803,
+              "width": 1561.6,
+              "height": 208.79999999999998,
+              "src": "assets/atmosphere/mist.webp",
+              "naturalWidth": 640,
+              "naturalHeight": 180,
+              "assetSha256": "3dd8a2f5953414c6552357e9d17657905c17359e4e15d54682b15fff840d8ed6"
+            },
+            {
+              "mode": "mist",
+              "alpha": 0.32,
+              "x": 484.25028637236574,
+              "y": 269.22583383696747,
+              "width": 1561.6,
+              "height": 208.79999999999998,
+              "src": "assets/atmosphere/mist.webp",
+              "naturalWidth": 640,
+              "naturalHeight": 180,
+              "assetSha256": "3dd8a2f5953414c6552357e9d17657905c17359e4e15d54682b15fff840d8ed6"
+            },
+            {
+              "x": -123.39921958323131,
+              "y": 132.35950552238862,
+              "width": 1175.1663373908943,
+              "height": 587.6404944776114,
+              "src": "assets/atmosphere/hd/andes-p3-hd.webp",
+              "naturalWidth": 3396,
+              "naturalHeight": 1698,
+              "assetSha256": "37896307906da6b325023581b7eba449250c4a0c81e1858cadd8df80a1183b4f"
+            }
+          ],
+          "returned": true
+        }
+      ]
+    },
+    {
+      "id": "03",
+      "kind": "observed54-submitted-time",
+      "t": 8.633300000000004,
+      "pointerX": 0,
+      "pointerY": 0,
+      "moving": true,
+      "draws": [
+        {
+          "options": {
+            "key": "santiago",
+            "z": 1,
+            "transition": true
+          },
+          "planes": [
+            {
+              "x": -272.71902750548225,
+              "y": -93.00928674830094,
+              "width": 1745.1606644464287,
+              "height": 913.7693473922936,
+              "src": "assets/atmosphere/hd/santiago-cinema.webp",
+              "naturalWidth": 3898,
+              "naturalHeight": 2041,
+              "assetSha256": "6b8ed4cba02a25dbcd400471673b97296cda9677a7e7279e6fb09aef45f3a5c1"
+            }
+          ],
+          "returned": true
+        },
+        {
+          "options": {
+            "key": "andes",
+            "z": 2,
+            "mask": "radial-gradient(circle at 640px 242.3440637446708px,black 439.1037157243937px,rgba(0,0,0,.75) 535.8717157243937px,transparent 669.5037157243937px)",
+            "transition": true
+          },
+          "planes": [
+            {
+              "x": -110.81535385820189,
+              "y": -62.74955022761242,
+              "width": 1390.815353858202,
+              "height": 782.7495502276124,
+              "src": "assets/atmosphere/hd/andes-p0-hd.webp",
+              "naturalWidth": 4096,
+              "naturalHeight": 2305,
+              "assetSha256": "62f7b1d81d34dceec6ce2d468a827e216f707f9e67c856cfde5d18074fa4cfe0"
+            },
+            {
+              "x": -119.44478001295192,
+              "y": 142.19433602196455,
+              "width": 1399.444780012952,
+              "height": 577.8056639780353,
+              "src": "assets/atmosphere/hd/andes-p1-hd.webp",
+              "naturalWidth": 4096,
+              "naturalHeight": 1691,
+              "assetSha256": "df4df96bd8243a705431e288f5021214d978787e1aa97c9d383f691644241dd8"
+            },
+            {
+              "x": -129.6431927412932,
+              "y": 138.32777896383172,
+              "width": 1409.6431927412932,
+              "height": 581.6722210361683,
+              "src": "assets/atmosphere/hd/andes-p2-hd.webp",
+              "naturalWidth": 4096,
+              "naturalHeight": 1690,
+              "assetSha256": "fc7f7cbf0f1475790576c43f3c3246b5ca87b9af78b3879ebc70e7b476786434"
+            },
+            {
+              "mode": "mist",
+              "alpha": 0.32,
+              "x": -320.8161897226067,
+              "y": 314.3706325416147,
+              "width": 1561.6,
+              "height": 208.79999999999998,
+              "src": "assets/atmosphere/mist.webp",
+              "naturalWidth": 640,
+              "naturalHeight": 180,
+              "assetSha256": "3dd8a2f5953414c6552357e9d17657905c17359e4e15d54682b15fff840d8ed6"
+            },
+            {
+              "mode": "mist",
+              "alpha": 0.32,
+              "x": 465.64962905033684,
+              "y": 268.0397947405014,
+              "width": 1561.6,
+              "height": 208.79999999999998,
+              "src": "assets/atmosphere/mist.webp",
+              "naturalWidth": 640,
+              "naturalHeight": 180,
+              "assetSha256": "3dd8a2f5953414c6552357e9d17657905c17359e4e15d54682b15fff840d8ed6"
+            },
+            {
+              "x": -131.5336636084491,
+              "y": 128.41893226214876,
+              "width": 1183.0467150860584,
+              "height": 591.5810677378512,
+              "src": "assets/atmosphere/hd/andes-p3-hd.webp",
+              "naturalWidth": 3396,
+              "naturalHeight": 1698,
+              "assetSha256": "37896307906da6b325023581b7eba449250c4a0c81e1858cadd8df80a1183b4f"
+            }
+          ],
+          "returned": true
+        }
+      ]
+    },
+    {
+      "id": "04",
+      "kind": "observed54-submitted-time",
+      "t": 9.4333,
+      "pointerX": 0,
+      "pointerY": 0,
+      "moving": true,
+      "draws": [
+        {
+          "options": {
+            "key": "andes",
+            "z": 2,
+            "mask": null,
+            "transition": true
+          },
+          "planes": [
+            {
+              "x": -132.24712886054294,
+              "y": -74.81133269005443,
+              "width": 1412.247128860543,
+              "height": 794.8113326900544,
+              "src": "assets/atmosphere/hd/andes-p0-hd.webp",
+              "naturalWidth": 4096,
+              "naturalHeight": 2305,
+              "assetSha256": "62f7b1d81d34dceec6ce2d468a827e216f707f9e67c856cfde5d18074fa4cfe0"
+            },
+            {
+              "x": -142.74314594070347,
+              "y": 132.57485836428734,
+              "width": 1422.7431459407035,
+              "height": 587.4251416357126,
+              "src": "assets/atmosphere/hd/andes-p1-hd.webp",
+              "naturalWidth": 4096,
+              "naturalHeight": 1691,
+              "assetSha256": "df4df96bd8243a705431e288f5021214d978787e1aa97c9d383f691644241dd8"
+            },
+            {
+              "x": -155.14752976271075,
+              "y": 127.80372263688741,
+              "width": 1435.1475297627107,
+              "height": 592.1962773631126,
+              "src": "assets/atmosphere/hd/andes-p2-hd.webp",
+              "naturalWidth": 4096,
+              "naturalHeight": 1690,
+              "assetSha256": "fc7f7cbf0f1475790576c43f3c3246b5ca87b9af78b3879ebc70e7b476786434"
+            },
+            {
+              "mode": "mist",
+              "alpha": 0.32,
+              "x": -320.0829431961163,
+              "y": 313.0535612664415,
+              "width": 1561.6,
+              "height": 208.79999999999998,
+              "src": "assets/atmosphere/mist.webp",
+              "naturalWidth": 640,
+              "naturalHeight": 180,
+              "assetSha256": "3dd8a2f5953414c6552357e9d17657905c17359e4e15d54682b15fff840d8ed6"
+            },
+            {
+              "mode": "mist",
+              "alpha": 0.32,
+              "x": 439.7859918530826,
+              "y": 266.54983375967834,
+              "width": 1561.6,
+              "height": 208.79999999999998,
+              "src": "assets/atmosphere/mist.webp",
+              "naturalWidth": 640,
+              "naturalHeight": 180,
+              "assetSha256": "3dd8a2f5953414c6552357e9d17657905c17359e4e15d54682b15fff840d8ed6"
+            },
+            {
+              "x": -156.34419252673888,
+              "y": 116.2973134779889,
+              "width": 1207.2875876666537,
+              "height": 603.702686522011,
+              "src": "assets/atmosphere/hd/andes-p3-hd.webp",
+              "naturalWidth": 3396,
+              "naturalHeight": 1698,
+              "assetSha256": "37896307906da6b325023581b7eba449250c4a0c81e1858cadd8df80a1183b4f"
+            }
+          ],
+          "returned": true
+        }
+      ]
+    },
+    {
+      "id": "05",
+      "kind": "observed54-submitted-time",
+      "t": 10.766699999999997,
+      "pointerX": 0,
+      "pointerY": 0,
+      "moving": true,
+      "draws": [
+        {
+          "options": {
+            "key": "andes",
+            "z": 2
+          },
+          "planes": [
+            {
+              "x": -184.07422433917912,
+              "y": -75.58237047535815,
+              "width": 1465.89422953863,
+              "height": 825.0038696147433,
+              "src": "assets/atmosphere/hd/andes-p0-hd.webp",
+              "naturalWidth": 4096,
+              "naturalHeight": 2305,
+              "assetSha256": "62f7b1d81d34dceec6ce2d468a827e216f707f9e67c856cfde5d18074fa4cfe0"
+            },
+            {
+              "x": -192.19996935592084,
+              "y": 144.3851369135353,
+              "width": 1481.3532004996957,
+              "height": 611.6241825510206,
+              "src": "assets/atmosphere/hd/andes-p1-hd.webp",
+              "naturalWidth": 4096,
+              "naturalHeight": 1691,
+              "assetSha256": "df4df96bd8243a705431e288f5021214d978787e1aa97c9d383f691644241dd8"
+            },
+            {
+              "x": -201.80312255752477,
+              "y": 144.99366861405196,
+              "width": 1499.6228934536828,
+              "height": 618.8012566893423,
+              "src": "assets/atmosphere/hd/andes-p2-hd.webp",
+              "naturalWidth": 4096,
+              "naturalHeight": 1690,
+              "assetSha256": "fc7f7cbf0f1475790576c43f3c3246b5ca87b9af78b3879ebc70e7b476786434"
+            },
+            {
+              "mode": "mist",
+              "alpha": 0.32,
+              "x": -325.14445615676266,
+              "y": 310.51134865757905,
+              "width": 1561.6,
+              "height": 208.79999999999998,
+              "src": "assets/atmosphere/mist.webp",
+              "naturalWidth": 640,
+              "naturalHeight": 180,
+              "assetSha256": "3dd8a2f5953414c6552357e9d17657905c17359e4e15d54682b15fff840d8ed6"
+            },
+            {
+              "mode": "mist",
+              "alpha": 0.32,
+              "x": 395.92205121381437,
+              "y": 264.48254262539655,
+              "width": 1561.6,
+              "height": 208.79999999999998,
+              "src": "assets/atmosphere/mist.webp",
+              "naturalWidth": 640,
+              "naturalHeight": 180,
+              "assetSha256": "3dd8a2f5953414c6552357e9d17657905c17359e4e15d54682b15fff840d8ed6"
+            },
+            {
+              "x": -218.05461259100858,
+              "y": 142.42176511031403,
+              "width": 1268.9737980801433,
+              "height": 634.5488008434218,
+              "src": "assets/atmosphere/hd/andes-p3-hd.webp",
+              "naturalWidth": 3396,
+              "naturalHeight": 1698,
+              "assetSha256": "37896307906da6b325023581b7eba449250c4a0c81e1858cadd8df80a1183b4f"
+            }
+          ],
+          "returned": true
+        }
+      ]
+    },
+    {
+      "id": "06",
+      "kind": "observed54-submitted-time",
+      "t": 11.999999999999998,
+      "pointerX": 0,
+      "pointerY": 0,
+      "moving": true,
+      "draws": [
+        {
+          "options": {
+            "key": "andes",
+            "z": 2
+          },
+          "planes": [
+            {
+              "x": -184.84429064514848,
+              "y": -67.23503507206942,
+              "width": 1518.2607315407633,
+              "height": 854.4756868300589,
+              "src": "assets/atmosphere/hd/andes-p0-hd.webp",
+              "naturalWidth": 4096,
+              "naturalHeight": 2305,
+              "assetSha256": "62f7b1d81d34dceec6ce2d468a827e216f707f9e67c856cfde5d18074fa4cfe0"
+            },
+            {
+              "x": -207.05071192729386,
+              "y": 167.42111090207774,
+              "width": 1538.974389797293,
+              "height": 635.4149387257617,
+              "src": "assets/atmosphere/hd/andes-p1-hd.webp",
+              "naturalWidth": 4096,
+              "naturalHeight": 1691,
+              "assetSha256": "df4df96bd8243a705431e288f5021214d978787e1aa97c9d383f691644241dd8"
+            },
+            {
+              "x": -233.29466435164736,
+              "y": 176.12651407470645,
+              "width": 1563.4541677368281,
+              "height": 645.1404603084102,
+              "src": "assets/atmosphere/hd/andes-p2-hd.webp",
+              "naturalWidth": 4096,
+              "naturalHeight": 1690,
+              "assetSha256": "fc7f7cbf0f1475790576c43f3c3246b5ca87b9af78b3879ebc70e7b476786434"
+            },
+            {
+              "mode": "mist",
+              "alpha": 0.32,
+              "x": -336.5997592135609,
+              "y": 308.03993942121093,
+              "width": 1561.6,
+              "height": 208.79999999999998,
+              "src": "assets/atmosphere/mist.webp",
+              "naturalWidth": 640,
+              "naturalHeight": 180,
+              "assetSha256": "3dd8a2f5953414c6552357e9d17657905c17359e4e15d54682b15fff840d8ed6"
+            },
+            {
+              "mode": "mist",
+              "alpha": 0.32,
+              "x": 357.1971118873217,
+              "y": 263.2424338304273,
+              "width": 1561.6,
+              "height": 208.79999999999998,
+              "src": "assets/atmosphere/mist.webp",
+              "naturalWidth": 640,
+              "naturalHeight": 180,
+              "assetSha256": "3dd8a2f5953414c6552357e9d17657905c17359e4e15d54682b15fff840d8ed6"
+            },
+            {
+              "x": -277.7075069159381,
+              "y": 187.08798854719402,
+              "width": 1330.609746218901,
+              "height": 665.3697815756227,
+              "src": "assets/atmosphere/hd/andes-p3-hd.webp",
+              "naturalWidth": 3396,
+              "naturalHeight": 1698,
+              "assetSha256": "37896307906da6b325023581b7eba449250c4a0c81e1858cadd8df80a1183b4f"
+            }
+          ],
+          "returned": true
+        }
+      ]
+    },
+    {
+      "id": "07",
+      "kind": "observed54-submitted-time",
+      "t": 12.049999999999999,
+      "pointerX": 0,
+      "pointerY": 0,
+      "moving": true,
+      "draws": [
+        {
+          "options": {
+            "key": "region",
+            "z": 0
+          },
+          "planes": [],
+          "returned": false
+        },
+        {
+          "options": {
+            "key": "andes",
+            "z": 2,
+            "mask": "linear-gradient(184deg,transparent -301.69px,black 0.71px)"
+          },
+          "planes": [
+            {
+              "x": -184.84373815842147,
+              "y": -66.88607996979879,
+              "width": 1520.1750898239695,
+              "height": 855.5530858399254,
+              "src": "assets/atmosphere/hd/andes-p0-hd.webp",
+              "naturalWidth": 4096,
+              "naturalHeight": 2305,
+              "assetSha256": "62f7b1d81d34dceec6ce2d468a827e216f707f9e67c856cfde5d18074fa4cfe0"
+            },
+            {
+              "x": -207.5689924834948,
+              "y": 168.3114412621664,
+              "width": 1541.0886796462787,
+              "height": 636.2878911047928,
+              "src": "assets/atmosphere/hd/andes-p1-hd.webp",
+              "naturalWidth": 4096,
+              "naturalHeight": 1691,
+              "assetSha256": "df4df96bd8243a705431e288f5021214d978787e1aa97c9d383f691644241dd8"
+            },
+            {
+              "x": -234.42611123130897,
+              "y": 177.3180498224475,
+              "width": 1565.8047403453716,
+              "height": 646.1103956771323,
+              "src": "assets/atmosphere/hd/andes-p2-hd.webp",
+              "naturalWidth": 4096,
+              "naturalHeight": 1690,
+              "assetSha256": "fc7f7cbf0f1475790576c43f3c3246b5ca87b9af78b3879ebc70e7b476786434"
+            },
+            {
+              "mode": "mist",
+              "alpha": 0.32,
+              "x": -337.19506240584553,
+              "y": 307.9416901466068,
+              "width": 1561.6,
+              "height": 208.79999999999998,
+              "src": "assets/atmosphere/mist.webp",
+              "naturalWidth": 640,
+              "naturalHeight": 180,
+              "assetSha256": "3dd8a2f5953414c6552357e9d17657905c17359e4e15d54682b15fff840d8ed6"
+            },
+            {
+              "mode": "mist",
+              "alpha": 0.32,
+              "x": 355.7058639681175,
+              "y": 263.2083069878077,
+              "width": 1561.6,
+              "height": 208.79999999999998,
+              "src": "assets/atmosphere/mist.webp",
+              "naturalWidth": 640,
+              "naturalHeight": 180,
+              "assetSha256": "3dd8a2f5953414c6552357e9d17657905c17359e4e15d54682b15fff840d8ed6"
+            }
+          ],
+          "returned": true
+        },
+        {
+          "options": {
+            "key": "ridge-crest",
+            "z": 3
+          },
+          "planes": [
+            {
+              "x": -279.8766198814561,
+              "y": 188.78301039306615,
+              "width": 1332.890136788576,
+              "height": 666.5100881001791,
+              "src": "assets/atmosphere/hd/andes-p3-hd.webp",
+              "naturalWidth": 3396,
+              "naturalHeight": 1698,
+              "assetSha256": "37896307906da6b325023581b7eba449250c4a0c81e1858cadd8df80a1183b4f"
+            }
+          ],
+          "returned": true
+        }
+      ]
+    },
+    {
+      "id": "08",
+      "kind": "observed54-submitted-time",
+      "t": 12.999899999999998,
+      "pointerX": 0,
+      "pointerY": 0,
+      "moving": true,
+      "draws": [
+        {
+          "options": {
+            "key": "region",
+            "z": 0
+          },
+          "planes": [],
+          "returned": false
+        },
+        {
+          "options": {
+            "key": "andes",
+            "z": 2,
+            "mask": "linear-gradient(184deg,transparent 208.72px,black 511.12px)"
+          },
+          "planes": [
+            {
+              "x": -184.56757981219278,
+              "y": -61.00476545232317,
+              "width": 1550.2020346231036,
+              "height": 872.4522216389596,
+              "src": "assets/atmosphere/hd/andes-p0-hd.webp",
+              "naturalWidth": 4096,
+              "naturalHeight": 2305,
+              "assetSha256": "62f7b1d81d34dceec6ce2d468a827e216f707f9e67c856cfde5d18074fa4cfe0"
+            },
+            {
+              "x": -215.4679218232538,
+              "y": 182.72764142325025,
+              "width": 1574.3250828975895,
+              "height": 650.0106062294923,
+              "src": "assets/atmosphere/hd/andes-p1-hd.webp",
+              "naturalWidth": 4096,
+              "naturalHeight": 1691,
+              "assetSha256": "df4df96bd8243a705431e288f5021214d978787e1aa97c9d383f691644241dd8"
+            },
+            {
+              "x": -251.98650783632584,
+              "y": 196.50996237083632,
+              "width": 1602.8341399492547,
+              "height": 661.3901297418499,
+              "src": "assets/atmosphere/hd/andes-p2-hd.webp",
+              "naturalWidth": 4096,
+              "naturalHeight": 1690,
+              "assetSha256": "fc7f7cbf0f1475790576c43f3c3246b5ca87b9af78b3879ebc70e7b476786434"
+            },
+            {
+              "mode": "mist",
+              "alpha": 0.32,
+              "x": -350.3235265139234,
+              "y": 306.15838090352827,
+              "width": 1561.6,
+              "height": 208.79999999999998,
+              "src": "assets/atmosphere/mist.webp",
+              "naturalWidth": 640,
+              "naturalHeight": 180,
+              "assetSha256": "3dd8a2f5953414c6552357e9d17657905c17359e4e15d54682b15fff840d8ed6"
+            },
+            {
+              "mode": "mist",
+              "alpha": 0.32,
+              "x": 329.029885571215,
+              "y": 262.81887093946506,
+              "width": 1561.6,
+              "height": 208.79999999999998,
+              "src": "assets/atmosphere/mist.webp",
+              "naturalWidth": 640,
+              "naturalHeight": 180,
+              "assetSha256": "3dd8a2f5953414c6552357e9d17657905c17359e4e15d54682b15fff840d8ed6"
+            }
+          ],
+          "returned": true
+        },
+        {
+          "options": {
+            "key": "ridge-crest",
+            "z": 3
+          },
+          "planes": [
+            {
+              "x": -362.7363371350003,
+              "y": 276.252219142136,
+              "width": 1404.2638127330536,
+              "height": 702.2004077512827,
+              "src": "assets/atmosphere/hd/andes-p3-hd.webp",
+              "naturalWidth": 3396,
+              "naturalHeight": 1698,
+              "assetSha256": "37896307906da6b325023581b7eba449250c4a0c81e1858cadd8df80a1183b4f"
+            }
+          ],
+          "returned": true
+        }
+      ]
+    },
+    {
+      "id": "09",
+      "kind": "observed54-submitted-time",
+      "t": 13.849799999999998,
+      "pointerX": 0,
+      "pointerY": 0,
+      "moving": true,
+      "draws": [
+        {
+          "options": {
+            "key": "region",
+            "z": 0
+          },
+          "planes": [],
+          "returned": false
+        },
+        {
+          "options": {
+            "key": "andes",
+            "z": 2,
+            "mask": "linear-gradient(184deg,transparent 707.06px,black 1009.46px)"
+          },
+          "planes": [
+            {
+              "x": -184.3069751399084,
+              "y": -58.35939562707448,
+              "width": 1562.5646020788122,
+              "height": 879.4098627728243,
+              "src": "assets/atmosphere/hd/andes-p0-hd.webp",
+              "naturalWidth": 4096,
+              "naturalHeight": 2305,
+              "assetSha256": "62f7b1d81d34dceec6ce2d468a827e216f707f9e67c856cfde5d18074fa4cfe0"
+            },
+            {
+              "x": -218.59324021328538,
+              "y": 188.91144033129163,
+              "width": 1588.0495452828493,
+              "height": 655.6771907310853,
+              "src": "assets/atmosphere/hd/andes-p1-hd.webp",
+              "naturalWidth": 4096,
+              "naturalHeight": 1691,
+              "assetSha256": "df4df96bd8243a705431e288f5021214d978787e1aa97c9d383f691644241dd8"
+            },
+            {
+              "x": -259.11337166364007,
+              "y": 204.68895218180643,
+              "width": 1618.1681145239838,
+              "height": 667.717508963857,
+              "src": "assets/atmosphere/hd/andes-p2-hd.webp",
+              "naturalWidth": 4096,
+              "naturalHeight": 1690,
+              "assetSha256": "fc7f7cbf0f1475790576c43f3c3246b5ca87b9af78b3879ebc70e7b476786434"
+            },
+            {
+              "mode": "mist",
+              "alpha": 0.32,
+              "x": -364.80082666332885,
+              "y": 304.76455910376177,
+              "width": 1561.6,
+              "height": 208.79999999999998,
+              "src": "assets/atmosphere/mist.webp",
+              "naturalWidth": 640,
+              "naturalHeight": 180,
+              "assetSha256": "3dd8a2f5953414c6552357e9d17657905c17359e4e15d54682b15fff840d8ed6"
+            },
+            {
+              "mode": "mist",
+              "alpha": 0.32,
+              "x": 308.4220453240431,
+              "y": 262.8984453108914,
+              "width": 1561.6,
+              "height": 208.79999999999998,
+              "src": "assets/atmosphere/mist.webp",
+              "naturalWidth": 640,
+              "naturalHeight": 180,
+              "assetSha256": "3dd8a2f5953414c6552357e9d17657905c17359e4e15d54682b15fff840d8ed6"
+            }
+          ],
+          "returned": true
+        }
+      ]
+    },
+    {
+      "id": "10",
+      "kind": "observed54-submitted-time",
+      "t": 14.099799999999998,
+      "pointerX": 0,
+      "pointerY": 0,
+      "moving": true,
+      "draws": [
+        {
+          "options": {
+            "key": "region",
+            "z": 0
+          },
+          "planes": [],
+          "returned": false
+        }
+      ]
+    },
+    {
+      "id": "11-pointer-positive",
+      "kind": "diagnostic-control",
+      "t": 10.766699999999997,
+      "pointerX": 0.35,
+      "pointerY": -0.22,
+      "moving": true,
+      "draws": [
+        {
+          "options": {
+            "key": "andes",
+            "z": 2
+          },
+          "planes": [
+            {
+              "x": -185.89422953863004,
+              "y": -73.28873847535814,
+              "width": 1465.89422953863,
+              "height": 825.0038696147433,
+              "src": "assets/atmosphere/hd/andes-p0-hd.webp",
+              "naturalWidth": 4096,
+              "naturalHeight": 2305,
+              "assetSha256": "62f7b1d81d34dceec6ce2d468a827e216f707f9e67c856cfde5d18074fa4cfe0"
+            },
+            {
+              "x": -198.42436935592085,
+              "y": 146.8878569135353,
+              "width": 1481.3532004996957,
+              "height": 611.6241825510206,
+              "src": "assets/atmosphere/hd/andes-p1-hd.webp",
+              "naturalWidth": 4096,
+              "naturalHeight": 1691,
+              "assetSha256": "df4df96bd8243a705431e288f5021214d978787e1aa97c9d383f691644241dd8"
+            },
+            {
+              "x": -208.61720255752476,
+              "y": 147.74349261405195,
+              "width": 1499.6228934536828,
+              "height": 618.8012566893423,
+              "src": "assets/atmosphere/hd/andes-p2-hd.webp",
+              "naturalWidth": 4096,
+              "naturalHeight": 1690,
+              "assetSha256": "fc7f7cbf0f1475790576c43f3c3246b5ca87b9af78b3879ebc70e7b476786434"
+            },
+            {
+              "mode": "mist",
+              "alpha": 0.32,
+              "x": -321.86845615676265,
+              "y": 310.51134865757905,
+              "width": 1561.6,
+              "height": 208.79999999999998,
+              "src": "assets/atmosphere/mist.webp",
+              "naturalWidth": 640,
+              "naturalHeight": 180,
+              "assetSha256": "3dd8a2f5953414c6552357e9d17657905c17359e4e15d54682b15fff840d8ed6"
+            },
+            {
+              "mode": "mist",
+              "alpha": 0.32,
+              "x": 399.1980512138144,
+              "y": 264.48254262539655,
+              "width": 1561.6,
+              "height": 208.79999999999998,
+              "src": "assets/atmosphere/mist.webp",
+              "naturalWidth": 640,
+              "naturalHeight": 180,
+              "assetSha256": "3dd8a2f5953414c6552357e9d17657905c17359e4e15d54682b15fff840d8ed6"
+            },
+            {
+              "x": -225.8666125910086,
+              "y": 145.58976511031403,
+              "width": 1268.9737980801433,
+              "height": 634.5488008434218,
+              "src": "assets/atmosphere/hd/andes-p3-hd.webp",
+              "naturalWidth": 3396,
+              "naturalHeight": 1698,
+              "assetSha256": "37896307906da6b325023581b7eba449250c4a0c81e1858cadd8df80a1183b4f"
+            }
+          ],
+          "returned": true
+        }
+      ]
+    },
+    {
+      "id": "12-neutral-restore",
+      "kind": "diagnostic-control",
+      "t": 10.766699999999997,
+      "pointerX": 0,
+      "pointerY": 0,
+      "moving": true,
+      "draws": [
+        {
+          "options": {
+            "key": "andes",
+            "z": 2
+          },
+          "planes": [
+            {
+              "x": -184.07422433917912,
+              "y": -75.58237047535815,
+              "width": 1465.89422953863,
+              "height": 825.0038696147433,
+              "src": "assets/atmosphere/hd/andes-p0-hd.webp",
+              "naturalWidth": 4096,
+              "naturalHeight": 2305,
+              "assetSha256": "62f7b1d81d34dceec6ce2d468a827e216f707f9e67c856cfde5d18074fa4cfe0"
+            },
+            {
+              "x": -192.19996935592084,
+              "y": 144.3851369135353,
+              "width": 1481.3532004996957,
+              "height": 611.6241825510206,
+              "src": "assets/atmosphere/hd/andes-p1-hd.webp",
+              "naturalWidth": 4096,
+              "naturalHeight": 1691,
+              "assetSha256": "df4df96bd8243a705431e288f5021214d978787e1aa97c9d383f691644241dd8"
+            },
+            {
+              "x": -201.80312255752477,
+              "y": 144.99366861405196,
+              "width": 1499.6228934536828,
+              "height": 618.8012566893423,
+              "src": "assets/atmosphere/hd/andes-p2-hd.webp",
+              "naturalWidth": 4096,
+              "naturalHeight": 1690,
+              "assetSha256": "fc7f7cbf0f1475790576c43f3c3246b5ca87b9af78b3879ebc70e7b476786434"
+            },
+            {
+              "mode": "mist",
+              "alpha": 0.32,
+              "x": -325.14445615676266,
+              "y": 310.51134865757905,
+              "width": 1561.6,
+              "height": 208.79999999999998,
+              "src": "assets/atmosphere/mist.webp",
+              "naturalWidth": 640,
+              "naturalHeight": 180,
+              "assetSha256": "3dd8a2f5953414c6552357e9d17657905c17359e4e15d54682b15fff840d8ed6"
+            },
+            {
+              "mode": "mist",
+              "alpha": 0.32,
+              "x": 395.92205121381437,
+              "y": 264.48254262539655,
+              "width": 1561.6,
+              "height": 208.79999999999998,
+              "src": "assets/atmosphere/mist.webp",
+              "naturalWidth": 640,
+              "naturalHeight": 180,
+              "assetSha256": "3dd8a2f5953414c6552357e9d17657905c17359e4e15d54682b15fff840d8ed6"
+            },
+            {
+              "x": -218.05461259100858,
+              "y": 142.42176511031403,
+              "width": 1268.9737980801433,
+              "height": 634.5488008434218,
+              "src": "assets/atmosphere/hd/andes-p3-hd.webp",
+              "naturalWidth": 3396,
+              "naturalHeight": 1698,
+              "assetSha256": "37896307906da6b325023581b7eba449250c4a0c81e1858cadd8df80a1183b4f"
+            }
+          ],
+          "returned": true
+        }
+      ]
+    }
+  ],
+  "browserAssets": [
+    {
+      "src": "assets/atmosphere/hd/santiago-cinema.webp",
+      "gitBlob": "9478771aef57ee029d6f3859618611cac47f1fc9",
+      "bytes": 2947460,
+      "sha256": "6b8ed4cba02a25dbcd400471673b97296cda9677a7e7279e6fb09aef45f3a5c1",
+      "width": 3898,
+      "height": 2041,
+      "headerKind": "VP8X",
+      "headerPrefixHex": "524946467cf92c0057454250565038580a00000020000000390f00f807004943435024020000000002246170706c040000006d6e74725247422058595a2007df"
+    },
+    {
+      "src": "assets/atmosphere/hd/andes-p0-hd.webp",
+      "gitBlob": "b3cec0820fad26c56c63e6dc611f88fe7cfcc0f8",
+      "bytes": 153384,
+      "sha256": "62f7b1d81d34dceec6ce2d468a827e216f707f9e67c856cfde5d18074fa4cfe0",
+      "width": 4096,
+      "height": 2305,
+      "headerKind": "VP8 ",
+      "headerPrefixHex": "52494646205702005745425056503820145702001024119d012a001001093e29148843a1a127a8a051a839100509696effaeebe3cbba834d81f77a4b9d2b88f1"
+    },
+    {
+      "src": "assets/atmosphere/hd/andes-p1-hd.webp",
+      "gitBlob": "461bd1a2ff64aec9aca7e52329a6273da0577357",
+      "bytes": 347146,
+      "sha256": "df4df96bd8243a705431e288f5021214d978787e1aa97c9d383f691644241dd8",
+      "width": 4096,
+      "height": 1691,
+      "headerKind": "VP8X",
+      "headerPrefixHex": "52494646024c050057454250565038580a00000010000000ff0f009a0600414c5048972900000147a024001a360a1e4782a9d91f11013ae72b44621b406d1c03"
+    },
+    {
+      "src": "assets/atmosphere/hd/andes-p2-hd.webp",
+      "gitBlob": "c729059e212120ba5fd0a6eba4b45fffe6132858",
+      "bytes": 261828,
+      "sha256": "fc7f7cbf0f1475790576c43f3c3246b5ca87b9af78b3879ebc70e7b476786434",
+      "width": 4096,
+      "height": 1690,
+      "headerKind": "VP8X",
+      "headerPrefixHex": "52494646bcfe030057454250565038580a00000010000000ff0f00990600414c5048ef2100000147a0a48d2438bb0bd7c0e183c7fe8b88002df6d34562dcb691"
+    },
+    {
+      "src": "assets/atmosphere/mist.webp",
+      "gitBlob": "62ced202021455355576dae4fe60eb6f3a930f3e",
+      "bytes": 16278,
+      "sha256": "3dd8a2f5953414c6552357e9d17657905c17359e4e15d54682b15fff840d8ed6",
+      "width": 640,
+      "height": 180,
+      "headerKind": "VP8L",
+      "headerPrefixHex": "524946468e3f0000574542505650384c813f00002f7fc22c1009496e23499204b9bb85e76458ffffc1111999b3dd23fa3f01fc2703f29bfc3b721330c743e62e"
+    },
+    {
+      "src": "assets/atmosphere/hd/andes-p3-hd.webp",
+      "gitBlob": "53af1046d16cf0dd407b6801efd88eac105957e3",
+      "bytes": 1008314,
+      "sha256": "37896307906da6b325023581b7eba449250c4a0c81e1858cadd8df80a1183b4f",
+      "width": 3396,
+      "height": 1698,
+      "headerKind": "VP8X",
+      "headerPrefixHex": "52494646b2620f0057454250565038580a00000010000000430d00a10600414c5048997400000df0646bdb234992243deff71331108cb1889a79440e6b58c3ea"
+    },
+    {
+      "src": "assets/atmosphere/hd/beijing-hero-cinema.webp",
+      "gitBlob": "01a7c154763cb4c9f47a7faa94f280cf9222c11a",
+      "bytes": 4182226,
+      "sha256": "fbace0084f093a70f1ddffba9a9e510c2bc0c4697a2f9205942d8513e2fbeb1f",
+      "width": 5887,
+      "height": 3790,
+      "headerKind": "VP8X",
+      "headerPrefixHex": "52494646cad03f0057454250565038580a00000020000000fe1600cd0e0049434350300200000000023041444245021000006d6e74725247422058595a2007cf"
+    }
+  ],
+  "semantics": "original photo.draw call order/options/planes/return value; non-drawing simulation only",
+  "geometryQualification": "Only two independent54 first-time aggregates cover three groups. Other states are original-parent derivations, with unchanged input doubles and original JavaScript formulas."
+}

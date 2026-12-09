@@ -38,8 +38,86 @@
     }
     return {set,diagnostics:()=>({styleWrites:writes,styleReuses:reuses,avoidedSerializationWrites})};
   }
+  // Opt-in only: let the browser choose rasterization for the two exact HD
+  // Andes sources. This changes no source pixels, geometry, group or clock.
+  // The URL/dimension guard identifies a source; fixture byte hashes still
+  // have to prove the original assets before any pixel/performance acceptance.
+  function createAndesRasterHints(){
+    const sources=new Map(),records=new WeakMap(),owned=new Set();
+    let guardCalls=0,sourceDeclines=0,externalDeclines=0,hintWrites=0,restoreWrites=0,guardErrors=0,unresolvedRestores=0;
+    try{
+      const base=new global.URL(document.baseURI),origin=new global.URL(global.location.href).origin;
+      if((base.protocol==='https:'||base.protocol==='http:')&&base.origin===origin){
+        for(const [file,height] of [['andes-p0-hd.webp',2305],['andes-p1-hd.webp',1691]]){
+          const relative='assets/atmosphere/hd/'+file,href=new global.URL(relative,base).href;
+          sources.set(href,{relative,href,width:4096,height});
+        }
+      }
+    }catch(_){guardErrors++;}
+    function known(q,p,key){
+      try{
+        if(key!=='andes'||p.mode!=null||q.mode!=null||q.image!==p.image)return false;
+        const image=p.image,node=q.node,s=sources.get(image.src);
+        if(!s||image.tagName!=='IMG'||node.tagName!=='IMG'||image.complete!==true||image.currentSrc!==s.href||image.naturalWidth!==s.width||image.naturalHeight!==s.height)return false;
+        for(const candidate of [image,node]){
+          if(typeof candidate.getAttribute!=='function'||candidate.getAttribute('srcset'))return false;
+          const attribute=candidate.getAttribute('src');
+          if((attribute!==s.relative&&attribute!==s.href)||candidate.src!==s.href||typeof candidate.currentSrc!=='string'||(candidate.currentSrc!==''&&candidate.currentSrc!==s.href))return false;
+        }
+        return (node.naturalWidth===0&&node.naturalHeight===0)||(node.naturalWidth===s.width&&node.naturalHeight===s.height);
+      }catch(_){guardErrors++;return false;}
+    }
+    function declaration(node){
+      try{
+        const style=node.style;
+        if(!['getPropertyValue','getPropertyPriority','setProperty','removeProperty'].every(k=>typeof style?.[k]==='function'))return null;
+        return {node,read:()=>style.getPropertyValue('will-change'),priority:()=>style.getPropertyPriority('will-change'),
+          set:()=>style.setProperty('will-change','auto',''),remove:()=>style.removeProperty('will-change'),owned:false,blocked:false};
+      }catch(_){guardErrors++;return null;}
+    }
+    function value(record){
+      try{const v=record.read(),priority=record.priority();return typeof v==='string'&&(priority===''||priority==='important')?{v,priority}:null;}
+      catch(_){guardErrors++;return null;}
+    }
+    function release(record){
+      const actual=value(record);
+      if(actual?.v==='auto'&&actual.priority===''){
+        try{restoreWrites++;record.remove();const after=value(record);if(!after||after.v!==''||after.priority!=='')unresolvedRestores++;}
+        catch(_){guardErrors++;unresolvedRestores++;}
+      }else if(!actual){unresolvedRestores++;record.blocked=true;}
+      else{externalDeclines++;record.blocked=true;}
+      record.owned=false;owned.delete(record);
+    }
+    function update(q,p,key){
+      guardCalls++;
+      let record=records.get(q.node);
+      if(record?.blocked)return;
+      if(!known(q,p,key)){sourceDeclines++;if(record?.owned)release(record);return;}
+      if(record?.owned){
+        const actual=value(record);
+        if(!actual||actual.v!=='auto'||actual.priority!==''){
+          externalDeclines++;if(!actual)guardErrors++;record.owned=false;record.blocked=true;owned.delete(record);
+        }
+        return;
+      }
+      if(!record){record=declaration(q.node);if(!record)return;records.set(q.node,record);}
+      const actual=value(record);
+      // Do not take over any existing inline declaration, including auto or
+      // an external priority. Once an external owner changes it, stay hands-off.
+      if(!actual||actual.v!==''||actual.priority!==''){externalDeclines++;record.blocked=true;return;}
+      try{
+        hintWrites++;record.set();const after=value(record);
+        if(after?.v==='auto'&&after.priority===''){record.owned=true;owned.add(record);}
+        else{guardErrors++;record.blocked=true;}
+      }catch(_){guardErrors++;record.blocked=true;}
+    }
+    return {update,retire(node){const record=records.get(node);if(record?.owned)release(record);records.delete(node);},
+      dispose(){for(const record of owned)release(record);owned.clear();},
+      diagnostics:()=>({mode:'auto',guardCalls,sourceDeclines,externalDeclines,hintWrites,restoreWrites,ownedNodes:owned.size,guardErrors,unresolvedRestores})};
+  }
   function create(before){
     if(!before?.parentNode)return null;
+    const rasterHints=/(?:[?&])andesRasterHints=auto(?:&|$)/.test(global.location?.search||'')?createAndesRasterHints():null;
     const root=document.createElement('div');
     root.className='flight-photo-layer';root.setAttribute('aria-hidden','true');
     before.parentNode.insertBefore(root,before);
@@ -55,7 +133,7 @@
     }
     function update(planes,options={}){
       if(!planes.length||planes.some(p=>!p.image||!p.image.naturalWidth||!p.image.naturalHeight))return null;
-      const g=group(options.key||'scene');
+      const key=options.key||'scene',g=group(key);
       const matte=String(planes.some(p=>p.mode==='temple-hero'&&!p.fullBleed));if(g.node.dataset.templeMatte!==matte)g.node.dataset.templeMatte=matte;
       const panorama=String(planes.some(p=>p.mode==='temple-hero'&&p.panorama));if(g.node.dataset.templePanorama!==panorama)g.node.dataset.templePanorama=panorama;
       const same=g.planes.length===planes.length&&g.planes.every((p,i)=>p.image===planes[i].image&&p.mode===planes[i].mode);
@@ -75,12 +153,14 @@
           node.alt='';node.draggable=false;node.style.width=p.image.naturalWidth+'px';node.style.height=p.image.naturalHeight+'px';
           next.push({image:p.image,mode:p.mode,node});builds++;
         }
-        old.forEach(q=>{q.node.remove();if(g.resident.length<12)g.resident.push(q);});
+        old.forEach(q=>{q.node.remove();if(g.resident.length<12)g.resident.push(q);else rasterHints?.retire(q.node);});
+        if(rasterHints)next.forEach((q,i)=>rasterHints.update(q,planes[i],key));
         next.forEach((q,i)=>{if(g.node.children[i]!==q.node)g.node.insertBefore(q.node,g.node.children[i]||null);});
         g.planes=next;
       }
       for(let i=0;i<planes.length;i++){
         const p=planes[i],q=g.planes[i];
+        if(same&&rasterHints)rasterHints.update(q,p,key);
         const visible=(!w||!h||options.transform||intersectsViewport(p,w,h))&&(p.alpha??1)>0;
         set(q.node,'display',visible?'':'none');
         if(!visible){culled++;continue;}
@@ -115,8 +195,8 @@
       if(used)frames++;
       const active=String(used);if(root.dataset.active!==active)root.dataset.active=active;
     }
-    function dispose(){groups.clear();root.remove();}
-    return {beginFrame,draw,warm,endFrame,dispose,resize(width,height){w=width;h=height;},diagnostics:()=>({directPhotoFrames:frames,groupFrames,layerBuilds:builds,reusedPlanes:reused,culledPlanes:culled,warmedGroups:warmed,nativeTransitions:transitions,regionalFrames,...styleWriter.diagnostics(),activePlanes:[...groups.values()].filter(g=>g.used).reduce((n,g)=>n+g.planes.length,0)})};
+    function dispose(){rasterHints?.dispose();groups.clear();root.remove();}
+    return {beginFrame,draw,warm,endFrame,dispose,resize(width,height){w=width;h=height;},diagnostics:()=>({directPhotoFrames:frames,groupFrames,layerBuilds:builds,reusedPlanes:reused,culledPlanes:culled,warmedGroups:warmed,nativeTransitions:transitions,regionalFrames,...styleWriter.diagnostics(),activePlanes:[...groups.values()].filter(g=>g.used).reduce((n,g)=>n+g.planes.length,0),...(rasterHints?{andesRasterHints:rasterHints.diagnostics()}:{})})};
   }
   global.ZTPhotos={create,zoomPlanes,coversViewport,intersectsViewport,createStyleWriter};
 })(window);
