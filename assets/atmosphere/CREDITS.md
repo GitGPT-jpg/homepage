@@ -60,3 +60,6 @@ python tools/make-coastlines.py --input /tmp/flight-ne/coastline.geojson
 - 横屏摄影：Photo by CEphoto, Uwe Aranas，原图 3601×2783，CC BY-SA 3.0，https://commons.wikimedia.org/wiki/File:Beijing_China_Hall-of-Prayer-for-Good-Harvests-01.jpg 。WebP 重新编码，运行时裁切、调色及动态叠加；衍生照片同许可 https://creativecommons.org/licenses/by-sa/3.0/ 。
 - 竖屏摄影：Marek Śliwecki，2024-02-28，原图 2894×3835，CC BY-SA 4.0，https://commons.wikimedia.org/wiki/File:Beijing_-_Hall_of_Prayer_for_Good_Harvests_at_the_Temple_of_Heaven.jpg 。WebP 重新编码，运行时裁切、调色及动态叠加；衍生照片同许可 https://creativecommons.org/licenses/by-sa/4.0/ 。
 - 天气模型数据：Open-Meteo https://open-meteo.com/ ，CC BY 4.0 https://creativecommons.org/licenses/by/4.0/ 。使用固定祈年殿坐标，不读取访客定位。冬季意境飘雪与真实天气分别标记。
+
+### 北京全景（Flight 24）
+- [Hall of Prayer for Good Harvests.JPG](https://commons.wikimedia.org/wiki/File:Hall_of_Prayer_for_Good_Harvests.JPG), photographed 2011-02-02 by Zcm11, [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). 原始 8192×1856；中央取景 (1220,0,6260,1856)，WebP 5040×1856。裁切及编码后的影像仍为 CC BY-SA 3.0；原照片未声称是当前天气。天空色调、冬日粒子和镜头运动为独立呈现效果。保留旧实景作为离线/网络失败回退。

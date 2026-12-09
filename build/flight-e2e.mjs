@@ -101,7 +101,7 @@ async function seekChecks(root,viewport,dpr,name){
       await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
       const actual=await page.evaluate(()=>{
         const canvas=document.querySelector('.flight-stage'),caption=document.querySelector('.flight-caption');
-        return {width:canvas.width,height:canvas.height,title:caption.querySelector('strong').textContent,show:caption.classList.contains('show'),brush:caption.querySelector('strong').classList.contains('flight-brush-title'),font:getComputedStyle(caption.querySelector('strong')).fontFamily,actualArt:caption.querySelector('strong').dataset.fontSource,artSrc:caption.querySelector('strong img')?.getAttribute('src'),artLoaded:!!caption.querySelector('strong img')?.naturalWidth,englishSize:parseFloat(getComputedStyle(caption.querySelector('small')).fontSize),englishOverflow:caption.querySelector('small').getBoundingClientRect().right>innerWidth+2,overflow:caption.querySelector('strong').getBoundingClientRect().right>innerWidth+2,weather:document.querySelector('.flight-beijing-weather:not([hidden])')?.dataset.weather,weatherLive:document.querySelector('.flight-beijing-weather:not([hidden])')?.dataset.live,cinema:!!document.querySelector('.flight-photo-group[data-active="true"] img[src*="-cinema.webp"]'),photo:!!document.querySelector('.flight-photo-group[data-active="true"]'),gpu:document.querySelectorAll('.flight-gpu-layer:not([hidden])').length};
+        return {width:canvas.width,height:canvas.height,title:caption.querySelector('strong').textContent,show:caption.classList.contains('show'),brush:caption.querySelector('strong').classList.contains('flight-brush-title'),font:getComputedStyle(caption.querySelector('strong')).fontFamily,actualArt:caption.querySelector('strong').dataset.fontSource,artSrc:caption.querySelector('strong img')?.getAttribute('src'),artLoaded:!!caption.querySelector('strong img')?.naturalWidth,englishSize:parseFloat(getComputedStyle(caption.querySelector('small')).fontSize),englishOverflow:caption.querySelector('small').getBoundingClientRect().right>innerWidth+2,overflow:caption.querySelector('strong').getBoundingClientRect().right>innerWidth+2,weather:document.querySelector('.flight-beijing-weather:not([hidden])')?.dataset.weather,weatherLive:document.querySelector('.flight-beijing-weather:not([hidden])')?.dataset.live,cinema:!!document.querySelector('.flight-photo-group[data-active="true"] img[src*="-cinema.webp"]'),panorama:!!document.querySelector('.flight-photo-group[data-active="true"] img[src*="beijing-panorama-cinema.webp"]'),photo:!!document.querySelector('.flight-photo-group[data-active="true"]'),gpu:document.querySelectorAll('.flight-gpu-layer:not([hidden])').length};
       });
       assert.equal(actual.width,Math.round(viewport.width*dpr));
       assert.equal(actual.height,Math.round(viewport.height*dpr));
@@ -118,7 +118,7 @@ async function seekChecks(root,viewport,dpr,name){
       },shot.toString('base64'));
       assert(bright>5,'blank composited frame at '+t);
       if([5.5,10.7,19.5].includes(t))assert(actual.photo,'compositor photo plane not active');
-      if(t===19.5){assert(actual.cinema,'new licensed Beijing photo must be active');assert.equal(actual.weather,'snow');assert.equal(actual.weatherLive,'true');}
+      if(t===19.5){assert(actual.cinema,'new licensed Beijing photo must be active');if(name==='desktop')assert(actual.panorama,'desktop must use the self-hosted true panorama');assert.equal(actual.weather,'snow');assert.equal(actual.weatherLive,'true');}
       if(t===30.3)assert(actual.gpu>0,'direct GPU presentation not active');
       console.log(name,t,actual);
     }
@@ -227,6 +227,8 @@ if(candidate.internal.rendering.orbit.staticCache.supported){
   assert(cache.misses===0,'unchanged stationary camera must not rebuild its cache during playback');
 }
 assert(candidate.internal.rendering.cinemaFrames>0,'new Beijing photograph must render');
+if(testWidth/testHeight>=.84)assert(candidate.internal.rendering.panoramaFrames>0,'desktop playback must use the new panorama');
+assert(candidate.internal.rendering.skippedTempleClears>0,'static-overlay Beijing frames must skip redundant canvas clears');
 assert(candidate.internal.rendering.weather.frames>0,'Beijing weather layer must render');
 assert(candidate.internal.rendering.pointCloud.warmups>0,'point pipeline must be prewarmed before playback');
 assert(candidate.internal.rendering.pointCloud.gpuFrames===candidate.internal.rendering.pointCloud.directPointFrames+candidate.internal.rendering.pointCloud.pointCopyFrames,'preflight draws must not inflate displayed point frames');

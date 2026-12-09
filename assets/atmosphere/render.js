@@ -16,6 +16,25 @@
   const mapLevels = [2400,460,88,17];
   const regionalFile = (city,km) => city+'-'+(km===2400 ? 'region' : km)+'.webp';
 
+  // The panorama has a real architectural axis. Keep the golden finial, all
+  // three eaves and the central marble stair in the safe area on every aspect.
+  function panoramaFrame(w,h,iw,ih,t,px=0,py=0){
+    const near=smooth(18.08,21.5,t),out=smooth(21.5,22.41,t);
+    const original=iw/ih>3.5,axis=original?.4575:(8192*.4575-1220)/5040;
+    const safeW=original?.19:.19*8192/5040,safeH=.86;
+    const cover=Math.max(w/iw,h/ih);
+    const scale=Math.min(cover*(1+.026*near-.018*out),w/(iw*safeW),h/(ih*safeH));
+    const width=iw*scale,height=ih*scale;
+    const x=width<w?(w-width)/2:clamp(w*.50-axis*width-px*w*.005,w-width,0);
+    const y=height<h?(h-height)/2:clamp(h*.50-height*.51-py*h*.004,h-height,0);
+    return {x,y,width,height,axis,gold:{x:x+axis*width,y:y+.16*height}};
+  }
+  // Only the moving Earth shader is pixel-budgeted on Retina displays.
+  // DOM photography, titles, textures and the final point cloud stay native.
+  function orbitDensity(w,h,dpr,native=false){
+    return native?dpr:Math.min(dpr,Math.max(1,Math.sqrt(3000000/(w*h))));
+  }
+
   // All landmark coordinates are in their source image, before the camera transform.
   const sites = {
     santiago: {
@@ -80,20 +99,24 @@
     let pumping=false,preflightTimer=0,releasePreflight,phase=-1,previewed=0;
     let spec = {}, hdSpec = {}, alive = true, w=1, h=1, density=1, px=0, py=0;
     let orbit = null, finale = null;
-    try { orbit = global.ZTOrbitHD?.create(onImageReady); } catch (_) { /* The 4K orthographic plates remain available. */ }
+    const nativeOrbit=/(?:[?&])nativeOrbit=1(?:&|$)/.test(global.location?.search||'');
+    try { orbit = global.ZTOrbitHD?.create(onImageReady,{ultra:nativeOrbit}); } catch (_) { /* The 4K orthographic plates remain available. */ }
     finale = global.ZTUnfold?.create();
     orbit?.mount?.(canvas);
     const photo=global.ZTPhotos?.create(canvas);
     finale?.mount?.(canvas);
     const weather=global.ZTBeijingWeather?.create(canvas);
     let renderQuality='medium',canvasPhotoFrames=0,preloadTimer=0,coveredGlassFrames=0,hiddenRidgeFrames=0;
-    const lockedScenes=new Map(),cinemaLocks=new Map();
-    const cinemaSources={beijing:{file:'hd/beijing-cinema.webp',credit:'Photo by CEphoto, Uwe Aranas · CC BY-SA 3.0',source:'https://commons.wikimedia.org/wiki/File:Beijing_China_Hall-of-Prayer-for-Good-Harvests-01.jpg'},'beijing-tall':{file:'hd/beijing-tall-cinema.webp',credit:'Photo by Marek Śliwecki · CC BY-SA 4.0',source:'https://commons.wikimedia.org/wiki/File:Beijing_-_Hall_of_Prayer_for_Good_Harvests_at_the_Temple_of_Heaven.jpg'}};
+    const lockedScenes=new Map(),cinemaLocks=new Map(),regionLocks=new Map();
+    let lastPureTemple=false,orbitDpr=1,panoramaFrames=0,skippedTempleClears=0;
+    const cinemaSources={beijing:{file:'hd/beijing-panorama-cinema.webp',panorama:true,credit:'Photo by Zcm11 · CC BY-SA 3.0 · cropped',source:'https://commons.wikimedia.org/wiki/File:Hall_of_Prayer_for_Good_Harvests.JPG',fallback:{file:'hd/beijing-cinema.webp',credit:'Photo by CEphoto, Uwe Aranas · CC BY-SA 3.0',source:'https://commons.wikimedia.org/wiki/File:Beijing_China_Hall-of-Prayer-for-Good-Harvests-01.jpg'}},'beijing-tall':{file:'hd/beijing-tall-cinema.webp',credit:'Photo by Marek Śliwecki · CC BY-SA 4.0',source:'https://commons.wikimedia.org/wiki/File:Beijing_-_Hall_of_Prayer_for_Good_Harvests_at_the_Temple_of_Heaven.jpg'}};
     const regionBackend=/(?:[?&])regionBackend=crop(?:&|$)/.test(global.location?.search||'')?'crop':'dom';
     let croppedRegionFrames=0,cinemaFrames=0;
-    function cinemaFor(name){if(cinemaLocks.has(name))return cinemaLocks.get(name);const p=cinemaSources[name],image=p&&images.get(p.file);return image?{...p,image}:null;}
+    function cinemaFor(name){if(cinemaLocks.has(name))return cinemaLocks.get(name);const p=cinemaSources[name];if(!p)return null;const selected=images.has(p.file)?p:p.fallback;const image=selected&&images.get(selected.file);return image?{...selected,image}:null;}
     const enhanced = file => 'hd/'+file.replace('.webp','-hd.webp');
     const imageFor = file => images.get(enhanced(file)) || images.get(file);
+    const regionalImageFor=file=>regionLocks.get(file)||imageFor(file);
+    function lockRegional(file){const image=regionalImageFor(file);if(image&&!regionLocks.has(file))regionLocks.set(file,image);return image;}
     function planesFor(name) {
       if(lockedScenes.has(name))return lockedScenes.get(name);
       const high = hdSpec[name];
@@ -113,9 +136,13 @@
           const job=queue.shift(), image=new Image();
           active.add(job);job.image=image;
           image.decoding='async';
+          const panorama=job.file==='hd/beijing-panorama-cinema.webp';
+          let remoteTimer=0,remote=false;
+          if(panorama){image.crossOrigin='anonymous';image.referrerPolicy='no-referrer';}
           image.fetchPriority=job.priority<=5?'high':'auto';
           const settle=ok=>{
             if(!active.delete(job))return;
+            clearTimeout(remoteTimer);image.onload=image.onerror=null;
             jobs.delete(job.file);
             if(alive) {
               if(ok)images.set(job.file,image);
@@ -135,7 +162,15 @@
             try{await image.decode();}catch(_){}
             settle(true);
           };
-          image.onerror=()=>settle(false);
+          image.onerror=()=>{
+            // The self-hosted WebP is preferred. While its build is pending,
+            // use the verified original with a strict deadline, then the
+            // already bundled cinema photograph on unreachable networks.
+            if(panorama&&!remote&&!saver&&alive){
+              remote=true;remoteTimer=setTimeout(()=>{settle(false);image.removeAttribute('src');},3000);
+              image.src='https://upload.wikimedia.org/wikipedia/commons/2/23/Hall_of_Prayer_for_Good_Harvests.JPG';
+            }else settle(false);
+          };
           image.src=directory+job.file;
         }
       });
@@ -169,7 +204,14 @@
     function warmScene(name,priority) {
       load(name+'.webp',priority);
       if(saver)return;
-      if(cinemaSources[name])load(cinemaSources[name].file,priority+1);
+      if(cinemaSources[name]){
+        const source=cinemaSources[name];
+        load(source.file,priority+1);
+        if(source.fallback)load(source.fallback.file,priority+2);
+        // The real photo is one plane. Do not decode the obsolete HD
+        // painted cutouts in the background during orbital playback.
+        return;
+      }
       const high=hdSpec[name];
       if(high && !high.planes.some(p=>failed.has('hd/'+p.file))) {
         load('hd/'+high.file,priority+1);
@@ -246,8 +288,8 @@
     function resize(width,height,dpr) {
       const nextDensity=Math.min(dpr || 1,3,Math.sqrt(((navigator.deviceMemory || 8) < 4 ? 8388608 : 16777216)/(width*height)));
       if(width===w && height===h && nextDensity===density && canvas.width===Math.round(width*nextDensity) && canvas.height===Math.round(height*nextDensity))return;
-      w=width;h=height;density=nextDensity;previewed=0;lockedScenes.clear();cinemaLocks.clear();photo?.resize?.(w,h);
-      orbit?.resize(w,h,density);
+      w=width;h=height;density=nextDensity;previewed=0;lockedScenes.clear();cinemaLocks.clear();regionLocks.clear();lastPureTemple=false;photo?.resize?.(w,h);
+      orbitDpr=orbitDensity(w,h,density,nativeOrbit);orbit?.resize(w,h,orbitDpr);
       finale?.invalidate();
       for (const [el,c] of [[canvas,ctx],[incoming,inc]]) {
         el.width = Math.max(1,Math.round(w*density));
@@ -324,12 +366,12 @@
       let opaqueLevel=-1;
       if(regional) for(let i=0;i<mapLevels.length;i++) {
         const km=mapLevels[i],size=side*.45*km/6371;
-        if(size>=coverage*1.45 && imageFor(regionalFile(regional,km))) opaqueLevel=i;
+        if(size>=coverage*1.45 && regionalImageFor(regionalFile(regional,km))) opaqueLevel=i;
       }
       const direct=c===ctx && opaqueLevel<0 && Boolean(orbit?.canPresent?.());
       const regionPlanes=[];
       if(regional)for(const km of mapLevels.slice(Math.max(0,opaqueLevel))){
-        const size=side*.45*km/6371,alpha=smooth(1.01,1.45,size/coverage),image=imageFor(regionalFile(regional,km));
+        const size=side*.45*km/6371,alpha=smooth(1.01,1.45,size/coverage),image=alpha>.001?lockRegional(regionalFile(regional,km)):null;
         if(alpha>.001&&image)regionPlanes.push({image,x:cx-size/2,y:cy-size/2,width:size,height:size,alpha});
       }
       const directRegion=regionBackend==='dom'&&c===ctx&&(direct||opaqueLevel>=0)&&photo?.draw(regionPlanes,{key:'region',z:0});
@@ -358,7 +400,7 @@
       if (regional && !directRegion) {
         for (const km of mapLevels.slice(Math.max(0,opaqueLevel))) {
           const size=r*km/6371, opacity=smooth(1.01,1.45,size/coverage);
-          square(c,imageFor(regionalFile(regional,km)),cx,cy,size,opacity);
+          if(opacity>.001)square(c,lockRegional(regionalFile(regional,km)),cx,cy,size,opacity);
         }
       }
       if (mode==='travel') {
@@ -414,11 +456,12 @@
     }
 
     function point(cam,uv) {return {x:cam.x+cam.iw*cam.s*uv[0],y:cam.y+cam.ih*cam.s*uv[1]};}
-    function landmark(name,t,uv) {if(cinemaFor(name))return {x:w*.52,y:h*.39};return point(transform(name,t,name==='andes' ? .48 : .55),uv);}
+    function landmark(name,t,uv) {const cinema=cinemaPlane(name,t);if(cinema)return cinema.gold||{x:w*.52,y:h*.39};return point(transform(name,t,name==='andes' ? .48 : .55),uv);}
     function cinemaPlane(name,t){
       const source=cinemaFor(name);if(!source)return null;
       const image=source.image,near=smooth(17.52,21.65,t),out=smooth(21.65,22.41,t);
-      const zoom=1.025+.105*near-.05*out,scale=Math.max(w/image.naturalWidth,h/image.naturalHeight)*zoom;
+      if(source.panorama)return {image,...panoramaFrame(w,h,image.naturalWidth,image.naturalHeight,t,px,py)};
+      const zoom=1.008+.026*near-.018*out,scale=Math.max(w/image.naturalWidth,h/image.naturalHeight)*zoom;
       const width=image.naturalWidth*scale,height=image.naturalHeight*scale;
       return {image,x:clamp((w-width)*.5-px*w*.012,Math.min(0,w-width),0),y:clamp((h-height)*.43-py*h*.009,Math.min(0,h-height),0),width,height};
     }
@@ -569,7 +612,10 @@
       lockScene(name);
       const im=imageFor(name+'.webp'),cinema=cinemaPlane(name,t);
       const direct=present&&c===ctx&&photo?.draw(photoPlanes(name,t,omitCrest),{key:name,z:2});
-      if(direct)c.clearRect(0,0,w,h);
+      if(direct){
+        const pure=Boolean(cinema&&t>=18.08&&t<21.86);
+        if(pure&&lastPureTemple)skippedTempleClears++;else c.clearRect(0,0,w,h);
+      }
       else if(cinema){canvasPhotoFrames++;c.drawImage(cinema.image,cinema.x,cinema.y,cinema.width,cinema.height);}
       else if (hasPlanes(name)) {
         canvasPhotoFrames++;
@@ -591,7 +637,7 @@
         return;
       }
       effects(c,name,t);
-      if(c===ctx&&cinemaSources[name]){if(cinema)cinemaFrames++;const strength=smooth(17.52,18.12,t)*(1-smooth(21.86,22.41,t));weather?.draw(t,strength,cinemaFor(name));}
+      if(c===ctx&&cinemaSources[name]){if(cinema){cinemaFrames++;if(cinemaFor(name)?.panorama)panoramaFrames++;}const strength=smooth(17.52,18.12,t)*(1-smooth(21.86,22.41,t));weather?.draw(t,strength,cinemaFor(name));}
     }
 
     function buffer() { inc.clearRect(0,0,w,h); }
@@ -764,7 +810,7 @@
           }
         }
       }
-      const scene=name=>Boolean(imageFor(name+'.webp') || hasPlanes(name));
+      const scene=name=>Boolean(cinemaFor(name) || imageFor(name+'.webp') || hasPlanes(name));
       if(t>=3.02 && t<9.73 && !scene('santiago')) {warmScene('santiago',-25);return false;}
       if(t>=7.55 && t<14.40 && !scene('andes')) {warmScene('andes',-25);return false;}
       if(t>=17.52 && t<22.41 && !scene(temple())) {warmScene(temple(),-25);return false;}
@@ -773,19 +819,19 @@
 
     function present(t){
       orbit?.beginFrame?.();finale?.beginFrame?.();photo?.beginFrame?.();weather?.beginFrame?.();
-      try{flight(t);}finally{orbit?.endFrame?.();finale?.endFrame?.();photo?.endFrame?.();weather?.endFrame?.();}
+      try{flight(t);}finally{orbit?.endFrame?.();finale?.endFrame?.();photo?.endFrame?.();weather?.endFrame?.();lastPureTemple=Boolean(t>=18.08&&t<21.86&&cinemaFor(temple())&&photo?.diagnostics?.().activePlanes===1);}
     }
     function preview() {
       const quality=orbit?.isReady()?3:images.has('hd/earth-west-4k.webp')?2:images.has('earth-west.webp')?1:0;
       if(alive && quality>previewed){previewed=quality;present(0);}
     }
     return {ready,resize,preview,duration,beats,canRender,
-      diagnostics:()=>({pointCloud:finale?.diagnostics?.()||null,photography:photo?.diagnostics?.()||null,canvasPhotoFrames,coveredGlassFrames,hiddenRidgeFrames,cinemaFrames,regionBackend,croppedRegionFrames,weather:weather?.diagnostics?.()||null,orbit:orbit?.diagnostics?.()||null,decodedImages:images.size,webglEarth:Boolean(orbit?.isReady())}),
+      diagnostics:()=>({pointCloud:finale?.diagnostics?.()||null,photography:photo?.diagnostics?.()||null,canvasPhotoFrames,coveredGlassFrames,hiddenRidgeFrames,cinemaFrames,panoramaFrames,skippedTempleClears,orbitDpr,regionalLocks:regionLocks.size,regionBackend,croppedRegionFrames,weather:weather?.diagnostics?.()||null,orbit:orbit?.diagnostics?.()||null,decodedImages:images.size,webglEarth:Boolean(orbit?.isReady())}),
       render(t,x,y,animated=true){px=x;py=y;const quality=animated?'medium':'high';if(quality!==renderQuality){renderQuality=quality;ctx.imageSmoothingQuality=inc.imageSmoothingQuality=quality;}present(clamp(t,0,duration));},
       dispose(){alive=false;clearTimeout(preflightTimer);clearTimeout(preloadTimer);releasePreflight?.();orbit?.dispose();finale?.dispose();photo?.dispose();weather?.dispose();
         for(const job of [...queue,...active]){job.resolve(false);if(job.image){job.image.onload=job.image.onerror=null;job.image.removeAttribute('src');}}
         queue.length=0;active.clear();jobs.clear();images.clear();loads.clear();incoming.width=incoming.height=1;}
     };
   }
-  global.ZTAtmosphere={create,duration,beats};
+  global.ZTAtmosphere={create,duration,beats,panoramaFrame,orbitDensity};
 })(window);

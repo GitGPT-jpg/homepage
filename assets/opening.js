@@ -93,9 +93,7 @@
     }
     if(beat){
       const [,start,end]=beat,enter=ease((t-start)/.65),exit=1-ease((t-end+.48)/.48),reveal=enter*exit;
-      caption.style.setProperty('--title-reveal',reveal.toFixed(3));
-      caption.style.setProperty('--title-offset',((1-enter)*16).toFixed(2)+'px');
-      caption.style.setProperty('--title-rule',enter.toFixed(3));
+      for(const [key,value] of [['--title-reveal',reveal.toFixed(3)],['--title-offset',((1-enter)*16).toFixed(2)+'px'],['--title-rule',enter.toFixed(3)]])if(caption.style.getPropertyValue(key)!==value)caption.style.setProperty(key,value);
     }
   }
   function updateControls(force=false) {
