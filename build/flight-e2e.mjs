@@ -292,7 +292,15 @@ async function templeVisual(root,viewport,dpr,name){
         assert(info.titleArt,'actual Yu Wei caption artwork must load');
         assert(info.noteVisible&&info.noteOverlap===0,'colophon must not overlap the temple');
         assert(info.noteRect.left>=-.5&&info.noteRect.right<=viewport.width+.5&&info.noteRect.top>=0&&info.noteRect.bottom<=viewport.height+.5,'colophon inside viewport');
-        if(viewport.width/viewport.height<1.20)assert(info.noteRect.top>=p.bottom,'portrait colophon must be below complete image');
+        if(viewport.width/viewport.height<1.20){
+          assert(info.noteRect.top>=p.bottom,'portrait colophon must be below complete image');
+          assert(info.caption.bottom<=p.top+.5,'portrait title must be above complete photo');
+          assert(p.width>=viewport.width*.97,'portrait uses the available scene width');
+          assert(p.top-info.caption.bottom<=viewport.height*.09,'avoid the large dead space above the image');
+          assert(info.noteRect.top-p.bottom<=viewport.height*.04,'colophon belongs to the same composition');
+        }else{
+          assert(p.height>=viewport.height*.97,'wide panorama nearly fills the cinematic height');
+        }
       }
       const shot=await page.screenshot({path:resolve(out,'temple-hero-'+name+'-'+t+'.png')});
       const pixels=await page.evaluate(async({encoded,subject,panorama,photoRect})=>{
@@ -361,6 +369,8 @@ const candidate=await fullPlayback(root,'candidate');
 assert(candidate.internal?.rendering?.pointCloud?.gpuFrames>0,'real browser must execute the accelerated point renderer, not silently fall back');
 assert(candidate.internal.rendering.pointCloud.directPointFrames>0,'GPU points must be presented directly');
 assert(candidate.internal.rendering.photography.directPhotoFrames>0,'native photo compositor must run');
+assert(candidate.internal.rendering.photography.styleWrites>0&&candidate.internal.rendering.photography.styleReuses>0,'photo style identity cache exercised');
+console.log('PHOTO STYLE ACCOUNTING',JSON.stringify({writes:candidate.internal.rendering.photography.styleWrites,reuses:candidate.internal.rendering.photography.styleReuses,avoidedSerializationWrites:candidate.internal.rendering.photography.avoidedSerializationWrites}));
 assert(candidate.internal.rendering.photography.boundedFrames===undefined,'rejected projected-layout experiment must not run');
 assert(candidate.internal.rendering.photography.nativeTransitions>0,'native masked transition must run');
 assert(candidate.internal.rendering.photography.regionalFrames>0,'native regional maps must run');

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 const window={};runInNewContext(readFileSync(new URL('../assets/atmosphere/render.js',import.meta.url),'utf8'),{window});
-const {templePanoramaFrame,templeBounds}=window.ZTAtmosphere;
+const {templePanoramaFrame,templePanoramaProgress,templeBounds}=window.ZTAtmosphere;
 test('panorama contains every original source edge with exact aspect ratio throughout camera motion',()=>{
   for(const [w,h] of [[1440,900],[1920,1080],[2560,1080],[1024,768],[768,1024],[390,844],[320,900],[844,390]]){
     for(const p of [0,.25,.5,.75,1])for(const x of [-1,0,1])for(const y of [-1,0,1]){
@@ -30,4 +30,21 @@ test('panorama maintains a readable native subject in actual desktop and mobile 
     assert(b.width>a.width,'retain gentle optical push');
     assert(b.width/a.width<1.04,'do not return to a close-up');
   }
+});
+
+test('the optical push settles during the original cloud entrance, without truncating the scene or quantizing camera input',()=>{
+  assert.equal(templePanoramaProgress(17.52),0);
+  assert(templePanoramaProgress(17.80)>0&&templePanoramaProgress(17.80)<1);
+  assert.equal(templePanoramaProgress(18.08),1);
+  for(const [w,h] of [[1440,900],[390,844]]){
+    const a=templePanoramaFrame(w,h,5887,3790,templePanoramaProgress(19.5));
+    const b=templePanoramaFrame(w,h,5887,3790,templePanoramaProgress(20.8));
+    assert.deepEqual(a,b,'the still tableau must have identical exact geometry at rest');
+    const pointer=templePanoramaFrame(w,h,5887,3790,templePanoramaProgress(20.8),.8,-.8);
+    assert.notEqual(pointer.x,a.x,'mouse movement must continue to drive actual photo position');
+    assert.equal(pointer.width,a.width,'pointer movement is not a new zoom or resolution change');
+    if(a.split)assert(a.height>=.97*h);
+    else assert(a.width>=.97*w);
+  }
+  assert.equal(templePanoramaProgress(22.41),1);
 });

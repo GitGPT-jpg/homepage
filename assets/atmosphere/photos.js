@@ -14,6 +14,21 @@
     return [{x:0,y:0},{x:w,y:0},{x:w,y:h},{x:0,y:h}].every(p=>poly.every((a,i)=>cross(a,poly[(i+1)%poly.length],p)*direction>=0));
   }
   function intersectsViewport(p,w,h){return p.width>0&&p.height>0&&p.x+p.width>0&&p.y+p.height>0&&p.x<w&&p.y<h;}
+  // CSSOM canonicalizes transform/mask/opacity strings (spaces, zero units,
+  // numeric precision). Comparing the original string to the serialization
+  // alone repeatedly writes an identical declaration. Remember both forms;
+  // detect external writes rather than trusting a stale requested-value cache.
+  function createStyleWriter(){
+    const state=new WeakMap();let writes=0,reuses=0,avoidedSerializationWrites=0;
+    function set(node,k,v){
+      let entries=state.get(node);if(!entries){entries=new Map();state.set(node,entries);}
+      const actual=node.style[k],last=entries.get(k);
+      if(last&&last.requested===v&&last.serialized===actual){reuses++;if(actual!==v)avoidedSerializationWrites++;return false;}
+      if(actual===v){entries.set(k,{requested:v,serialized:actual});reuses++;return false;}
+      node.style[k]=v;entries.set(k,{requested:v,serialized:node.style[k]});writes++;return true;
+    }
+    return {set,diagnostics:()=>({styleWrites:writes,styleReuses:reuses,avoidedSerializationWrites})};
+  }
   function create(before){
     if(!before?.parentNode)return null;
     const root=document.createElement('div');
@@ -21,7 +36,7 @@
     before.parentNode.insertBefore(root,before);
     const groups=new Map();
     let frames=0,groupFrames=0,builds=0,warmed=0,transitions=0,regionalFrames=0,reused=0,culled=0,w=0,h=0;
-    function set(node,k,v){if(node.style[k]!==v)node.style[k]=v;}
+    const styleWriter=createStyleWriter(),{set}=styleWriter;
     function group(key){
       if(groups.has(key))return groups.get(key);
       const node=document.createElement('div');
@@ -89,10 +104,10 @@
         if(g.node.dataset.active!==active){g.node.dataset.active=active;set(g.node,'visibility',g.used?'visible':'hidden');}
       }
       if(used)frames++;
-      root.dataset.active=String(used);
+      const active=String(used);if(root.dataset.active!==active)root.dataset.active=active;
     }
     function dispose(){groups.clear();root.remove();}
-    return {beginFrame,draw,warm,endFrame,dispose,resize(width,height){w=width;h=height;},diagnostics:()=>({directPhotoFrames:frames,groupFrames,layerBuilds:builds,reusedPlanes:reused,culledPlanes:culled,warmedGroups:warmed,nativeTransitions:transitions,regionalFrames,activePlanes:[...groups.values()].filter(g=>g.used).reduce((n,g)=>n+g.planes.length,0)})};
+    return {beginFrame,draw,warm,endFrame,dispose,resize(width,height){w=width;h=height;},diagnostics:()=>({directPhotoFrames:frames,groupFrames,layerBuilds:builds,reusedPlanes:reused,culledPlanes:culled,warmedGroups:warmed,nativeTransitions:transitions,regionalFrames,...styleWriter.diagnostics(),activePlanes:[...groups.values()].filter(g=>g.used).reduce((n,g)=>n+g.planes.length,0)})};
   }
-  global.ZTPhotos={create,zoomPlanes,coversViewport,intersectsViewport};
+  global.ZTPhotos={create,zoomPlanes,coversViewport,intersectsViewport,createStyleWriter};
 })(window);

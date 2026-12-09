@@ -42,13 +42,21 @@
   // visible; the original native image and exact aspect ratio are retained.
   function templePanoramaFrame(w,h,iw,ih,progress=0,lookX=0,lookY=0){
     const [l,t,r,b]=templeBounds,split=w/h>=1.20,u=clamp(progress,0,1);
-    const fit=Math.min(w*.985/iw,h*(split?.96:.54)/ih);
+    const fit=Math.min(w*.99/iw,h*(split?.99:.54)/ih);
     const scale=fit*(.965+.035*u),width=iw*scale,height=ih*scale;
-    const x=clamp((w-width)*.5-clamp(lookX,-1,1)*w*.005,0,w-width);
-    const y=clamp(h*(split?.5:.53)-height*.5-clamp(lookY,-1,1)*h*.004,0,h-height);
+    const x=clamp((w-width)*.5-clamp(lookX,-1,1)*w*.004,0,w-width);
+    // Give the bilingual title and complete photograph a continuous reading
+    // rhythm, instead of a large blank gap followed by a small framed image.
+    const aimY=(split?(h-height)*.5:h*.31)-clamp(lookY,-1,1)*h*.004;
+    const lower=split?0:Math.max(0,h*.392-t*height),upper=split?h-height:Math.min(h-height,h*.81-b*height);
+    const y=clamp(aimY,lower,upper);
     return {x,y,width,height,fullBleed:false,panorama:true,split,
       subject:{left:x+l*width,top:y+t*height,right:x+r*width,bottom:y+b*height}};
   }
+  // The photo completes its optical push during the existing cloud entrance.
+  // Throughout the panoramic tableau the original clock, title, snowfall,
+  // light and exact pointer-derived camera response continue on every frame.
+  function templePanoramaProgress(t){return smooth(17.52,18.08,t);}
   const regionalFile = (city,km) => city+'-'+(km===2400 ? 'region' : km)+'.webp';
 
   // All landmark coordinates are in their source image, before the camera transform.
@@ -518,7 +526,7 @@
     function cinemaPlane(name,t){
       const source=cinemaFor(name);if(!source)return null;
       const image=source.image,chile=name==='santiago';
-      if(source.hero){const frame=templePanorama?templePanoramaFrame:templeFrame;const f=frame(w,h,image.naturalWidth,image.naturalHeight,smooth(17.52,21.65,t),px,py);return {image,mode:'temple-hero',...f};}
+      if(source.hero){const frame=templePanorama?templePanoramaFrame:templeFrame;const f=frame(w,h,image.naturalWidth,image.naturalHeight,templePanorama?templePanoramaProgress(t):smooth(17.52,21.65,t),px,py);return {image,mode:'temple-hero',...f};}
       const near=chile?smooth(3.3,7.55,t):smooth(17.52,21.65,t),out=chile?smooth(7.55,9.73,t):smooth(21.65,22.41,t);
       const zoom=chile?1.025+.15*near+.19*out:1.025+.105*near-.05*out,scale=Math.max(w/image.naturalWidth,h/image.naturalHeight)*zoom;
       const width=image.naturalWidth*scale,height=image.naturalHeight*scale;
@@ -673,7 +681,7 @@
       const im=imageFor(name+'.webp'),cinema=cinemaPlane(name,t);
       const direct=present&&c===ctx&&photo?.draw(photoPlanes(name,t,omitCrest),{key:name,z:2});
       if(direct)c.clearRect(0,0,w,h);
-      else if(cinema){canvasPhotoFrames++;if(cinema.mode==='temple-hero'&&!cinema.fullBleed){const matte=c.createLinearGradient(0,0,0,h);matte.addColorStop(0,cinema.panorama?'#edf3f3':'#edf1f3');matte.addColorStop(.55,cinema.panorama?'#f5efe3':'#e6e5df');matte.addColorStop(1,cinema.panorama?'#e6decb':'#b8b3a9');c.fillStyle=matte;c.fillRect(0,0,w,h);}c.drawImage(cinema.image,cinema.x,cinema.y,cinema.width,cinema.height);}
+      else if(cinema){canvasPhotoFrames++;if(cinema.mode==='temple-hero'&&!cinema.fullBleed){const matte=c.createLinearGradient(0,0,0,h);if(cinema.panorama){const stops=cinema.split?[[0,'#eef5f7'],[.48,'#eae6dd'],[.80,'#cfc0ab'],[1,'#b8aa98']]:[[0,'#dbe8ef'],[.31,'#f2f7f8'],[.58,'#d4c8b8'],[1,'#e7d8bf']];for(const [at,color] of stops)matte.addColorStop(at,color);}else{matte.addColorStop(0,'#edf1f3');matte.addColorStop(.55,'#e6e5df');matte.addColorStop(1,'#b8b3a9');}c.fillStyle=matte;c.fillRect(0,0,w,h);}c.drawImage(cinema.image,cinema.x,cinema.y,cinema.width,cinema.height);}
       else if (hasPlanes(name)) {
         canvasPhotoFrames++;
         const last=planesFor(name).planes.length-1;
@@ -919,7 +927,21 @@
     }
 
     function present(t){
-      if(canvas.parentElement?.dataset){const hero=t>=17.52&&t<22.41&&Boolean(cinemaFor(temple())?.hero),value=String(hero),panorama=String(hero&&templePanorama);if(canvas.parentElement.dataset.beijingHero!==value)canvas.parentElement.dataset.beijingHero=value;if(canvas.parentElement.dataset.beijingPanorama!==panorama)canvas.parentElement.dataset.beijingPanorama=panorama;}
+      if(canvas.parentElement?.dataset){
+        const opening=canvas.parentElement,source=t>=17.52&&t<22.41?cinemaFor(temple()):null,hero=Boolean(source?.hero),value=String(hero),panorama=String(hero&&templePanorama);
+        if(opening.dataset.beijingHero!==value)opening.dataset.beijingHero=value;
+        if(opening.dataset.beijingPanorama!==panorama)opening.dataset.beijingPanorama=panorama;
+        if(hero&&templePanorama){
+          const f=templePanoramaFrame(w,h,source.image.naturalWidth,source.image.naturalHeight,templePanoramaProgress(t),px,py);
+          if(typeof opening.style?.setProperty==='function'&&typeof opening.style.getPropertyValue==='function'){
+            // Anchor the title and colophon to the actual photograph, never to
+            // a guessed viewport percentage. No DOM layout read or extra canvas.
+            for(const [key,n] of [['--temple-panorama-top',f.y],['--temple-panorama-bottom',f.y+f.height]]){
+              const v=n.toFixed(3)+'px';if(opening.style.getPropertyValue(key)!==v)opening.style.setProperty(key,v);
+            }
+          }
+        }
+      }
       orbit?.beginFrame?.();finale?.beginFrame?.();photo?.beginFrame?.();weather?.beginFrame?.();santiagoWeather?.beginFrame?.();
       try{flight(t);}finally{orbit?.endFrame?.();finale?.endFrame?.();photo?.endFrame?.();weather?.endFrame?.();santiagoWeather?.endFrame?.();}
     }
@@ -941,5 +963,5 @@
         queue.length=0;active.clear();jobs.clear();images.clear();loads.clear();incoming.width=incoming.height=1;}
     };
   }
-  global.ZTAtmosphere={create,duration,beats,templeFrame,templePanoramaFrame,templeBounds};
+  global.ZTAtmosphere={create,duration,beats,templeFrame,templePanoramaFrame,templePanoramaProgress,templeBounds};
 })(window);

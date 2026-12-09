@@ -164,8 +164,8 @@
         if(anchor){
           const reveal=city==='santiago'?ease(0,2.7,elapsed):ease(.3,2.8,elapsed);
           const exit=city==='santiago'?1-ease(4.65,6.4,elapsed):1-ease(4.5,4.9,elapsed);
-          const weatherLight=p.day?(1-.55*p.cloud):.30,power=(.18+.42*reveal)*exit*weatherLight;
-          const radius=(panorama&&protectedRect?Math.min(150,Math.max(26,w*.10),h*.16):protectedRect?Math.min(70,Math.max(22,w*.045)):Math.min(215,Math.max(60,w*(city==='santiago'?.16:.13))))*(.64+.36*Math.sin(Math.PI*ease(0,5.2,elapsed)));
+          const weatherLight=panorama&&protectedRect?.55:p.day?(1-.55*p.cloud):.30,power=(.18+.42*reveal)*exit*weatherLight;
+          const radius=(panorama&&protectedRect?Math.min(180,Math.max(36,w*.16),h*.18):protectedRect?Math.min(70,Math.max(22,w*.045)):Math.min(215,Math.max(60,w*(city==='santiago'?.16:.13))))*(.64+.36*Math.sin(Math.PI*ease(0,5.2,elapsed)));
           // Poetic warm light, never a claim about the current weather.
           // Keep its entire support above the protected architecture.
           const lightX=panorama&&protectedRect?anchor.x-w*.09:anchor.x;
