@@ -558,6 +558,7 @@ void main(){
     }
     let mounted=false,directFrame=false,shown=false,directFrames=0,copyFrames=0,cacheWarmups=0,preflightGpu={status:'not-run',ms:0};
     const timer=global.ZTFlightGpuTimer?.create(gl,'orbit');
+    const detailedTiming=/(?:[?&])flightGpuTimeline=1(?:&|$)/.test(global.location?.search||'');
     function mount(before){
       if(!before?.parentNode||!canvas.style)return false;
       canvas.className='flight-gpu-layer';canvas.hidden=true;canvas.setAttribute('aria-hidden','true');
@@ -591,8 +592,10 @@ void main(){
       const eligibleMesh=error<=meshMaxError;
       if(eligibleMesh)meshEligible++;
       const useMesh=eligibleMesh&&meshEnabled&&meshCount>0;
+      let timingPath=useMesh?'mesh':useDay?'day':'analytic';
       if(useCache){
         const key=[cx,cy,radius,lat,lon,lightingMode,textureAniso].join('|');
+        timingPath=cacheKey===key?'cache-hit':'cache-fill';
         if(cacheKey!==key){
           gl.bindFramebuffer(gl.FRAMEBUFFER,cacheFbo);gl.uniform1f(uniforms.digital,0);
           clear();shade();gl.bindFramebuffer(gl.FRAMEBUFFER,null);
@@ -620,7 +623,7 @@ void main(){
         gl.uniform2f(dayUniforms.cameraLat,Math.sin(phi),Math.cos(phi));gl.uniform1f(dayUniforms.longitude,lon*Math.PI/180);
         gl.drawArrays(gl.TRIANGLES,0,3);gl.useProgram(program);dayFrames++;
       }else{clear();shade();}
-      timer?.end();
+      timer?.end(detailedTiming?{path:timingPath,direct:direct&&mounted,stationary,digital,lat,lon,radiusPx:radius*pixelRatio,centreX:cx*pixelRatio,centreY:canvas.height-cy*pixelRatio,backingWidth:canvas.width,backingHeight:canvas.height,scissorPixels:visible?(right-left)*(top-bottom):0}:undefined);
       if(direct&&mounted){directFrame=true;directFrames++;return true;}
       copyFrames++;
       if(right>left && top>bottom) {

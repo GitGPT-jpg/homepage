@@ -49,6 +49,7 @@ void main(){
     if(!gl)return null;
     let alive=true,lost=false,count=0,mounted=false,directFrame=false,shown=false,directFrames=0,copyFrames=0,heldFrames=0,lastGeometry='',warmups=0,preflightGpu={status:'not-run',ms:0};
     const timer=global.ZTFlightGpuTimer?.create(gl,'points');
+    const detailedTiming=/(?:[?&])flightGpuTimeline=1(?:&|$)/.test(global.location?.search||'');
     function mount(before){if(!before?.parentNode||!canvas.style)return false;canvas.className='flight-gpu-layer';canvas.hidden=true;canvas.setAttribute('aria-hidden','true');before.parentNode.insertBefore(canvas,before);mounted=true;return true;}
     function beginFrame(){directFrame=false;}
     function endFrame(){if(mounted&&shown!==directFrame){shown=directFrame;canvas.hidden=!shown;}}
@@ -97,7 +98,7 @@ void main(){
       gl.uniform4f(u.phase,s.unfold,0,0,0);
       gl.uniform4f(u.mapping,s.centreX,s.R,s.mapY,s.mapK);
       gl.uniform2f(u.flatten,s.flattenVisibility,s.sphereDot);
-      if(!preflight)timer?.begin();gl.clear(gl.COLOR_BUFFER_BIT);gl.drawArrays(gl.POINTS,0,count);if(!preflight)timer?.end();
+      if(!preflight)timer?.begin();gl.clear(gl.COLOR_BUFFER_BIT);gl.drawArrays(gl.POINTS,0,count);if(!preflight)timer?.end(detailedTiming?{path:'points',count,direct:s.direct&&mounted,unfold:s.unfold,backingWidth:width,backingHeight:height}:undefined);
       if(gl.isContextLost())return false;
       // A hidden preflight draw is never reused as visible content and never
       // counted as a playback frame. The actual reveal still renders normally.

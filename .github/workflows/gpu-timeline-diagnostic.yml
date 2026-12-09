@@ -1,0 +1,42 @@
+name: Natural playback GPU attribution diagnostic
+on:
+  push:
+    branches: [diagnostic-gpu-timeline46]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  playback:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Syntax and all deterministic checks
+        run: |
+          node --check assets/atmosphere/gpu-timer.js
+          node --check assets/atmosphere/orbit.js
+          node --check assets/atmosphere/points.js
+          node --check assets/atmosphere/render.js
+          node --check build/flight-e2e.mjs
+          node --test
+      - name: Install existing browser runtime
+        run: |
+          npm install --no-save --package-lock=false playwright@1.55.0
+          npx playwright install --with-deps chromium
+      - name: One uninterrupted diagnostic playback (SwiftShader)
+        env:
+          FLIGHT_GPU_TIMELINE: '1'
+          FLIGHT_VIEWPORT: 1280x720
+          FLIGHT_DPR: '1'
+        run: node build/flight-e2e.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: natural-gpu-timeline
+          path: flight-artifacts
+          if-no-files-found: ignore

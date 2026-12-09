@@ -71,7 +71,7 @@ async function fullPlayback(root,name,options={}){
     requestAnimationFrame(frame);
   });
   try{
-    await page.goto(site.url+'/?flightProfile=1&targetFps='+target+(options.regionBackend?'&regionBackend='+options.regionBackend:''),{waitUntil:'domcontentloaded'});
+    await page.goto(site.url+'/?flightProfile=1&targetFps='+target+(options.regionBackend?'&regionBackend='+options.regionBackend:'')+(options.gpuTimeline?'&flightGpuTimeline=1':''),{waitUntil:'domcontentloaded'});
     await page.waitForFunction(()=>window.__flightProbe?.ended,{},{timeout:180000});
     const report=await page.evaluate(()=>({samples:window.__flightProbe.samples,waits:window.__flightProbe.waits,longTasks:window.__flightProbe.longTasks,lastT:window.__flightProbe.lastT,seen:window.__flightProbe.seen,internal:window.ZTFlightProfile||null}));
     const bands=[[0,4.55,'arrival'],[4.55,7.55,'santiago'],[7.55,9.73,'glass'],[9.73,12.02,'andes'],[12.02,18.08,'travel'],[18.08,21.86,'beijing'],[21.86,25.4,'departure'],[25.4,33,'unfold']];
@@ -301,6 +301,19 @@ async function templeVisual(root,viewport,dpr,name){
   finally{await b.close();await site.close();}
 }
 const root=resolve('.');
+// Isolated attribution, not a performance comparison or visual acceptance.
+// Keep the normal playback deadlines, checks and raw report; never retry failures.
+if(process.env.FLIGHT_GPU_TIMELINE==='1'){
+  const run=await fullPlayback(root,'gpu-timeline',{gpuTimeline:true});
+  const render=run.internal.rendering,orbit=render.orbit?.gpuTiming,points=render.pointCloud?.gpuTiming;
+  for(const [name,timing] of [['orbit',orbit],['points',points]]){
+    assert(timing?.supported&&timing.timeline,'GPU timer attribution unavailable: '+name);
+    assert(timing.timeline.records.length>0,'no resolved GPU samples: '+name);
+    assert(timing.timeline.records.every(r=>Number.isFinite(r.t)&&r.frame>0&&r.path&&Number.isFinite(r.gpuMs)),'unattributed GPU result: '+name);
+  }
+  console.log('GPU TIMELINE ATTRIBUTION',JSON.stringify({orbit,points,frameBudget:run.internal.performanceGate,completed:run.internal.completed}));
+  process.exit(0);
+}
 if(process.env.FLIGHT_TEMPLE_VISUAL==='1'){
   await templeVisual(root,{width:1440,height:900},2,'desktop');
   await templeVisual(root,{width:390,height:844},3,'mobile');

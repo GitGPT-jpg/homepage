@@ -905,10 +905,16 @@
       return t<12.02 || orbit?.isReady() || images.has('earth-turn.webp') || images.has('earth-turn-small.webp') || images.has('earth-east.webp') || images.has('hd/earth-east-4k.webp');
     }
 
+    const detailedGpuTiming=/(?:[?&])flightGpuTimeline=1(?:&|$)/.test(global.location?.search||'');
+    let diagnosticFrame=0;
     function present(t){
       if(canvas.parentElement?.dataset){const hero=t>=17.52&&t<22.41&&Boolean(cinemaFor(temple())?.hero),value=String(hero);if(canvas.parentElement.dataset.beijingHero!==value)canvas.parentElement.dataset.beijingHero=value;}
       orbit?.beginFrame?.();finale?.beginFrame?.();photo?.beginFrame?.();weather?.beginFrame?.();santiagoWeather?.beginFrame?.();
-      try{flight(t);}finally{orbit?.endFrame?.();finale?.endFrame?.();photo?.endFrame?.();weather?.endFrame?.();santiagoWeather?.endFrame?.();}
+      if(detailedGpuTiming)global.ZTFlightGpuTimelineFrame={frame:++diagnosticFrame,t};
+      try{flight(t);}finally{
+        try{orbit?.endFrame?.();finale?.endFrame?.();photo?.endFrame?.();weather?.endFrame?.();santiagoWeather?.endFrame?.();}
+        finally{if(detailedGpuTiming)global.ZTFlightGpuTimelineFrame=null;}
+      }
     }
     function preview() {
       // The bundled starting plates already cover preparation. Avoid queuing
