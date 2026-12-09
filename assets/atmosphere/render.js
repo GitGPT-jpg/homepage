@@ -108,7 +108,7 @@
     const weather=global.ZTBeijingWeather?.create(canvas);
     let renderQuality='medium',canvasPhotoFrames=0,preloadTimer=0,coveredGlassFrames=0,hiddenRidgeFrames=0;
     const lockedScenes=new Map(),cinemaLocks=new Map(),regionLocks=new Map();
-    let lastPureTemple=false,orbitDpr=1,panoramaFrames=0,skippedTempleClears=0;
+    let lastPureTemple=false,pureTempleThisFrame=false,orbitDpr=1,panoramaFrames=0,skippedTempleClears=0;
     const cinemaSources={beijing:{file:'hd/beijing-panorama-cinema.webp',panorama:true,credit:'Photo by Zcm11 · CC BY-SA 3.0 · cropped',source:'https://commons.wikimedia.org/wiki/File:Hall_of_Prayer_for_Good_Harvests.JPG',fallback:{file:'hd/beijing-cinema.webp',credit:'Photo by CEphoto, Uwe Aranas · CC BY-SA 3.0',source:'https://commons.wikimedia.org/wiki/File:Beijing_China_Hall-of-Prayer-for-Good-Harvests-01.jpg'}},'beijing-tall':{file:'hd/beijing-tall-cinema.webp',credit:'Photo by Marek Śliwecki · CC BY-SA 4.0',source:'https://commons.wikimedia.org/wiki/File:Beijing_-_Hall_of_Prayer_for_Good_Harvests_at_the_Temple_of_Heaven.jpg'}};
     const regionBackend=/(?:[?&])regionBackend=crop(?:&|$)/.test(global.location?.search||'')?'crop':'dom';
     let croppedRegionFrames=0,cinemaFrames=0;
@@ -613,7 +613,7 @@
       const im=imageFor(name+'.webp'),cinema=cinemaPlane(name,t);
       const direct=present&&c===ctx&&photo?.draw(photoPlanes(name,t,omitCrest),{key:name,z:2});
       if(direct){
-        const pure=Boolean(cinema&&t>=18.08&&t<21.86);
+        const pure=Boolean(cinema&&t>=18.08&&t<21.86);pureTempleThisFrame=pure;
         if(pure&&lastPureTemple)skippedTempleClears++;else c.clearRect(0,0,w,h);
       }
       else if(cinema){canvasPhotoFrames++;c.drawImage(cinema.image,cinema.x,cinema.y,cinema.width,cinema.height);}
@@ -818,8 +818,8 @@
     }
 
     function present(t){
-      orbit?.beginFrame?.();finale?.beginFrame?.();photo?.beginFrame?.();weather?.beginFrame?.();
-      try{flight(t);}finally{orbit?.endFrame?.();finale?.endFrame?.();photo?.endFrame?.();weather?.endFrame?.();lastPureTemple=Boolean(t>=18.08&&t<21.86&&cinemaFor(temple())&&photo?.diagnostics?.().activePlanes===1);}
+      pureTempleThisFrame=false;orbit?.beginFrame?.();finale?.beginFrame?.();photo?.beginFrame?.();weather?.beginFrame?.();
+      try{flight(t);}finally{orbit?.endFrame?.();finale?.endFrame?.();photo?.endFrame?.();weather?.endFrame?.();lastPureTemple=pureTempleThisFrame;}
     }
     function preview() {
       const quality=orbit?.isReady()?3:images.has('hd/earth-west-4k.webp')?2:images.has('earth-west.webp')?1:0;

@@ -76,7 +76,7 @@ test('a drawable regional base plate prevents optional HD requests from freezing
     assert.equal(s.renderer.canRender(1.5),true);
   } finally{s.renderer.dispose();}
 });
-function setupOrbit(dpr=2) {
+function setupOrbit(dpr=2,options={}) {
   const fake=fakeImages(),uploads=[];
   const gl=new Proxy({
     MAX_TEXTURE_SIZE:1,NO_ERROR:0,
@@ -87,7 +87,7 @@ function setupOrbit(dpr=2) {
   const canvas={width:1,height:1,getContext:()=>gl,addEventListener(){}};
   const window={};
   runInNewContext(source('orbit'),{window,document:{createElement:()=>canvas},navigator:{deviceMemory:8},Image:fake.Image});
-  const orbit=window.ZTOrbitHD.create();
+  const orbit=window.ZTOrbitHD.create(undefined,options);
   orbit.resize(1440,900,dpr);
   return {...fake,orbit,uploads};
 }
@@ -115,6 +115,15 @@ test('expired preflight cannot upload late textures during a running film',async
 
 test('8K is selected for a standard DPR1 display; native DPR2 retains the 16K source',async()=>{
   const s=setupOrbit(1),ready=s.orbit.load();
+  assert(s.started[0].endsWith('earth-day-8192.webp'));
+  while(s.pending.length)s.complete();
+  assert.equal(await ready,true);
+  assert.equal(s.uploads.length,3);
+  s.orbit.dispose();
+});
+
+test('production pixel-budget mode explicitly selects 8K on a Retina display',async()=>{
+  const s=setupOrbit(2,{ultra:false}),ready=s.orbit.load();
   assert(s.started[0].endsWith('earth-day-8192.webp'));
   while(s.pending.length)s.complete();
   assert.equal(await ready,true);
