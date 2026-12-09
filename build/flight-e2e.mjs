@@ -71,7 +71,7 @@ async function fullPlayback(root,name,options={}){
     requestAnimationFrame(frame);
   });
   try{
-    await page.goto(site.url+'/?flightProfile=1&targetFps='+target+(options.regionBackend?'&regionBackend='+options.regionBackend:''),{waitUntil:'domcontentloaded'});
+    await page.goto(site.url+'/?flightProfile=1&targetFps='+target+(options.regionBackend?'&regionBackend='+options.regionBackend:'')+(options.orbitHold?'&orbitHold=1':''),{waitUntil:'domcontentloaded'});
     await page.waitForFunction(()=>window.__flightProbe?.ended,{},{timeout:180000});
     const report=await page.evaluate(()=>({samples:window.__flightProbe.samples,waits:window.__flightProbe.waits,longTasks:window.__flightProbe.longTasks,lastT:window.__flightProbe.lastT,seen:window.__flightProbe.seen,internal:window.ZTFlightProfile||null}));
     const bands=[[0,4.55,'arrival'],[4.55,7.55,'santiago'],[7.55,9.73,'glass'],[9.73,12.02,'andes'],[12.02,18.08,'travel'],[18.08,21.86,'beijing'],[21.86,25.4,'departure'],[25.4,33,'unfold']];
@@ -301,6 +301,25 @@ async function templeVisual(root,viewport,dpr,name){
   finally{await b.close();await site.close();}
 }
 const root=resolve('.');
+// Isolated same-source ABBA. Never qualify a release from these software runs.
+if(process.env.FLIGHT_ORBIT_HOLD_COMPARE==='1'){
+  const runs=[];
+  for(const [i,mode] of ['A','B','B','A'].entries()){
+    const name='orbit-hold-'+(i+1)+'-'+mode;
+    try{
+      const run=await fullPlayback(root,name,{orbitHold:mode==='B'});
+      const o=run.internal.rendering.orbit;
+      assert.equal(o.orbitHoldEnabled,mode==='B','unexpected hold mode');
+      assert.equal(o.drawnOrbitFrames+o.heldOrbitFrames,o.directOrbitFrames+o.orbitCopyFrames,'draw vs presented frame accounting');
+      assert(mode==='B'?o.heldOrbitFrames>0:o.heldOrbitFrames===0,'hold path not exercised as expected');
+      runs.push({name,mode,completed:true,gate:run.internal.performanceGate,held:o.heldOrbitFrames,drawn:o.drawnOrbitFrames,firstFrame:run.internal.firstFrameMs,clockLost:run.internal.clockLostMs,pointCount:run.internal.rendering.pointCloud?.pointCount});
+    }catch(e){runs.push({name,mode,completed:false,error:String(e)});}
+    writeFileSync(resolve(out,'orbit-hold-abba.json'),JSON.stringify({runs,seriesComplete:runs.length===4&&runs.every(r=>r.completed),sourceEquivalence:'unverified'},null,2));
+  }
+  console.log('ORBIT HOLD NATURAL ABBA',JSON.stringify({runs,seriesComplete:runs.every(r=>r.completed),sourceEquivalence:'unverified'}));
+  assert(runs.every(r=>r.completed),'incomplete ABBA; keep failed arms, no retries');
+  process.exit(0);
+}
 if(process.env.FLIGHT_TEMPLE_VISUAL==='1'){
   await templeVisual(root,{width:1440,height:900},2,'desktop');
   await templeVisual(root,{width:390,height:844},3,'mobile');

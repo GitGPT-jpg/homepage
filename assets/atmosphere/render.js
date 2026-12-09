@@ -107,7 +107,7 @@
     let spec = {}, hdSpec = {}, alive = true, w=1, h=1, density=1, px=0, py=0;
     let orbit=null,finale=null,photo=null,weather=null,santiagoWeather=null,prefetchPool=null,preparation;
     function initializeLayers(){
-      try { orbit=global.ZTOrbitHD?.create(onImageReady,{mesh:/(?:[?&])orbitMesh=1(?:&|$)/.test(global.location?.search||''),prefetch:prefetchPool}); } catch (_) { /* The 4K orthographic plates remain available. */ }
+      try { orbit=global.ZTOrbitHD?.create(onImageReady,{mesh:/(?:[?&])orbitMesh=1(?:&|$)/.test(global.location?.search||''),hold:/(?:[?&])orbitHold=1(?:&|$)/.test(global.location?.search||''),prefetch:prefetchPool}); } catch (_) { /* The 4K orthographic plates remain available. */ }
       if(!orbit)prefetchPool?.dispose();
       markPreparation('orbitCreated');
       finale=global.ZTUnfold?.create();markPreparation('pointsCreated');

@@ -1,0 +1,48 @@
+name: Exact stationary orbit presentation diagnostic
+on:
+  push:
+    branches: [diagnostic-orbit-hold47]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  isolated:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Syntax and all deterministic regression checks
+        run: |
+          node --check assets/atmosphere/orbit.js
+          node --check assets/atmosphere/render.js
+          node --check build/orbit-hold-check.mjs
+          node --check build/flight-e2e.mjs
+          node --test
+      - name: Install existing browser runtime
+        run: |
+          npm install --no-save --package-lock=false playwright@1.55.0
+          npx playwright install --with-deps chromium
+      - name: Real compositor screenshot equivalence at DPR1, no preserved drawing buffer
+        env:
+          FLIGHT_VIEWPORT: 1280x720
+          FLIGHT_DPR: '1'
+        run: node build/orbit-hold-check.mjs
+      - name: Predeclared natural playback ABBA at the same backing, no retries
+        env:
+          FLIGHT_ORBIT_HOLD_COMPARE: '1'
+          FLIGHT_VIEWPORT: 1280x720
+          FLIGHT_DPR: '1'
+        run: node build/flight-e2e.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: orbit-hold-evidence
+          path: |
+            orbit-hold-artifacts
+            flight-artifacts
+          if-no-files-found: ignore
