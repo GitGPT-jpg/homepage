@@ -557,6 +557,9 @@ void main(){
       allocateCache();allocateMesh();
     }
     let mounted=false,directFrame=false,shown=false,directFrames=0,copyFrames=0,cacheWarmups=0,preflightGpu={status:'not-run',ms:0};
+    // Diagnostic only: do not change the production path until real GPU and movie qualification.
+    let fullOverwriteEnabled=options.fullOverwrite===true,fullOverwriteFrames=0;
+    function setFullOverwriteOptimization(enabled){fullOverwriteEnabled=enabled===true;return fullOverwriteEnabled;}
     const timer=global.ZTFlightGpuTimer?.create(gl,'orbit');
     function mount(before){
       if(!before?.parentNode||!canvas.style)return false;
@@ -619,7 +622,15 @@ void main(){
         gl.uniform1f(dayUniforms.radius,radius*pixelRatio);
         gl.uniform2f(dayUniforms.cameraLat,Math.sin(phi),Math.cos(phi));gl.uniform1f(dayUniforms.longitude,lon*Math.PI/180);
         gl.drawArrays(gl.TRIANGLES,0,3);gl.useProgram(program);dayFrames++;
-      }else{clear();shade();}
+      }else{
+        // The analytic fullscreen triangle writes color on every covered fragment,
+        // including transparent halo pixels. No blending, depth or stencil is used.
+        // Only the exact full backing-buffer scissor permits skipping this clear.
+        // Keep the original shader, draw, scissor, cache and other path priorities.
+        if(fullOverwriteEnabled&&visible&&left===0&&bottom===0&&right===canvas.width&&top===canvas.height)fullOverwriteFrames++;
+        else clear();
+        shade();
+      }
       timer?.end();
       if(direct&&mounted){directFrame=true;directFrames++;return true;}
       copyFrames++;
@@ -647,7 +658,7 @@ void main(){
       timer?.dispose();releaseCache();releaseMesh();if(meshProgram)gl.deleteProgram(meshProgram);if(cacheProgram)gl.deleteProgram(cacheProgram);if(dayProgram)gl.deleteProgram(dayProgram);gl.deleteTexture(lightingTexture);releaseTextures();gl.deleteBuffer(buffer);gl.deleteProgram(program);
       gl.getExtension('WEBGL_lose_context')?.loseContext();canvas.width=canvas.height=1;
     }
-    return {load,seal,resize,draw,dispose,mount,beginFrame,endFrame,setLightingMode,setTextureAnisotropy,setDayOptimization,setMeshOptimization,prewarmStationary,canPresent:()=>mounted&&ready&&!lost,diagnostics:()=>({contextMs,shaderPreparation:{...shaderPreparation,programs:shaderPreparation.programs.map(p=>({...p}))},texturePreparation:{maximum,selectedSources:selectedSources.slice(),uploads:uploadedSources.map(source=>({...source})),prefetch:prepared.diagnostics()},directOrbitFrames:directFrames,orbitCopyFrames:copyFrames,gpuRenderer:rendererInfo(),gpuTiming:timer?.report()||null,lightingMode,lightingTableWidth:tableWidth,textureAniso,maxAniso,meshOptimization:{supported:Boolean(meshProgram&&meshCount),enabled:meshEnabled,frames:meshFrames,eligibleFrames:meshEligible,worstBoundTexels:meshWorstBound,indices:meshCount},dayOptimization:{supported:Boolean(dayProgram),enabled:dayEnabled,frames:dayFrames,eligibleFrames:dayEligibleFrames},staticCache:{supported:Boolean(cacheFbo),bytes:cacheBytes,hits:cacheHits,misses:cacheMisses,warmups:cacheWarmups,preflightGpu}}),isReady:()=>ready&&!lost};
+    return {load,seal,resize,draw,dispose,mount,beginFrame,endFrame,setLightingMode,setTextureAnisotropy,setDayOptimization,setMeshOptimization,setFullOverwriteOptimization,prewarmStationary,canPresent:()=>mounted&&ready&&!lost,diagnostics:()=>({contextMs,shaderPreparation:{...shaderPreparation,programs:shaderPreparation.programs.map(p=>({...p}))},texturePreparation:{maximum,selectedSources:selectedSources.slice(),uploads:uploadedSources.map(source=>({...source})),prefetch:prepared.diagnostics()},directOrbitFrames:directFrames,orbitCopyFrames:copyFrames,gpuRenderer:rendererInfo(),gpuTiming:timer?.report()||null,lightingMode,lightingTableWidth:tableWidth,textureAniso,maxAniso,meshOptimization:{supported:Boolean(meshProgram&&meshCount),enabled:meshEnabled,frames:meshFrames,eligibleFrames:meshEligible,worstBoundTexels:meshWorstBound,indices:meshCount},dayOptimization:{supported:Boolean(dayProgram),enabled:dayEnabled,frames:dayFrames,eligibleFrames:dayEligibleFrames},fullOverwrite:{enabled:fullOverwriteEnabled,frames:fullOverwriteFrames},staticCache:{supported:Boolean(cacheFbo),bytes:cacheBytes,hits:cacheHits,misses:cacheMisses,warmups:cacheWarmups,preflightGpu}}),isReady:()=>ready&&!lost};
   }
   global.ZTOrbitHD={create,prefetch,textureSources,lightingFactors,makeLightingTable,fullyLitViewport,meshErrorBound};
 })(window);

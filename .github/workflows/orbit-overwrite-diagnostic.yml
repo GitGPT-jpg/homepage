@@ -1,0 +1,35 @@
+name: Orbit full overwrite isolated diagnostic
+on:
+  push:
+    branches: [diagnostic-orbit-overwrite42]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  isolate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Syntax and all deterministic regressions
+        run: |
+          node --check assets/atmosphere/orbit.js
+          node --check build/orbit-overwrite-check.mjs
+          node --test
+      - name: Install existing browser runtime
+        run: |
+          npm install --no-save --package-lock=false playwright@1.55.0
+          npx playwright install --with-deps chromium
+      - name: Compare exact shader and native backing in one context (SwiftShader only)
+        run: node build/orbit-overwrite-check.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: orbit-overwrite-abba
+          path: orbit-overwrite-artifacts
+          if-no-files-found: ignore
