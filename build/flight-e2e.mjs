@@ -5,6 +5,7 @@ import { createServer } from 'node:http';
 import { createReadStream, statSync, mkdirSync, writeFileSync } from 'node:fs';
 import { resolve, extname, sep } from 'node:path';
 import assert from 'node:assert/strict';
+import {readAndesTransition,compareTransitionPixels,assertAndesTransition} from './transition-visual.mjs';
 
 const out=resolve('flight-artifacts');
 mkdirSync(out,{recursive:true});
@@ -109,6 +110,16 @@ async function seekChecks(root,viewport,dpr,name){
       if(title){assert(actual.show);assert.equal(actual.title,title);assert(actual.englishSize>=(name==='mobile'?13:18),'English subtitle must have a readable secondary-title size');assert(!actual.englishOverflow,'English subtitle must fit viewport');assert(actual.brush,'brush title must be displayed');assert.equal(actual.actualArt,'yuwei-art','exact Yu Wei title art must replace the fallback');assert(actual.artLoaded,'actual title artwork must be decoded');const key={'圣地亚哥':'santiago','安第斯':'andes','北京':'beijing','一束光':'digital'}[title];assert(actual.artSrc.includes('/title-art/'+key+'.svg'),'correct fixed Yu Wei title asset');assert(!actual.overflow,'title overflows at '+t);console.log('VERIFIED YUWEI TITLE',name,title,actual.artSrc,actual.englishSize);}
 
       const shot=await page.screenshot({path:resolve(out,name+'-'+String(t).replace('.','_')+'.png')});
+      if(t===8.6){
+        // Capture first. Source readback can otherwise repair the very missing
+        // incoming plane this visual acceptance is intended to detect.
+        const pixels=await page.evaluate(readAndesTransition,{encoded:shot.toString('base64')});
+        const metrics=compareTransitionPixels(pixels);
+        writeFileSync(resolve(out,'andes-transition-'+name+'.json'),JSON.stringify({geometry:pixels.geometry,...metrics},null,2));
+        writeFileSync(resolve(out,'andes-transition-'+name+'-reference.png'),Buffer.from(pixels.referencePng,'base64'));
+        console.log('ANDES TRANSITION VISUAL',name,JSON.stringify(metrics));
+        assertAndesTransition(metrics);
+      }
       const bright=await page.evaluate(async encoded=>{
         const im=new Image();im.src='data:image/png;base64,'+encoded;await im.decode();
         const small=document.createElement('canvas');small.width=small.height=32;

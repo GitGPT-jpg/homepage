@@ -100,7 +100,7 @@
     if (!ctx) throw new Error('Canvas unavailable');
     const incoming = document.createElement('canvas');
     const inc = incoming.getContext('2d');
-    const images = new Map(), loads = new Map(), failed = new Set(), stars = starField();
+    const images = new Map(), loads = new Map(), failed = new Set(), retiredImages = new Map(), stars = starField();
     const queue=[],jobs=new Map(),active=new Set();
     const saver=Boolean(navigator.connection?.saveData);
     let pumping=false,preflightTimer=0,releasePreflight,phase=-1,previewed=0;
@@ -131,6 +131,31 @@
       return high && high.planes.every(p=>images.has('hd/'+p.file)) ? high : spec[name];
     }
 
+    function retireImage(file) {
+      const image=images.get(file);
+      if(!image)return;
+      // Release this owner's reference only. A photo group can still be using
+      // a clone of the old source until its next update; do not clear its src.
+      images.delete(file);
+      // Source-pixel equivalent, not a measurement of browser or GPU memory.
+      retiredImages.set(file,{file,width:image.naturalWidth,height:image.naturalHeight,rgbaBytes:image.naturalWidth*image.naturalHeight*4});
+    }
+    function retireSupersededImages() {
+      for(const side of ['west','east'])if(images.has('hd/earth-'+side+'-4k.webp'))retireImage('earth-'+side+'.webp');
+      for(const city of ['santiago','beijing'])for(const km of mapLevels){
+        const file=regionalFile(city,km);
+        if(images.has(enhanced(file)))retireImage(file);
+      }
+      for(const name of Object.keys(cinemaSources))if(cinemaFor(name))retireImage(name+'.webp');
+      for(const [name,high] of Object.entries(hdSpec)){
+        // A scene locked before its detailed planes arrived must keep its
+        // original fallback. Selection and the camera's manifest stay intact.
+        if(spec[name]&&planesFor(name)===high&&high.planes.every(p=>images.has('hd/'+p.file))){
+          retireImage(name+'.webp');retireImage('hd/'+high.file);
+        }
+      }
+    }
+
     // Bounded, reprioritizable queue: a seek can promote the next essential
     // image without starting dozens of simultaneous heavyweight image decodes.
     function pump() {
@@ -149,12 +174,8 @@
             if(!active.delete(job))return;
             jobs.delete(job.file);
             if(alive) {
-              if(ok)images.set(job.file,image);
+              if(ok){images.set(job.file,image);retireSupersededImages();}
               else failed.add(job.file);
-              if(ok && job.file.startsWith('hd/') && /-(?:region|460|88|17)-hd\.webp$/.test(job.file)){
-                // A registered HD plate supersedes its decoded lower-res twin.
-                images.delete(job.file.slice(3).replace('-hd.webp','.webp'));
-              }
             }
             job.resolve(ok&&alive);
             if(alive){
@@ -198,13 +219,13 @@
       // Decide which resolution to load before queuing either set of planes.
       const [standard,high]=await Promise.all([read('planes.json'),saver?Promise.resolve({}):read('hd/planes.json')]);
       if(!alive)return;
-      spec=standard;hdSpec=high;warmScenes();
+      spec=standard;hdSpec=high;retireSupersededImages();warmScenes();
     }
 
     function warmScene(name,priority) {
       load(name+'.webp',priority);
       if(saver)return;
-      // Retain the small base fallback, but never decode superseded high-res
+      // Load a small base fallback, but never decode superseded high-res
       // depth planes in parallel with a replacement. Queue them only if its
       // verified photograph actually fails to load.
       if(cinemaSources[name]&&!failed.has(cinemaSources[name].file)){load(cinemaSources[name].file,priority-1);return;}
@@ -306,6 +327,7 @@
       const nextDensity=Math.min(dpr || 1,3,Math.sqrt(((navigator.deviceMemory || 8) < 4 ? 8388608 : 16777216)/(width*height)));
       if(width===w && height===h && nextDensity===density && canvas.width===Math.round(width*nextDensity) && canvas.height===Math.round(height*nextDensity))return;
       w=width;h=height;density=nextDensity;previewed=0;lockedScenes.clear();cinemaLocks.clear();photo?.resize?.(w,h);
+      retireSupersededImages();
       orbit?.resize(w,h,density);
       finale?.invalidate();
       for (const [el,c] of [[canvas,ctx],[incoming,inc]]) {
@@ -899,7 +921,7 @@
       square(ctx,images.get(quality===2?'hd/earth-west-4k.webp':'earth-west.webp'),w*.535,h*.50,Math.min(w,h)*.96);
     }
     return {ready,resize,preview,duration,beats,canRender,
-      diagnostics:()=>({preflightStages:{...preflightStages},preparedScenes:preparedScenes.map(scene=>({...scene,images:scene.images.map(image=>({...image}))})),previewPlateQuality:previewed,pointCloud:finale?.diagnostics?.()||null,photography:photo?.diagnostics?.()||null,canvasPhotoFrames,coveredGlassFrames,hiddenRidgeFrames,cinemaFrames,templeHeroFrames,santiagoCinemaFrames,santiagoPortalFrames,regionBackend,croppedRegionFrames,weather:weather?.diagnostics?.()||null,santiagoWeather:santiagoWeather?.diagnostics?.()||null,orbit:orbit?.diagnostics?.()||null,decodedImages:images.size,webglEarth:Boolean(orbit?.isReady())}),
+      diagnostics:()=>({preflightStages:{...preflightStages},preparedScenes:preparedScenes.map(scene=>({...scene,images:scene.images.map(image=>({...image}))})),previewPlateQuality:previewed,pointCloud:finale?.diagnostics?.()||null,photography:photo?.diagnostics?.()||null,canvasPhotoFrames,coveredGlassFrames,hiddenRidgeFrames,cinemaFrames,templeHeroFrames,santiagoCinemaFrames,santiagoPortalFrames,regionBackend,croppedRegionFrames,weather:weather?.diagnostics?.()||null,santiagoWeather:santiagoWeather?.diagnostics?.()||null,orbit:orbit?.diagnostics?.()||null,decodedImages:images.size,retiredImages:[...retiredImages.values()].map(image=>({...image})),webglEarth:Boolean(orbit?.isReady())}),
       render(t,x,y,animated=true){px=x;py=y;const quality=animated?'medium':'high';if(quality!==renderQuality){renderQuality=quality;ctx.imageSmoothingQuality=inc.imageSmoothingQuality=quality;}present(clamp(t,0,duration));},
       dispose(){alive=false;clearTimeout(preflightTimer);clearTimeout(preloadTimer);releasePreflight?.();prefetchPool?.dispose();orbit?.dispose();finale?.dispose();photo?.dispose();weather?.dispose();santiagoWeather?.dispose();
         for(const job of [...queue,...active]){job.resolve(false);if(job.image){job.image.onload=job.image.onerror=null;job.image.removeAttribute('src');}}
