@@ -583,3 +583,19 @@ html.is-opening .opening{background-size:100% 100%;background-position:center;ba
   .opening[data-beijing-hero="true"] .flight-caption[data-scene="beijing"] .flight-yuwei-art{max-width:85vw}
   .opening[data-beijing-hero="true"] .flight-caption[data-scene="beijing"] small{max-width:86vw;padding-top:8px}
 }
+
+/* Beijing: ink-and-light panorama. Keep the entire native photograph,
+   make its surrounding negative space intentional, and never grade the roof. */
+.flight-photo-group[data-temple-panorama="true"]{background:linear-gradient(180deg,#edf3f3,#f5efe3 55%,#e6decb)}
+.flight-panorama-note{display:none}
+.opening[data-beijing-panorama="true"] .flight-caption[data-scene="beijing"]{left:6vw;top:16%;max-width:26vw;--panorama-caption-top:16vh}
+.opening[data-beijing-panorama="true"] .flight-caption[data-scene="beijing"] strong.flight-brush-title,.opening[data-beijing-panorama="true"] .flight-caption[data-scene="beijing"] .flight-yuwei-art,.opening[data-beijing-panorama="true"] .flight-caption[data-scene="beijing"] small{max-width:26vw}
+.opening[data-beijing-panorama="true"] .flight-caption[data-scene="beijing"]::before{background:linear-gradient(90deg,#9a533b,#b79c7540);width:clamp(32px,4vw,72px);height:1px}
+.opening[data-beijing-panorama="true"] .flight-caption[data-scene="beijing"] .flight-panorama-note{display:block;width:max-content;max-width:100%;margin-top:clamp(12px,1.6vh,22px);padding-left:10px;border-left:2px solid #aa5140;color:#695547;font:400 clamp(13px,1.15vw,19px)/1.65 "Songti SC","Noto Serif CJK SC",serif;letter-spacing:.12em;text-shadow:0 1px 1px #fff9}
+.flight-panorama-note span{display:block}
+.flight-panorama-note span+span{color:#877766;font-size:.84em;letter-spacing:.13em}
+@media(max-aspect-ratio:6/5){
+  .opening[data-beijing-panorama="true"] .flight-caption[data-scene="beijing"]{--panorama-caption-top:clamp(48px,8.1vh,84px);top:var(--panorama-caption-top);left:6vw;max-width:88vw}
+  .opening[data-beijing-panorama="true"] .flight-caption[data-scene="beijing"] strong.flight-brush-title,.opening[data-beijing-panorama="true"] .flight-caption[data-scene="beijing"] .flight-yuwei-art,.opening[data-beijing-panorama="true"] .flight-caption[data-scene="beijing"] small{max-width:85vw}
+  .opening[data-beijing-panorama="true"] .flight-caption[data-scene="beijing"] .flight-panorama-note{position:absolute;left:0;top:calc(55.8vh + min(27vh,31.7vw) - var(--panorama-caption-top));margin-top:0;max-width:84vw;font-size:clamp(12px,1.85vh,17px)}
+}

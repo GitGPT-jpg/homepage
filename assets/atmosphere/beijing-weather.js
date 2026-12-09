@@ -68,14 +68,14 @@
       return {x,y,a,r};
     });
   }
-  function paintParticles(c,p,t,w,h,layouts,sizes,speeds,strength,protectedRect=null){
+  function paintParticles(c,p,t,w,h,layouts,sizes,speeds,strength,protectedRect=null,panorama=false){
     if(p.kind==='clear')return 0;
     let count=0;c.save();c.lineCap='round';
     const wrap=(v,size)=>((v%size)+size)%size;
     for(let i=0;i<3;i++){
       const size=sizes[i],speed=speeds[i]*(p.kind==='rain'?4:p.kind==='dust'?-.21:1),drift=(p.direction*p.wind+(i-1)*4)*(1+i*.36);
       const dx=wrap(t*drift+Math.sin(t*.8+i)*7,size),dy=wrap(t*speed,size),alpha=strength*p.intensity*[.55,.8,.64][i];
-      c.lineWidth=.6+i*.4;c.fillStyle=p.kind==='dust'?'#ffe3a7':'#edf6ff';c.strokeStyle='#c4e0ef';
+      c.lineWidth=.6+i*.4;c.fillStyle=p.kind==='dust'?'#ffe3a7':panorama&&p.kind==='snow'&&i===1?'#91aabd':'#edf6ff';c.strokeStyle='#c4e0ef';
       for(let b=0;b<4;b++){
         c.globalAlpha=alpha*(.3+(b+.5)*.15);c.beginPath();
         for(const q of layouts[i]){
@@ -133,15 +133,15 @@
     function beginFrame(){used=false;}
     const sizes=[317,257,401],counts=[13,10,7],speeds=[21,48,89];
     const ease=(a,b,t)=>{const u=clamp((t-a)/(b-a),0,1);return u*u*(3-2*u);};
-    function draw(t,strength,photo,anchor,c,w,h,protectedRect=null){
+    function draw(t,strength,photo,anchor,c,w,h,protectedRect=null,panorama=false){
       if(strength<=.002)return;
       used=true;frames++;locked||=weather;
       const p=locked;
       root.dataset.weather=p.kind;root.dataset.artistic=String(p.artistic);root.dataset.live=String(p.valid);root.dataset.day=String(p.day);
       root.style.opacity=String(clamp(strength,0,1));
-      const compact=Boolean((preferCanvas||protectedRect)&&c&&w>0&&h>0),next=p.kind+'|'+compact+'|'+Boolean(protectedRect);
+      const compact=Boolean((preferCanvas||protectedRect)&&c&&w>0&&h>0),next=p.kind+'|'+compact+'|'+Boolean(protectedRect)+'|'+panorama;
       if(mode!==next){
-        mode=next;root.dataset.backend=compact?'canvas':'dom';root.dataset.templeProtected=String(Boolean(protectedRect));grade.hidden=Boolean(protectedRect);
+        mode=next;root.dataset.backend=compact?'canvas':'dom';root.dataset.templeProtected=String(Boolean(protectedRect));root.dataset.templePanorama=String(panorama);grade.hidden=Boolean(protectedRect);
         for(const n of [...flakes,light,sweep])n.hidden=compact;
         layouts=sizes.map((s,i)=>particleLayout(189+i*349,s,counts[i],p.kind,i));
         for(let i=0;i<3;i++){
@@ -150,7 +150,7 @@
           flakes[i].style.left=flakes[i].style.top=-sizes[i]+'px';
         }
         grade.style.opacity=String(p.kind==='snow'?.25+p.cloud*.16:p.kind==='rain'?.24:city==='santiago'?(p.day?.22+p.cloud*.16:.44):p.cloud*.10);
-        state.textContent=(p.valid?cities[city].name+' '+p.condition+' · '+p.temperature+'°C':cities[city].name+'天气暂不可用')+(p.artistic?(p.kind==='snow'?' · 冬季意境飘雪':' · 夏日光尘'):'')+(p.valid?' · Open-Meteo':'');
+        state.textContent=(p.valid?cities[city].name+' '+p.condition+' · '+p.temperature+'°C':cities[city].name+'天气暂不可用')+(p.artistic?(p.kind==='snow'?' · 冬季意境飘雪':' · 夏日光尘'):'')+(panorama?' · 写意暖光':'')+(p.valid?' · Open-Meteo':'');
       }
       if(photo){if(credit.hidden)credit.hidden=false;if(credit.textContent!==photo.credit)credit.textContent=photo.credit;if(credit.getAttribute('href')!==photo.source)credit.href=photo.source;}
       else if(!credit.hidden){credit.hidden=true;credit.removeAttribute('href');}
@@ -165,18 +165,21 @@
           const reveal=city==='santiago'?ease(0,2.7,elapsed):ease(.3,2.8,elapsed);
           const exit=city==='santiago'?1-ease(4.65,6.4,elapsed):1-ease(4.5,4.9,elapsed);
           const weatherLight=p.day?(1-.55*p.cloud):.30,power=(.18+.42*reveal)*exit*weatherLight;
-          const radius=(protectedRect?Math.min(70,Math.max(22,w*.045)):Math.min(215,Math.max(60,w*(city==='santiago'?.16:.13))))*(.64+.36*Math.sin(Math.PI*ease(0,5.2,elapsed)));
-          const lightY=protectedRect?anchor.y-radius*.5:anchor.y;
-          c.save();c.globalAlpha=strength*power*(protectedRect?.35:1);
-          const g=c.createRadialGradient(anchor.x,lightY,0,anchor.x,lightY,radius);
+          const radius=(panorama&&protectedRect?Math.min(150,Math.max(26,w*.10),h*.16):protectedRect?Math.min(70,Math.max(22,w*.045)):Math.min(215,Math.max(60,w*(city==='santiago'?.16:.13))))*(.64+.36*Math.sin(Math.PI*ease(0,5.2,elapsed)));
+          // Poetic warm light, never a claim about the current weather.
+          // Keep its entire support above the protected architecture.
+          const lightX=panorama&&protectedRect?anchor.x-w*.09:anchor.x;
+          const lightY=panorama&&protectedRect?protectedRect.top-radius-3:protectedRect?anchor.y-radius*.5:anchor.y;
+          c.save();c.globalAlpha=strength*power*(protectedRect?(panorama?.90:.35):1);
+          const g=c.createRadialGradient(lightX,lightY,0,lightX,lightY,radius);
           g.addColorStop(0,'rgba(255,245,207,.70)');g.addColorStop(.04,'rgba(255,196,106,.49)');g.addColorStop(.19,'rgba(255,193,107,.20)');g.addColorStop(1,'rgba(255,188,98,0)');
-          c.fillStyle=g;c.fillRect(anchor.x-radius,lightY-radius,radius*2,radius*2);
+          c.fillStyle=g;c.fillRect(lightX-radius,lightY-radius,radius*2,radius*2);
           const u=ease(.5,4.1,elapsed),x=w*(-.35+1.7*u),span=w*.34;
           c.globalAlpha=strength*Math.sin(Math.PI*u)*(city==='santiago'?.36:.27)*weatherLight;
           if(!protectedRect&&c.globalAlpha>.002){const beam=c.createLinearGradient(x-span,h*.1,x+span,h*.85);beam.addColorStop(0,'rgba(255,220,151,0)');beam.addColorStop(.5,'rgba(255,222,159,.34)');beam.addColorStop(1,'rgba(255,220,151,0)');c.fillStyle=beam;c.fillRect(0,0,w,h);}
           c.restore();lightFrames++;
         }
-        particleCount+=paintParticles(c,p,elapsed,w,h,layouts,sizes,speeds,strength,protectedRect);
+        particleCount+=paintParticles(c,p,elapsed,w,h,layouts,sizes,speeds,strength,protectedRect,panorama);
         return;
       }
       if(anchor){

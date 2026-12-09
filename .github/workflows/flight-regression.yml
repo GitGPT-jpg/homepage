@@ -1,7 +1,7 @@
 name: Cinematic flight regression
 on:
   push:
-    branches: [cinematic-performance, cinematic-gpu, cinematic-flight13, cinematic-flight14]
+    branches: [cinematic-performance, cinematic-gpu, cinematic-flight13, cinematic-flight14, visual-beijing-panorama48]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -23,7 +23,7 @@ jobs:
           path: baseline
       - uses: actions/checkout@v4
         with:
-          ref: aeeec80028873e6d19b820ae97a2811a9b585f08
+          ref: a97b5a34ba159abea296e3bf485d6c8949993cfc
           persist-credentials: false
           path: previous
       - uses: actions/setup-node@v4

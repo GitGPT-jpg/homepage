@@ -7,7 +7,7 @@ import { resolve, extname, sep } from 'node:path';
 import assert from 'node:assert/strict';
 import {readAndesTransition,compareTransitionPixels,assertAndesTransition} from './transition-visual.mjs';
 
-const out=resolve('flight-artifacts');
+const out=resolve(process.env.FLIGHT_ARTIFACT_DIR||'flight-artifacts');
 mkdirSync(out,{recursive:true});
 const types={'.html':'text/html','.js':'application/javascript','.css':'text/css','.json':'application/json','.webp':'image/webp','.jpg':'image/jpeg','.woff':'font/woff','.woff2':'font/woff2','.mp4':'video/mp4','.svg':'image/svg+xml'};
 async function serve(root){
@@ -255,7 +255,8 @@ async function templeVisual(root,viewport,dpr,name){
     page=await b.newPage({viewport,deviceScaleFactor:dpr,hasTouch:name==='mobile'});
     page.on('pageerror',e=>errors.push(String(e)));
     await page.route('https://api.open-meteo.com/**',r=>r.fulfill({contentType:'application/json',body:JSON.stringify({current:{temperature_2m:-3,weather_code:73,snowfall:.2,cloud_cover:90,wind_speed_10m:12,wind_direction_10m:290,is_day:0,time:'2026-12-08T19:00'}})}));
-    await page.goto(site.url+'/?flightProfile=1',{waitUntil:'domcontentloaded'});
+    const legacy=process.env.FLIGHT_TEMPLE_LEGACY==='1';
+    await page.goto(site.url+'/?flightProfile=1'+(legacy?'&templePanorama=0':''),{waitUntil:'domcontentloaded'});
     await page.waitForFunction(()=>Number(document.querySelector('#flight-time')?.value)>.15,{},{timeout:18000});
     await page.locator('#flight-pause').click();
     for(const t of [19.5,20.8]){
@@ -268,15 +269,33 @@ async function templeVisual(root,viewport,dpr,name){
         const c=document.querySelector('.flight-caption').getBoundingClientRect(),caption={left:c.left,top:c.top,right:c.right,bottom:c.bottom};
         const overlap=Math.max(0,Math.min(subject.right,caption.right)-Math.max(subject.left,caption.left))*Math.max(0,Math.min(subject.bottom,caption.bottom)-Math.max(subject.top,caption.top));
         const weather=document.querySelector('.flight-beijing-weather:not([hidden])');
-        return {subject,caption,overlap,layoutWidth:parseFloat(img.style.width),projectedWidth:a.width,iw:img.naturalWidth,ih:img.naturalHeight,protected:weather?.dataset.templeProtected,weather:weather?.dataset.weather,gradeHidden:getComputedStyle(weather.querySelector('.flight-weather-grade')).display==='none'};
+        const panorama=document.getElementById('opening').dataset.beijingPanorama==='true';
+        const photoRect={left:a.left,top:a.top,right:a.right,bottom:a.bottom,width:a.width,height:a.height};
+        const note=document.querySelector('.flight-panorama-note'),n=note.getBoundingClientRect(),noteVisible=getComputedStyle(note).display!=='none';
+        const noteRect={left:n.left,top:n.top,right:n.right,bottom:n.bottom};
+        const noteOverlap=noteVisible?Math.max(0,Math.min(subject.right,n.right)-Math.max(subject.left,n.left))*Math.max(0,Math.min(subject.bottom,n.bottom)-Math.max(subject.top,n.top)):0;
+        const art=document.querySelector('.flight-caption .flight-yuwei-art');
+        return {subject,caption,overlap,panorama,photoRect,noteRect,noteVisible,noteOverlap,nativeDpr:devicePixelRatio,titleArt:Boolean(art?.complete&&art?.naturalWidth>0),layoutWidth:parseFloat(img.style.width),projectedWidth:a.width,iw:img.naturalWidth,ih:img.naturalHeight,protected:weather?.dataset.templeProtected,weather:weather?.dataset.weather,gradeHidden:getComputedStyle(weather.querySelector('.flight-weather-grade')).display==='none'};
       });
       assert(info.subject.left>=0&&info.subject.right<=viewport.width+.5&&info.subject.top>=0&&info.subject.bottom<=viewport.height+.5,'whole architectural subject is visible');
       assert.equal(info.overlap,0,'title must not overlap roof or facade');
       assert.equal(info.protected,'true');assert.equal(info.weather,'snow');assert(info.gradeHidden,'no opaque weather grade across the temple');
       assert.equal(info.iw,5887);assert.equal(info.ih,3790);
       assert.equal(info.layoutWidth,info.iw,'preserve the visually qualified original photo layout');
+      assert.equal(info.panorama,!legacy,'test the requested Beijing composition');
+      assert.equal(info.nativeDpr,dpr,'real browser native DPR');
+      if(info.panorama){
+        const p=info.photoRect,s=info.subject;
+        assert(p.left>=-.5&&p.top>=-.5&&p.right<=viewport.width+.5&&p.bottom<=viewport.height+.5,'complete original photograph including all source edges must be visible');
+        assert(Math.abs(p.width/p.height-info.iw/info.ih)<.003,'no geometric distortion');
+        assert((s.right-s.left)*dpr>=180&&(s.bottom-s.top)*dpr>=180,'panorama must preserve a readable native architectural subject');
+        assert(info.titleArt,'actual Yu Wei caption artwork must load');
+        assert(info.noteVisible&&info.noteOverlap===0,'colophon must not overlap the temple');
+        assert(info.noteRect.left>=-.5&&info.noteRect.right<=viewport.width+.5&&info.noteRect.top>=0&&info.noteRect.bottom<=viewport.height+.5,'colophon inside viewport');
+        if(viewport.width/viewport.height<1.20)assert(info.noteRect.top>=p.bottom,'portrait colophon must be below complete image');
+      }
       const shot=await page.screenshot({path:resolve(out,'temple-hero-'+name+'-'+t+'.png')});
-      const pixels=await page.evaluate(async({encoded,subject})=>{
+      const pixels=await page.evaluate(async({encoded,subject,panorama,photoRect})=>{
         const shot=new Image();shot.src='data:image/png;base64,'+encoded;await shot.decode();
         const source=document.querySelector('.flight-photo-group[data-active="true"] img[src*="beijing-hero-cinema.webp"]'),[l,t,r,b]=window.ZTAtmosphere.templeBounds;
         const c=document.createElement('canvas');c.width=180;c.height=140;const ctx=c.getContext('2d',{willReadFrequently:true});
@@ -288,13 +307,32 @@ async function templeVisual(root,viewport,dpr,name){
         let delta=0,refEdge=0,gotEdge=0,lumRef=0,lumGot=0;
         const lum=(a,i)=>(a[i]+a[i+1]+a[i+2])/3;
         for(let i=0;i<ref.length;i+=4){delta+=Math.abs(ref[i]-got[i])+Math.abs(ref[i+1]-got[i+1])+Math.abs(ref[i+2]-got[i+2]);lumRef+=lum(ref,i);lumGot+=lum(got,i);if(i%720!==0){refEdge+=Math.abs(lum(ref,i)-lum(ref,i-4));gotEdge+=Math.abs(lum(got,i)-lum(got,i-4));}}
+        // Keep the original building gate and verify actual surroundings,
+        // not only the DOM image bounds or the fact that a source loaded.
+        const environment=[];
+        if(panorama){
+          c.width=72;c.height=52;
+          for(const [label,l,t,r,b] of [['left-terrace',.05,.72,.15,.84],['right-terrace',.79,.71,.91,.81],['foreground',.39,.85,.59,.94]]){
+            ctx.clearRect(0,0,c.width,c.height);
+            ctx.drawImage(source,l*source.naturalWidth,t*source.naturalHeight,(r-l)*source.naturalWidth,(b-t)*source.naturalHeight,0,0,c.width,c.height);
+            const a=ctx.getImageData(0,0,c.width,c.height).data;
+            ctx.clearRect(0,0,c.width,c.height);
+            ctx.drawImage(shot,(photoRect.left+l*photoRect.width)*sx,(photoRect.top+t*photoRect.height)*sy,(r-l)*photoRect.width*sx,(b-t)*photoRect.height*sy,0,0,c.width,c.height);
+            const d=ctx.getImageData(0,0,c.width,c.height).data;
+            let error=0,brightnessA=0,brightnessB=0;
+            for(let i=0;i<a.length;i+=4){for(let j=0;j<3;j++)error+=Math.abs(a[i+j]-d[i+j]);brightnessA+=lum(a,i);brightnessB+=lum(d,i);}
+            environment.push({label,meanRgbDelta:error/(c.width*c.height*3),luminanceRatio:brightnessB/Math.max(1,brightnessA)});
+          }
+        }
         const preview=document.createElement('canvas');const scale=Math.min(1,900/shot.naturalWidth,700/shot.naturalHeight);preview.width=Math.round(shot.naturalWidth*scale);preview.height=Math.round(shot.naturalHeight*scale);preview.getContext('2d').drawImage(shot,0,0,preview.width,preview.height);
-        return {meanRgbDelta:delta/(180*140*3),luminanceRatio:lumGot/lumRef,edgeRetention:gotEdge/Math.max(1,refEdge),preview:preview.toDataURL('image/jpeg',.76).split(',')[1]};
-      },{encoded:shot.toString('base64'),subject:info.subject});
+        return {meanRgbDelta:delta/(180*140*3),luminanceRatio:lumGot/lumRef,edgeRetention:gotEdge/Math.max(1,refEdge),nativeWidth:shot.naturalWidth,nativeHeight:shot.naturalHeight,environment,preview:preview.toDataURL('image/jpeg',.76).split(',')[1]};
+      },{encoded:shot.toString('base64'),subject:info.subject,panorama:info.panorama,photoRect:info.photoRect});
       const {preview,...metrics}=pixels;console.log('TEMPLE VISUAL',name,t,JSON.stringify({info,...metrics}));console.log('TEMPLE_PREVIEW_'+name+'_'+t+'='+preview);
       assert(metrics.meanRgbDelta<18,'temple source visibility / color difference');
       assert(metrics.luminanceRatio>.86&&metrics.luminanceRatio<1.15,'temple must not be darkened or washed out');
       assert(metrics.edgeRetention>.70,'architectural detail remains visible');
+      assert.equal(metrics.nativeWidth,Math.round(viewport.width*dpr));assert.equal(metrics.nativeHeight,Math.round(viewport.height*dpr));
+      if(info.panorama){assert.equal(metrics.environment.length,3);for(const patch of metrics.environment){assert(patch.meanRgbDelta<18,'actual surrounding source pixels: '+patch.label);assert(patch.luminanceRatio>.86&&patch.luminanceRatio<1.15,'surrounding environment luminance: '+patch.label);}}
     }
     assert.equal(errors.length,0,errors.join('\n'));
   }catch(error){await captureFailure(page,'temple-hero-'+name,errors,error);throw error;}
