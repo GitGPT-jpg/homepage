@@ -455,6 +455,8 @@ html.is-opening .top,html.is-opening .foot{opacity:0}
 html.is-opening.settled .top,html.is-opening.settled .foot{opacity:1}
 html.is-opening .intro{opacity:0;transform:translateY(14px);visibility:hidden}
 html.is-opening.settled .intro{opacity:1;transform:none;visibility:visible}
+html[data-mode=wide].opening-prepaint:not(.ready):not(.settled) #map-fx{opacity:0}
+html[data-mode=wide].opening-prepaint:not(.ready):not(.settled) .intro{opacity:0;transform:translateY(14px);visibility:hidden}
 html.is-opening .top,html.is-opening .foot,html.ready .top,html.ready .foot{transition:opacity .7s ease}
 html.is-opening .intro,html.ready .intro{transition:opacity .85s ease .35s,transform .85s ease .35s,visibility 0s .35s}
 html.ready .top,html.ready .foot{opacity:1}

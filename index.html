@@ -9,14 +9,28 @@
 <meta property="og:title" content="江尘 · 一束光，从智利到北京">
 <meta property="og:description" content="我做面向真实工程任务的智能体。点开光束的两端，看我在智利和北京做的事。">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2304070d'/%3E%3Cpath d='M25 24C23 11 15 7 7 11' fill='none' stroke='%23e9eff8' stroke-width='1.6'/%3E%3Ccircle cx='25' cy='24' r='3.2' fill='%23ffb347'/%3E%3Ccircle cx='7' cy='11' r='3.2' fill='%235fe1ff'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="assets/flight-brush.css?v=flight34">
-<link rel="stylesheet" href="assets/site.css?v=flight34">
+<link rel="stylesheet" href="assets/flight-brush.css?v=flight35">
+<link rel="stylesheet" href="assets/site.css?v=flight35">
 <script>
 (function (d) {
   // 够宽够高就整屏铺地图；否则地图在上、内容在下
   window.ZT_MODE = function () { var w = innerWidth, h = innerHeight; return w >= 900 && h >= 560 && w / h >= 1.15 ? 'wide' : 'stack'; };
   d.className = 'js';
   d.dataset.mode = window.ZT_MODE();
+  // Keep the wide layout's soon-hidden glass card out of the initial raster queue.
+  // The actual opening, controls and watchdog keep their owner.
+  // Parsing errors or a stalled script request must not leave content hidden.
+  if (d.dataset.mode === 'wide' && !/(?:[?&])openingPrepaint=0(?:&|$)/.test(location.search) &&
+      !matchMedia('(prefers-reduced-motion: reduce)').matches && !location.hash && !document.hidden) {
+    d.classList.add('opening-prepaint');
+    var prepaintFallback = setTimeout(function () {
+      d.classList.remove('opening-prepaint');
+    }, 4000);
+    document.addEventListener('DOMContentLoaded', function () {
+      clearTimeout(prepaintFallback);
+      d.classList.remove('opening-prepaint');
+    }, {once:true});
+  }
 })(document.documentElement);
 </script>
 </head>
@@ -197,18 +211,18 @@
 <script src="assets/core.js?v=dive3"></script>
 <script src="assets/land.js?v=flight7"></script>
 <script src="assets/coastlines.js?v=flight7"></script>
-<script src="assets/map.js?v=flight34"></script>
+<script src="assets/map.js?v=flight35"></script>
 <script src="assets/app.js?v=dive3"></script>
-<script src="assets/atmosphere/gpu-ready.js?v=flight34"></script>
-<script src="assets/atmosphere/gpu-timer.js?v=flight34"></script>
-<script src="assets/atmosphere/orbit.js?v=flight34"></script>
-<script src="assets/atmosphere/points.js?v=flight34"></script>
-<script src="assets/atmosphere/unfold.js?v=flight34"></script>
-<script src="assets/atmosphere/photos.js?v=flight34"></script>
-<script src="assets/atmosphere/beijing-weather.js?v=flight34"></script>
-<script src="assets/atmosphere/render.js?v=flight34"></script>
-<script src="assets/atmosphere/titles.js?v=flight34"></script>
-<script src="assets/atmosphere/perf-gate.js?v=flight34"></script>
-<script src="assets/opening.js?v=flight34"></script>
+<script src="assets/atmosphere/gpu-ready.js?v=flight35"></script>
+<script src="assets/atmosphere/gpu-timer.js?v=flight35"></script>
+<script src="assets/atmosphere/orbit.js?v=flight35"></script>
+<script src="assets/atmosphere/points.js?v=flight35"></script>
+<script src="assets/atmosphere/unfold.js?v=flight35"></script>
+<script src="assets/atmosphere/photos.js?v=flight35"></script>
+<script src="assets/atmosphere/beijing-weather.js?v=flight35"></script>
+<script src="assets/atmosphere/render.js?v=flight35"></script>
+<script src="assets/atmosphere/titles.js?v=flight35"></script>
+<script src="assets/atmosphere/perf-gate.js?v=flight35"></script>
+<script src="assets/opening.js?v=flight35"></script>
 </body>
 </html>
