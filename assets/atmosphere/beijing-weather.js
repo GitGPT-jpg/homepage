@@ -50,7 +50,10 @@
   async function currentWeather(city){
     const hit=cached(city);if(hit)return hit;
     if(!global.fetch)return null;
-    const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),2800);
+    // Texture preparation can occupy the cold-start main thread for several
+    // seconds. Keep the already non-blocking observation alive long enough to
+    // survive that first compilation burst instead of falling back forever.
+    const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),12000);
     try{
       const response=await global.fetch(url(city),{signal:controller.signal,credentials:'omit',referrerPolicy:'no-referrer'});
       if(!response.ok)return null;
@@ -130,16 +133,18 @@
     const state=document.createElement('span'),credit=document.createElement('a');
     credit.target='_blank';credit.rel='noopener noreferrer';meta.append(state,credit);root.append(meta);
     before.parentNode.insertBefore(root,before);
-    let weather=classify(cached(city),new Date(),city),locked=null,alive=true,used=false,mode='',frames=0,requests=0,lightFrames=0,canvasFrames=0,particleCount=0,layouts=[];
+    let weather=classify(cached(city),new Date(),city),locked=null,observationSettled=false,alive=true,used=false,mode='',frames=0,requests=0,lightFrames=0,canvasFrames=0,particleCount=0,layouts=[];
     const preferCanvas=!/(?:[?&])weatherBackend=dom(?:&|$)/.test(global.location?.search||'');
-    const fetchPromise=(observation||currentWeather(city)).then(c=>{if(alive&&c)weather=classify(c,new Date(),city);return c;});requests++;
+    const fetchPromise=(observation||currentWeather(city)).then(c=>{if(alive&&c)weather=classify(c,new Date(),city);return c;}).finally(()=>{observationSettled=true;});requests++;
     function beginFrame(){used=false;}
     const sizes=[317,257,401],counts=[13,10,7],speeds=[21,48,89];
     const ease=(a,b,t)=>{const u=clamp((t-a)/(b-a),0,1);return u*u*(3-2*u);};
     function draw(t,strength,photo,anchor,c,w,h,protectedRect=null,panorama=false){
       if(strength<=.002)return;
-      used=true;frames++;locked||=weather;
-      const p=locked;
+      used=true;frames++;
+      // A fast first draw must not freeze the seasonal fallback before the
+      // already-started current observation settles.
+      const p=observationSettled?(locked||=weather):weather;
       root.dataset.weather=p.kind;root.dataset.artistic=String(p.artistic);root.dataset.live=String(p.valid);root.dataset.day=String(p.day);
       root.style.opacity=String(clamp(strength,0,1));
       const compact=Boolean((preferCanvas||protectedRect)&&c&&w>0&&h>0),next=p.kind+'|'+compact+'|'+Boolean(protectedRect)+'|'+panorama;
