@@ -102,7 +102,7 @@ async function fullPlayback(root,name,options={}){
     sourceIdentity=readPlaybackSourceIdentity(root);
     saveLifecycle(null,null,'started');
     savePhotoSources(null,'started');
-    const sourcePolicy=sourceIdentity.head===FLIGHT_PHOTO_HEADS58.main99?'main99':sourceIdentity.head===FLIGHT_PHOTO_HEADS58.flight55?'flight55':'palace58';
+    const sourcePolicy=sourceIdentity.head===FLIGHT_PHOTO_HEADS58.main99?'main99':sourceIdentity.head===FLIGHT_PHOTO_HEADS58.flight55?'flight55':'corner63';
     sourceManifest=await readFlightPhotoManifest58(root,{head:sourceIdentity.head,policy:sourcePolicy,viewport:launchRequest.viewport});
     writeFileSync(resolve(out,name+'-photo-manifest.json'),JSON.stringify(sourceManifest,null,2));
     assert(sourceManifest.qualified,'Actual source preflight must qualify before a browser starts: '+sourceManifest.readErrors.join(', '));
@@ -210,7 +210,32 @@ async function seekChecks(root,viewport,dpr,name){
       assert(bright>5,'blank composited frame at '+t);
       if([5.5,10.7,19.5].includes(t))assert(actual.photo,'compositor photo plane not active');
       if(t===5.5){assert(actual.cinema,'new Santiago photo must be rendered');assert(actual.weatherCity?.includes('santiago'),'Santiago weather layer must be active');assert.equal(actual.weatherLive,'true');}
-      if(t===19.5){assert(actual.cinema&&actual.palace,'new licensed Palace original must be the active Beijing photo');assert.equal(actual.weather,'snow');assert.equal(actual.weatherLive,'true');}
+      if(t===19.5){
+        assert(actual.cinema&&actual.palace,'the Palace photograph must be active');
+        assert.equal(actual.weather,'snow');assert.equal(actual.weatherLive,'true');
+        const roof=await page.evaluate(async encoded=>{
+          const img=document.querySelector('.flight-photo-group[data-active="true"] img[src$="/beijing-palace-corner.webp"]');
+          if(!img)return null;
+          const rect=img.getBoundingClientRect(),screen=new Image();
+          screen.src='data:image/png;base64,'+encoded;await screen.decode();
+          const c=document.createElement('canvas');c.width=32;c.height=24;
+          const ctx=c.getContext('2d',{willReadFrequently:true});
+          // Compare the actual first screenshot with the same area of gold roof
+          // in the decoded native photograph. A visible title alone cannot pass.
+          const x=.504,y=.353,w=.055,h=.075;
+          ctx.drawImage(img,x*img.naturalWidth,y*img.naturalHeight,w*img.naturalWidth,h*img.naturalHeight,0,0,32,24);
+          const source=ctx.getImageData(0,0,32,24).data;
+          const sx=screen.naturalWidth/innerWidth,sy=screen.naturalHeight/innerHeight;
+          ctx.drawImage(screen,(rect.left+x*rect.width)*sx,(rect.top+y*rect.height)*sy,w*rect.width*sx,h*rect.height*sy,0,0,32,24);
+          const painted=ctx.getImageData(0,0,32,24).data;
+          let delta=0;for(let i=0;i<source.length;i++)if(i%4!==3)delta+=Math.abs(source[i]-painted[i]);
+          return {native:img.naturalWidth===4752&&img.naturalHeight===3168,
+            covers:rect.left<=1&&rect.top<=1&&rect.right>=innerWidth-1&&rect.bottom>=innerHeight-1,
+            meanRgbDelta:delta/(32*24*3)};
+        },shot.toString('base64'));
+        assert(roof?.native&&roof.covers,'the native corner tower must fill the displayed Beijing shot');
+        assert(roof.meanRgbDelta<28,'the first composed Beijing frame must visibly contain the roof: '+roof.meanRgbDelta);
+      }
       if(t===30.3)assert(actual.gpu>0,'direct GPU presentation not active');
       console.log(name,t,actual);
     }

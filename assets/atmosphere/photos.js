@@ -68,7 +68,11 @@
           if(i>=0){next.push(old.splice(i,1)[0]);continue;}
           const cached=g.resident.findIndex(q=>q.image===p.image&&q.mode===p.mode);
           if(cached>=0){next.push(g.resident.splice(cached,1)[0]);reused++;continue;}
-          const node=p.image.cloneNode(false);node.className='flight-photo-plane'+(p.mode==='mist'?' flight-photo-mist':'');
+          // The corner-tower photograph is shared across orientations. Reuse the
+          // decoded source for its first group so the first visible frame does
+          // not have to present a newly cloned, still-pending image.
+          const node=p.variant==='corner'&&!p.image.parentNode?p.image:p.image.cloneNode(false);
+          node.className='flight-photo-plane'+(p.mode==='mist'?' flight-photo-mist':'');
           // Background sources decode asynchronously, but a visible clone must
           // request atomic presentation with its caption and foreground effects.
           // Inheriting async can expose the empty scene before its photo arrives.

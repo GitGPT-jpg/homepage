@@ -124,9 +124,24 @@ async function rendererFixture({search='',width=1440,height=900,dpr=2,includeJou
     loseEarth(){orbitReady=false;},resolveAtlas(){return Promise.all(pendingAtlas.splice(0).map(settle=>settle()));}};
 }
 
-test('the default renderer selects the exact new originals and one consistent Palace origin at native DPR',async()=>{
+test('the default corner-tower shot fills the screen and keeps its roof visible while the camera moves',async()=>{
+  for(const [width,height] of [[1440,900],[390,844],[844,390]]){
+    const s=await rendererFixture({width,height});
+    try{
+      for(const [t,look] of [[17.8,-1],[19.5,0],[21.8,1]]){
+        s.renderer.render(t,look,look,false);
+        const p=s.photos.flatMap(group=>group.planes).filter(p=>p.variant==='corner').at(-1);
+        assert(p?.image.src.endsWith('/beijing-palace-corner.webp'));
+        assert(p.fullBleed&&p.x<=0&&p.y<=0&&p.x+p.width>=width-.01&&p.y+p.height>=height-.01);
+        assert(p.subject.top>=0&&p.subject.bottom<height);
+      }
+    }finally{s.renderer.dispose();}
+  }
+});
+
+test('the archive album selects the exact original photographs and one consistent Palace origin at native DPR',async()=>{
   for(const [width,height,dpr,original] of [[1440,900,2,originals[0]],[390,844,3,originals[1]],[844,390,3,originals[0]]]){
-    const s=await rendererFixture({width,height,dpr});
+    const s=await rendererFixture({width,height,dpr,search:'?palaceLayout=album'});
     try{
       assert.equal(s.renderer.duration,32.6);assert.equal(s.stage.width,Math.round(width*dpr));assert.equal(s.stage.height,Math.round(height*dpr));
       assert.equal(s.resizes.at(-1).ratio,dpr);
@@ -221,7 +236,7 @@ test('high-density phone landscape paints the opaque departure crop in the same 
 });
 
 test('failed Palace photography is recorded and uses Palace geography without requesting old landmark images',async()=>{
-  const s=await rendererFixture({failPalace:true});
+  const s=await rendererFixture({failPalace:true,search:'?palaceLayout=album'});
   try{
     assert.equal(s.renderer.canRender(19.5),true);
     s.renderer.render(19.5,0,0,false);

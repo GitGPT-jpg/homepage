@@ -103,6 +103,17 @@
     return {x,y,width,height,variant,fullBleed:false,panorama:true,palace:true,split:variant==='wide',
       subject:{left:x+l*width,top:y+t*height,right:x+r*width,bottom:y+b*height}};
   }
+  // The roof and its reflection share one optical axis in the moat photograph.
+  function cornerFrame(w,h,iw,ih,t,lookX,lookY){
+    const portrait=w<h;
+    const push=smooth(17.52,21.80,t);
+    const scale=Math.max(w/iw,h/ih)*((portrait?1.012:1.10)+.045*push);
+    const width=iw*scale,height=ih*scale;
+    const x=clamp(w*(portrait?.50:.58)-width*.528-clamp(lookX,-1,1)*w*.006,w-width,0);
+    const y=clamp(h*(portrait?.44:.45)-height*.435-clamp(lookY,-1,1)*h*.005,h-height,0);
+    return {x,y,width,height,variant:'corner',palace:true,fullBleed:true,
+      subject:{left:x+width*.408,top:y+height*.307,right:x+width*.651,bottom:y+height*.588}};
+  }
   palaceFrame.layout=palaceLayout;
   function palaceProgress(t){return .86*smooth(17.52,18.08,t)+.14*smooth(18.08,21.86,t);}
   function palaceMatte(variant){return variant==='axis'?[[0,'#e3e6e6'],[.45,'#d5d6d2'],[1,'#b9b8ad']]:[[0,'#c8d8e1'],[.34,'#ead8bc'],[.78,'#818970'],[1,'#53624e']];}
@@ -163,6 +174,8 @@
   function create(canvas, onImageReady) {
     const journey=global.ZTPalaceJourney;
     const palaceScene=!/(?:[?&])beijingScene=temple(?:&|$)/.test(global.location?.search||'');
+    const palaceAlbum=/(?:[?&])palaceLayout=album(?:&|$)/.test(global.location?.search||'');
+    if(canvas.parentElement?.dataset)canvas.parentElement.dataset.palaceLayout=palaceAlbum?'album':'cinema';
     if(palaceScene&&!journey)throw new Error('Forbidden City journey module is required for the default film');
     const destination=palaceScene?journey.palace:{lat:39.8837,lon:116.4066,zone:'Asia/Shanghai'};
     if(canvas.parentElement?.dataset)canvas.parentElement.dataset.beijingScene=palaceScene?'palace':'temple';
@@ -205,6 +218,10 @@
     if(palaceScene){
       cinemaSources.beijing={file:'hd/beijing-palace-wide.jpg',credit:'Photo by Picrazy2 · 2017 · CC BY-SA 4.0',source:'https://commons.wikimedia.org/wiki/File:Forbidden_City,_as_viewed_from_Jingshan.jpg',palace:true};
       cinemaSources['beijing-tall']={file:'hd/beijing-palace-axis.jpg',credit:'Photo by Another Believer · 2016 · CC BY-SA 4.0',source:'https://commons.wikimedia.org/wiki/File:Beijing_(November_2016)_-_110.jpg',palace:true};
+    }
+    if(palaceScene&&!palaceAlbum){
+      const corner={file:'hd/beijing-palace-corner.webp',credit:'Photo by Czzhermit · CC BY-SA 4.0',source:'https://commons.wikimedia.org/wiki/File:Corner_Tower_of_Forbidden_City.jpg',palace:true,corner:true};
+      cinemaSources.beijing=corner;cinemaSources['beijing-tall']=corner;
     }
     const regionBackend=/(?:[?&])regionBackend=crop(?:&|$)/.test(global.location?.search||'')?'crop':'dom';
     const templePanorama=!/(?:[?&])templePanorama=0(?:&|$)/.test(global.location?.search||'');
@@ -668,13 +685,14 @@
     function point(cam,uv) {return {x:cam.x+cam.iw*cam.s*uv[0],y:cam.y+cam.ih*cam.s*uv[1]};}
     function landmark(name,t,uv) {
       const plane=cinemaPlane(name,t);
-      if(plane){const q=name==='santiago'?uv:plane.mode==='temple-hero'?[.467,.305]:plane.palace?[.50,plane.variant==='axis'?.36:.45]:[.52,.39];return {x:plane.x+q[0]*plane.width,y:plane.y+q[1]*plane.height};}
+      if(plane){const q=name==='santiago'?uv:plane.mode==='temple-hero'?[.467,.305]:plane.variant==='corner'?[.528,.315]:plane.palace?[.50,plane.variant==='axis'?.36:.45]:[.52,.39];return {x:plane.x+q[0]*plane.width,y:plane.y+q[1]*plane.height};}
       return point(transform(name,t,name==='andes' ? .48 : .55),uv);
     }
     function cityLightAnchor(name,t){return name==='santiago'?landmark(name,t,cinemaFor(name)?[.523,.367]:[.606,.133]):landmark(name,t,sites[name].gold);}
     function cinemaPlane(name,t){
       const source=cinemaFor(name);if(!source)return null;
       const image=source.image,chile=name==='santiago';
+      if(source.corner)return {image,mode:'palace-panorama',...cornerFrame(w,h,image.naturalWidth,image.naturalHeight,t,px,py)};
       if(source.palace)return {image,mode:'palace-panorama',...palaceFrame(w,h,image.naturalWidth,image.naturalHeight,palaceProgress(t),px,py)};
       if(source.hero){const frame=templePanorama?templePanoramaFrame:templeFrame;const f=frame(w,h,image.naturalWidth,image.naturalHeight,templePanorama?templePanoramaProgress(t):smooth(17.52,21.65,t),px,py);return {image,mode:'temple-hero',...f};}
       const near=chile?smooth(3.3,7.55,t):smooth(17.52,21.65,t),out=chile?smooth(7.55,9.73,t):smooth(21.65,22.41,t);
@@ -831,7 +849,7 @@
       const im=imageFor(name+'.webp'),cinema=cinemaPlane(name,t);
       const direct=present&&c===ctx&&photo?.draw(photoPlanes(name,t,omitCrest),{key:name,z:2});
       if(direct)c.clearRect(0,0,w,h);
-      else if(cinema?.palace){
+      else if(cinema?.palace&&!cinema.fullBleed){
         canvasPhotoFrames++;const matte=c.createLinearGradient(0,0,0,h);
         for(const [at,color] of palaceMatte(cinema.variant))matte.addColorStop(at,color);
         c.fillStyle=matte;c.fillRect(0,0,w,h);c.drawImage(cinema.image,cinema.x,cinema.y,cinema.width,cinema.height);
@@ -1091,7 +1109,7 @@
         if(opening.dataset.beijingPanorama!==panorama)opening.dataset.beijingPanorama=panorama;
         const palace=String(Boolean(source?.palace));
         if(opening.dataset.beijingPalace!==palace)opening.dataset.beijingPalace=palace;
-        if(source?.palace){
+        if(source?.palace&&palaceAlbum){
           const f=palaceFrame(w,h,source.image.naturalWidth,source.image.naturalHeight,palaceProgress(t),px,py);
           if(typeof opening.style?.setProperty==='function'&&typeof opening.style.getPropertyValue==='function'){
             for(const [key,n] of [['--palace-photo-top',f.y],['--palace-photo-bottom',f.y+f.height]]){

@@ -82,3 +82,7 @@ python tools/make-coastlines.py --input /tmp/flight-ne/coastline.geojson
 
 ## 历史 Flight 24 全景资产（非当前默认）
 - [Hall of Prayer for Good Harvests.JPG](https://commons.wikimedia.org/wiki/File:Hall_of_Prayer_for_Good_Harvests.JPG), photographed 2011-02-02 by Zcm11, [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). 原始 8192×1856；中央取景 (1220,0,6260,1856)，WebP 5040×1856。裁切及编码后的影像仍为 CC BY-SA 3.0；原照片未声称是当前天气。`hd/beijing-panorama-cinema.webp` 与其来源、构建记录保留为历史资产；它们在历史天坛版本中的后继是上方 Daniel Case 完整摄影；当前默认故宫的两张原件见本文开头。
+
+## 故宫角楼日落
+
+默认北京镜头使用 Czzhermit 拍摄的 [Corner Tower of Forbidden City](https://commons.wikimedia.org/wiki/File:Corner_Tower_of_Forbidden_City.jpg)，采用 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)。本站以原始 4752 × 3168 分辨率转为 WebP，展示时按屏幕取景，照片衍生版本沿用同一许可。镜头中的夕照来自摄影原片，两地天气效果独立叠加。

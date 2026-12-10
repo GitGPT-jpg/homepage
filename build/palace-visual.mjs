@@ -279,7 +279,7 @@ export async function runPalaceVisual(root,output){
       page.on('pageerror',error=>errors.push(String(error)));
       await page.route('https://api.open-meteo.com/**',route=>{const url=new URL(route.request().url()),chile=url.searchParams.get('latitude')==='-33.417';weatherRequests.push(url.href);
         return route.fulfill({contentType:'application/json',body:JSON.stringify({current:chile?{temperature_2m:28,weather_code:0,snowfall:0,cloud_cover:12,wind_speed_10m:11,wind_direction_10m:220,is_day:1,time:'2026-12-08T15:00'}:{temperature_2m:-3,weather_code:73,snowfall:.2,cloud_cover:90,wind_speed_10m:12,wind_direction_10m:290,is_day:0,time:'2026-12-08T19:00'}})});});
-      await page.goto(site.url+'/?flightProfile=1',{waitUntil:'domcontentloaded'});
+      await page.goto(site.url+'/?flightProfile=1&palaceLayout=album',{waitUntil:'domcontentloaded'});
       await page.waitForFunction(()=>Number(document.querySelector('#flight-time')?.value)>.15,{},{timeout:18000});
       await page.locator('#flight-pause').click();
       for(const state of policy.states){
