@@ -630,11 +630,11 @@ void main(){
       }
       return true;
     }
-    async function prewarmStationary(width,height){
+    async function prewarmStationary(width,height,origin={lat:39.8837,lon:116.4066}){
       if(!ready||lost||!alive||!cacheFbo){preflightGpu={status:'unavailable',ms:0};return preflightGpu;}
       try{
         const radius=Math.min(width,height)*.432;
-        const ok=draw(null,width,height,width*.5,height*.49,radius,39.8837,116.4066,0,true,true,true);
+        const ok=draw(null,width,height,width*.5,height*.49,radius,origin.lat,origin.lon,0,true,true,true);
         preflightGpu=ok?(await global.ZTFlightGpuReady?.wait(gl,450,()=>alive&&!lost))||{status:'submitted',ms:0}:{status:'unavailable',ms:0};
       }catch(_){preflightGpu={status:'failed',ms:0};cacheKey='';}
       return preflightGpu;

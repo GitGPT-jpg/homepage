@@ -1,7 +1,7 @@
 name: Cinematic flight regression
 on:
   push:
-    branches: [cinematic-performance, cinematic-gpu, cinematic-flight13, cinematic-flight14, visual-beijing-panorama48, cinematic-reconcile53, cinematic-batch55]
+    branches: [cinematic-performance, cinematic-gpu, cinematic-flight13, cinematic-flight14, visual-beijing-panorama48, cinematic-reconcile53, cinematic-batch55, cinematic-palace58, cinematic-playback60]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -10,7 +10,7 @@ permissions:
 jobs:
   flight:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
         with:
@@ -23,17 +23,38 @@ jobs:
           path: baseline
       - uses: actions/checkout@v4
         with:
-          ref: a03573a985d4c7b0e95070584db0e2f0eebfb5e8
+          ref: f6036800d7db87f649fc7bcedfebfe82d4d1dbac
           persist-credentials: false
           path: previous
       - uses: actions/setup-node@v4
         with:
           node-version: '22.23.5'
+      - name: Install pinned deterministic image-test runtime
+        working-directory: candidate
+        run: python3 -m pip install --break-system-packages 'Pillow==11.3.0'
+      - name: Record exact clean comparison checkouts
+        working-directory: candidate
+        run: |
+          mkdir -p flight-artifacts
+          python3 - <<'PYCODE'
+          import json, os, subprocess
+          from pathlib import Path
+          rows=[]
+          for name,path,expected in [('candidate','.',os.environ['GITHUB_SHA']),('baseline','../baseline','99be7266d6e8b814b43f40b27afd53c8a4e8e985'),('previous','../previous','f6036800d7db87f649fc7bcedfebfe82d4d1dbac')]:
+              run=lambda args:subprocess.check_output(['git','-C',path]+args,text=True).strip()
+              head=run(['rev-parse','HEAD']); assert head==expected
+              dirty=run(['status','--porcelain=v1','--untracked-files=no']); assert not dirty
+              subprocess.run(['git','-C',path,'diff','--exit-code','HEAD','--'],check=True)
+              rows.append({'name':name,'head':head,'tree':run(['rev-parse','HEAD^{tree}']),'trackedClean':True})
+          Path('flight-artifacts/checkout-identities.json').write_text(json.dumps(rows,indent=2)+'\n')
+          PYCODE
       - name: Syntax and deterministic regression checks
         working-directory: candidate
         run: |
+          python3 build/prepare-palace-photos.py
           node --check assets/opening.js
           node --check assets/atmosphere/orbit.js
+          node --check assets/atmosphere/journey-path.js
           node --check assets/atmosphere/render.js
           node --check assets/atmosphere/beijing-weather.js
           node --check assets/atmosphere/unfold.js
@@ -55,9 +76,9 @@ jobs:
       - name: Verify or prepare licensed Beijing photos
         working-directory: candidate
         run: |
-          python3 -m pip install --break-system-packages 'Pillow==11.3.0'
           python3 build/prepare-beijing-photos.py
           python3 build/prepare-santiago-photo.py
+          python3 build/prepare-palace-photos.py
           python3 -c "from PIL import Image; import hashlib; p='assets/atmosphere/hd/beijing-hero-cinema.webp'; assert Image.open(p).size==(5887,3790); assert hashlib.sha256(open(p,'rb').read()).hexdigest()=='fbace0084f093a70f1ddffba9a9e510c2bc0c4697a2f9205942d8513e2fbeb1f'"
       - name: Freeze actual candidate writer55 against original66 CSSOM cases
         working-directory: candidate
@@ -100,9 +121,28 @@ jobs:
       - name: Compare real playback and capture scenes
         working-directory: candidate
         run: node build/flight-e2e.mjs ../baseline ../previous
+      - name: Unique full film at native desktop DPR
+        working-directory: candidate
+        env:
+          FLIGHT_FULL_ONLY: '1'
+          FLIGHT_VIEWPORT: '1440x900'
+          FLIGHT_DPR: '2'
+          FLIGHT_ARTIFACT_DIR: flight-native-desktop
+        run: node build/flight-e2e.mjs
+      - name: Unique full film at native phone DPR
+        working-directory: candidate
+        env:
+          FLIGHT_FULL_ONLY: '1'
+          FLIGHT_VIEWPORT: '390x844'
+          FLIGHT_DPR: '3'
+          FLIGHT_ARTIFACT_DIR: flight-native-mobile
+        run: node build/flight-e2e.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: cinematic-flight-evidence
-          path: candidate/flight-artifacts
+          path: |
+            candidate/flight-artifacts
+            candidate/flight-native-desktop
+            candidate/flight-native-mobile
           if-no-files-found: ignore

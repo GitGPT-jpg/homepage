@@ -29,7 +29,7 @@ async function setup({search='',width=390,height=844,dpr=3,direct=true,initialSc
   }
   const orbit={load:async()=>true,isReady:()=>true,canPresent:()=>true,draw:()=>true,resize(){},seal(){},dispose(){}};
   const photo={beginFrame(){},endFrame(){},warm(){return true;},resize(){},dispose(){},draw(planes,options){photos.push({planes:planes.map(p=>({...p,image:imageState(p.image)})),options:{...options}});return direct;}};
-  const window={location:{search},ZTOrbitHD:{create:()=>orbit},ZTPhotos:{create:()=>photo},ZTUnfold:{create:()=>({prepare(){},invalidate(){},dispose(){},draw(){},canPresent:()=>true})},
+  const window={location:{search:search+(search?'&':'?')+'beijingScene=temple'},ZTOrbitHD:{create:()=>orbit},ZTPhotos:{create:()=>photo},ZTUnfold:{create:()=>({prepare(){},invalidate(){},dispose(){},draw(){},canPresent:()=>true})},
     ZTBeijingWeather:{create:(_canvas,city='beijing')=>({beginFrame(){},endFrame(){},dispose(){},draw(t,strength,source,anchor,_ctx,w,h,subject,panorama){weather.push({city,t,strength,source:source?{...source,image:imageState(source.image)}:null,anchor,w,h,subject,panorama});}})}};
   runInNewContext(source,{window,Image,document:{createElement(){createdCanvases++;return canvas();}},navigator:{deviceMemory:8},fetch:async()=>({ok:false}),queueMicrotask,setTimeout,clearTimeout});
   const renderer=window.ZTAtmosphere.create(stage,()=>{});

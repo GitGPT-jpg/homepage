@@ -1,12 +1,15 @@
 // Beijing's current model weather, plus explicitly labelled seasonal art.
 (function(global){
   'use strict';
+  const palaceScene=!/(?:[?&])beijingScene=temple(?:&|$)/.test(global.location?.search||'');
+  if(palaceScene&&!global.ZTPalaceJourney)throw new Error('Forbidden City coordinates must load before its weather model');
   const cities={
-    beijing:{name:'北京',lat:39.8837,lon:116.4066,zone:'Asia/Shanghai'},
+    beijing:palaceScene?{name:'北京',...global.ZTPalaceJourney.palace}:{name:'北京',lat:39.8837,lon:116.4066,zone:'Asia/Shanghai'},
     santiago:{name:'圣地亚哥',lat:-33.417,lon:-70.607,zone:'America/Santiago'}
   };
   const ttl=15*60*1000;
-  const key=city=>'zt-'+city+'-weather-v2';
+  // A cached observation for the old temple coordinate is not a palace report.
+  const key=city=>'zt-'+city+'-weather-'+(city==='beijing'&&palaceScene?'palace-v1':'v2');
   function url(city){
     const p=cities[city];
     return 'https://api.open-meteo.com/v1/forecast?latitude='+p.lat+'&longitude='+p.lon+'&current=temperature_2m,weather_code,snowfall,cloud_cover,wind_speed_10m,wind_direction_10m,is_day&timezone='+encodeURIComponent(p.zone);
@@ -115,7 +118,7 @@
     const svg='<svg xmlns="http://www.w3.org/2000/svg" width="'+size+'" height="'+size+'" viewBox="0 0 '+size+' '+size+'"><defs><radialGradient id="flake"><stop stop-color="#f7fcff"/><stop offset=".5" stop-color="#eff8ff" stop-opacity=".8"/><stop offset="1" stop-color="#eff8ff" stop-opacity="0"/></radialGradient></defs>'+shapes.join('')+'</svg>';
     return 'url("data:image/svg+xml,'+encodeURIComponent(svg)+'")';
   }
-  function create(before,city='beijing'){
+  function create(before,city='beijing',observation){
     if(!before?.parentNode)return null;
     const root=document.createElement('div');root.className='flight-city-weather flight-'+city+'-weather';root.hidden=true;
     const light=document.createElement('div');light.className='flight-city-light';light.setAttribute('aria-hidden','true');
@@ -129,7 +132,7 @@
     before.parentNode.insertBefore(root,before);
     let weather=classify(cached(city),new Date(),city),locked=null,alive=true,used=false,mode='',frames=0,requests=0,lightFrames=0,canvasFrames=0,particleCount=0,layouts=[];
     const preferCanvas=!/(?:[?&])weatherBackend=dom(?:&|$)/.test(global.location?.search||'');
-    const fetchPromise=currentWeather(city).then(c=>{if(alive&&c)weather=classify(c,new Date(),city);return c;});requests++;
+    const fetchPromise=(observation||currentWeather(city)).then(c=>{if(alive&&c)weather=classify(c,new Date(),city);return c;});requests++;
     function beginFrame(){used=false;}
     const sizes=[317,257,401],counts=[13,10,7],speeds=[21,48,89];
     const ease=(a,b,t)=>{const u=clamp((t-a)/(b-a),0,1);return u*u*(3-2*u);};
@@ -204,5 +207,5 @@
     function endFrame(){if(root.hidden===used)root.hidden=!used;}
     return {beginFrame,draw,endFrame,ready:fetchPromise,diagnostics:()=>({frames,requests,lightFrames,canvasFrames,particleCount,weather:locked||weather}),dispose(){alive=false;root.remove();}};
   }
-  global.ZTBeijingWeather={create,classify,winter,summer,particleLayout};
+  global.ZTBeijingWeather={create,currentWeather,classify,winter,summer,particleLayout};
 })(window);

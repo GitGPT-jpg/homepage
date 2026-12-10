@@ -1,0 +1,69 @@
+name: Palace original photography and native-DPR visual acceptance
+on:
+  push:
+    branches: [cinematic-palace58, cinematic-playback60]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  palace:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.23.5'
+      - name: Install pinned visual runtime
+        run: |
+          npm install --no-save --package-lock=false playwright@1.55.0
+          npx playwright install --with-deps chromium
+          python3 -m pip install --break-system-packages 'Pillow==11.3.0'
+      - name: Record clean candidate identity before visual reads
+        run: |
+          mkdir -p palace-artifacts
+          python3 - <<'PYCODE'
+          import json, os, subprocess
+          from pathlib import Path
+          run=lambda args:subprocess.check_output(['git']+args,text=True).strip()
+          head=run(['rev-parse','HEAD']); assert head==os.environ['GITHUB_SHA']
+          dirty=run(['status','--porcelain=v1','--untracked-files=no']); assert not dirty
+          subprocess.run(['git','diff','--exit-code','HEAD','--'],check=True)
+          Path('palace-artifacts/checkout-identity.json').write_text(json.dumps({'head':head,'tree':run(['rev-parse','HEAD^{tree}']),'trackedClean':True},indent=2)+'\n')
+          PYCODE
+      - name: Verify exact original photographs
+        run: |
+          python3 build/prepare-palace-photos.py
+          python3 build/prepare-beijing-photos.py
+          python3 build/prepare-santiago-photo.py
+      - name: First unique Palace desktop and mobile native-DPR visual batch
+        run: node build/palace-visual.mjs . palace-artifacts
+      - name: Preserve explicit historic Temple panorama at original native DPR
+        env:
+          FLIGHT_TEMPLE_VISUAL: '1'
+          FLIGHT_ARTIFACT_DIR: temple-panorama-artifacts
+        run: node build/flight-e2e.mjs
+      - name: Preserve explicit historic Temple hero composition
+        env:
+          FLIGHT_TEMPLE_VISUAL: '1'
+          FLIGHT_TEMPLE_LEGACY: '1'
+          FLIGHT_ARTIFACT_DIR: temple-legacy-artifacts
+        run: node build/flight-e2e.mjs
+      - name: Preserve historic Temple scroll opt-in and its original pixel gates
+        env:
+          FLIGHT_TEMPLE_VISUAL: '1'
+          FLIGHT_TEMPLE_SCROLL: '1'
+          FLIGHT_ARTIFACT_DIR: temple-scroll-artifacts
+        run: node build/flight-e2e.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: palace-and-historic-temple-native-visual
+          path: |
+            palace-artifacts
+            temple-panorama-artifacts
+            temple-legacy-artifacts
+            temple-scroll-artifacts
+          if-no-files-found: ignore

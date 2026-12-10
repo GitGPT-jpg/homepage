@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
-const window={};
+const window={location:{search:'?beijingScene=temple'}};
 runInNewContext(readFileSync(new URL('../assets/atmosphere/beijing-weather.js',import.meta.url),'utf8'),{window,Intl,Date});
 const {classify,winter}=window.ZTBeijingWeather;
 const cold=new Date('2026-12-08T12:00:00Z'),hot=new Date('2026-07-08T12:00:00Z');

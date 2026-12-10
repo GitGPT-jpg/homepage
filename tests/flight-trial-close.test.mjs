@@ -1,7 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {EventEmitter} from 'node:events';
-import {closeFlightTrial} from '../build/flight-trial-close.mjs';
+import {closeFlightTrial,hasClosedFlightResources} from '../build/flight-trial-close.mjs';
+
+test('another trial requires both actual owned-resource close confirmations',()=>{
+  assert.equal(hasClosedFlightResources({passed:false,closure:{browser:{closed:true},server:{closed:true}}}),true);
+  for(const record of [null,{}, {passed:true}, {closure:{browser:{closed:'true'},server:{closed:true}}},
+    {closure:{browser:{closed:true},server:{closed:false}}}, {closure:{browser:{closed:false},server:{closed:true}}}]){
+    assert.equal(hasClosedFlightResources(record),false);
+  }
+});
 
 function fixture(){
   const events=[],pageErrors=[],page=new EventEmitter();let saved;

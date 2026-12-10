@@ -25,7 +25,7 @@ function setup() {
   const fakeCanvas=()=>({width:1,height:1,getContext:()=>context});
   const orbit={load:async()=>true,isReady:()=>gpuReady,draw:()=>gpuReady,resize(){},seal(){},dispose(){}};
   const finale={prepare(){},invalidate(){},dispose(){},draw(ctx,t,w,h,o,image){drawn.push(image?.file);}};
-  const window={ZTOrbitHD:{create:()=>orbit},ZTUnfold:{create:()=>finale}};
+  const window={location:{search:'?beijingScene=temple'},ZTOrbitHD:{create:()=>orbit},ZTUnfold:{create:()=>finale}};
   runInNewContext(source,{window,Image,document:{createElement:fakeCanvas},navigator:{deviceMemory:8},queueMicrotask,setTimeout,clearTimeout,
     fetch:async url=>({ok:true,json:async()=>url.includes('/hd/planes.json')?high:standard})});
   const canvas=fakeCanvas(),renderer=window.ZTAtmosphere.create(canvas,()=>{});

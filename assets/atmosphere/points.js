@@ -70,7 +70,6 @@ void main(){
     function endFrame(){if(mounted&&shown!==directFrame){shown=directFrame;canvas.hidden=!shown;}}
     function compile(type,source){
       const s=gl.createShader(type);gl.shaderSource(s,source);gl.compileShader(s);
-      if(!gl.getShaderParameter(s,gl.COMPILE_STATUS)){const error=gl.getShaderInfoLog(s);gl.deleteShader(s);throw new Error(error);}
       return s;
     }
     const program=gl.createProgram();

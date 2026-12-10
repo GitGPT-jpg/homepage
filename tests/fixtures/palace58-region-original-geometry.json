@@ -1,0 +1,227 @@
+{
+  "version": "original-eox-baker-palace58-numeric-fixture-v1",
+  "source": {
+    "path": "tools/bake-region-hd.py",
+    "sha256": "9282f01127739f4fdec19e4019a228f86052fc76e482a6f9d969d04f5e0f40a2",
+    "bytes": 6600
+  },
+  "centreLatLon": [
+    39.915888888889,
+    116.39066666667
+  ],
+  "operation": "Only original stat_for/sample_grid; urlopen and Image.new replaced with raising sentinels, no HTTP, Image allocation, decoding, transform or output bake",
+  "rows": [
+    {
+      "spanKm": 17,
+      "width": 1700,
+      "height": 1700,
+      "zoom": 14,
+      "nativeBounds": [
+        3452036,
+        1587989,
+        3454368,
+        1590319
+      ],
+      "gridPointsPerAxis": 55,
+      "meshQuads": 2916,
+      "requests": 4,
+      "firstBlock": [
+        3452036,
+        1587989,
+        1280,
+        1280
+      ],
+      "lastBlock": [
+        3453316,
+        1589269,
+        1052,
+        1050
+      ],
+      "diagonalSamples": {
+        "xyOutputEdges": [
+          [
+            0,
+            0
+          ],
+          [
+            850.0,
+            850.0
+          ],
+          [
+            1700,
+            1700
+          ]
+        ],
+        "nativeX": [
+          3452039.063874695,
+          3453201.5521185575,
+          3454361.4481909415
+        ],
+        "nativeY": [
+          1587993.3533677082,
+          1589154.5429052166,
+          1590315.7324482608
+        ]
+      }
+    },
+    {
+      "spanKm": 88,
+      "width": 4096,
+      "height": 4096,
+      "zoom": 13,
+      "nativeBounds": [
+        1723574,
+        791560,
+        1729627,
+        797586
+      ],
+      "gridPointsPerAxis": 129,
+      "meshQuads": 16384,
+      "requests": 25,
+      "firstBlock": [
+        1723574,
+        791560,
+        1280,
+        1280
+      ],
+      "lastBlock": [
+        1728694,
+        796680,
+        933,
+        906
+      ],
+      "diagonalSamples": {
+        "xyOutputEdges": [
+          [
+            0,
+            0
+          ],
+          [
+            2048.0,
+            2048.0
+          ],
+          [
+            4096,
+            4096
+          ]
+        ],
+        "nativeX": [
+          1723577.8154819268,
+          1726600.7760592788,
+          1729589.005325863
+        ],
+        "nativeY": [
+          791571.8590951122,
+          794577.2714526083,
+          797582.6857979265
+        ]
+      }
+    },
+    {
+      "spanKm": 460,
+      "width": 4096,
+      "height": 4096,
+      "zoom": 11,
+      "nativeBounds": [
+        427595,
+        194651,
+        435706,
+        202575
+      ],
+      "gridPointsPerAxis": 129,
+      "meshQuads": 16384,
+      "requests": 49,
+      "firstBlock": [
+        427595,
+        194651,
+        1280,
+        1280
+      ],
+      "lastBlock": [
+        435275,
+        202331,
+        431,
+        244
+      ],
+      "diagonalSamples": {
+        "xyOutputEdges": [
+          [
+            0,
+            0
+          ],
+          [
+            2048.0,
+            2048.0
+          ],
+          [
+            4096,
+            4096
+          ]
+        ],
+        "nativeX": [
+          427598.0601579063,
+          431650.1940148197,
+          435464.7773464605
+        ],
+        "nativeY": [
+          194717.64098522207,
+          198644.31786315207,
+          202571.36671114014
+        ]
+      }
+    },
+    {
+      "spanKm": 2400,
+      "width": 4096,
+      "height": 4096,
+      "zoom": 8,
+      "nativeBounds": [
+        50869,
+        22002,
+        57043,
+        27397
+      ],
+      "gridPointsPerAxis": 129,
+      "meshQuads": 16384,
+      "requests": 25,
+      "firstBlock": [
+        50869,
+        22002,
+        1280,
+        1280
+      ],
+      "lastBlock": [
+        55989,
+        27122,
+        1054,
+        275
+      ],
+      "diagonalSamples": {
+        "xyOutputEdges": [
+          [
+            0,
+            0
+          ],
+          [
+            2048.0,
+            2048.0
+          ],
+          [
+            4096,
+            4096
+          ]
+        ],
+        "nativeX": [
+          50872.5590694321,
+          53956.27425185246,
+          56204.83737125183
+        ],
+        "nativeY": [
+          22304.01511581203,
+          24830.53973289401,
+          27393.896555710457
+        ]
+      }
+    }
+  ]
+}

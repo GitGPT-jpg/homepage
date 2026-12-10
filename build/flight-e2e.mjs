@@ -7,9 +7,14 @@ import { resolve, extname, sep } from 'node:path';
 import assert from 'node:assert/strict';
 import {readAndesTransition,compareTransitionPixels,assertAndesTransition} from './transition-visual.mjs';
 import {readNativeLayer,readCanonicalPointIdentity,canonicalSourceIssues,canonicalPointIssues,nativeRenderingIssues} from './native-rendering-contract.mjs';
-import {closeFlightTrial} from './flight-trial-close.mjs';
+import {closeFlightTrial,hasClosedFlightResources} from './flight-trial-close.mjs';
 import {terminalNativeIssues} from './terminal-native-contract.mjs';
 import {templeVisualSelection,readTempleScrollVisual,templeScrollVisualIssues} from './temple-scroll-visual.mjs';
+import {FLIGHT_LIFECYCLE_POLICY,assessFlightLifecycle,recordedRendererIdentity} from './flight-lifecycle-contract.mjs';
+import {createFlightAttemptLedger} from './flight-attempt-ledger.mjs';
+import {readPlaybackSourceIdentity} from './flight-playback-source.mjs';
+import {buildFlightSourceInit58} from './flight-source-observer58.mjs';
+import {FLIGHT_PHOTO_HEADS58,readFlightPhotoManifest58,revalidateFlightPhotoManifest58,assessFlightPhotoSources58} from './flight-source-evidence58.mjs';
 
 const out=resolve(process.env.FLIGHT_ARTIFACT_DIR||'flight-artifacts');
 mkdirSync(out,{recursive:true});
@@ -44,16 +49,7 @@ async function browser(){
   const channel=process.env.FLIGHT_CHANNEL;
   return chromium.launch({headless:process.env.FLIGHT_HEADLESS!=='0',...(channel?{channel}:{}),args:native?['--no-sandbox']:['--no-sandbox','--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader']});
 }
-async function fullPlayback(root,name,options={}){
-  const site=await serve(root),errors=[];
-  let b,page,summary,primaryError=null;
-  try{
-    b=await browser();
-    const context=await b.newContext({viewport:{width:testWidth,height:testHeight},deviceScaleFactor:testDpr});
-    page=await context.newPage();
-  await page.route('https://api.open-meteo.com/**',r=>{const chile=new URL(r.request().url()).searchParams.get('latitude')==='-33.417';return r.fulfill({contentType:'application/json',body:JSON.stringify({current:chile?{temperature_2m:28,weather_code:0,snowfall:0,cloud_cover:12,wind_speed_10m:11,wind_direction_10m:220,is_day:1,time:'2026-12-08T15:00'}:{temperature_2m:-3,weather_code:73,snowfall:.2,cloud_cover:90,wind_speed_10m:12,wind_direction_10m:290,is_day:0,time:'2026-12-08T19:00'}})})});
-  page.on('pageerror',e=>errors.push(String(e)));
-  await page.addInitScript(()=>{
+const installOriginalFullPlaybackProbe=()=>{
     const samples=[],waits=[],longTasks=[];
     let previous=0,lastT=0,waitStart=0,started=0,seen=false,ended=false;
     if(window.PerformanceObserver?.supportedEntryTypes?.includes('longtask')){
@@ -76,12 +72,55 @@ async function fullPlayback(root,name,options={}){
       requestAnimationFrame(frame);
     }
     requestAnimationFrame(frame);
-  });
+  };
+const fullTrialRecords=new Map();
+async function fullPlayback(root,name,options={}){
+  const site=await serve(root),errors=[];
+  let b,page,summary,primaryError=null,lifecycleEvidence=null,lifecyclePartial=null,browserVersion=null,sourceIdentity=null;
+  let sourceManifest=null,rawPhotoSources=null,sourcePhase=null;
+  const launchRequest={nativeRequested:native,headless:process.env.FLIGHT_HEADLESS!=='0',channel:process.env.FLIGHT_CHANNEL||null,
+    args:native?['--no-sandbox']:['--no-sandbox','--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader'],
+    viewport:{width:testWidth,height:testHeight,dpr:testDpr},targetFps:target};
+  function saveLifecycle(raw,profile,phase){
+    const stem=name+'-lifecycle'+(phase==='ended'?'':'-'+phase);
+    // Save actual/partial raw values first. No host timestamp can replace an
+    // absent page endpoint, even when browser/server closure later succeeds.
+    writeFileSync(resolve(out,stem+'.json'),JSON.stringify({version:'flight-lifecycle57-artifact-v1',name,phase,
+      lifecycle:raw??null,profile:profile??null,sourceIdentity,launchRequest:{...launchRequest,browserVersion},unavailable:raw==null},null,2));
+    const assessment=assessFlightLifecycle(raw,profile,{name,sourceIdentity}),identity=recordedRendererIdentity(profile,{...launchRequest,browserVersion});
+    const evidence={phase,rawArtifact:stem+'.json',assessmentArtifact:stem+'-contract.json',assessment,sourceIdentity,rendererIdentity:identity};
+    writeFileSync(resolve(out,evidence.assessmentArtifact),JSON.stringify(evidence,null,2));
+    if(lifecycleEvidence?.phase!=='ended')lifecycleEvidence=evidence;else lifecyclePartial=evidence;
+    return evidence;
+  }
+  function savePhotoSources(raw,phase){
+    writeFileSync(resolve(out,name+'-photo-sources-'+phase+'.json'),JSON.stringify({name,phase,raw:raw??null,
+      sourceManifestArtifact:name+'-photo-manifest.json',unavailable:raw==null},null,2));
+    if(sourcePhase!=='ended'||phase==='ended'){rawPhotoSources=raw??null;sourcePhase=phase;}
+  }
+  try{
+    sourceIdentity=readPlaybackSourceIdentity(root);
+    saveLifecycle(null,null,'started');
+    savePhotoSources(null,'started');
+    const sourcePolicy=sourceIdentity.head===FLIGHT_PHOTO_HEADS58.main99?'main99':sourceIdentity.head===FLIGHT_PHOTO_HEADS58.flight55?'flight55':'palace58';
+    sourceManifest=await readFlightPhotoManifest58(root,{head:sourceIdentity.head,policy:sourcePolicy,viewport:launchRequest.viewport});
+    writeFileSync(resolve(out,name+'-photo-manifest.json'),JSON.stringify(sourceManifest,null,2));
+    assert(sourceManifest.qualified,'Actual source preflight must qualify before a browser starts: '+sourceManifest.readErrors.join(', '));
+    const sourceInit=buildFlightSourceInit58(installOriginalFullPlaybackProbe);
+    writeFileSync(resolve(out,name+'-source-init.json'),JSON.stringify(sourceInit,null,2));
+    b=await browser();browserVersion=b.version();
+    const context=await b.newContext({viewport:{width:testWidth,height:testHeight},deviceScaleFactor:testDpr});
+    page=await context.newPage();
+  await page.route('https://api.open-meteo.com/**',r=>{const chile=new URL(r.request().url()).searchParams.get('latitude')==='-33.417';return r.fulfill({contentType:'application/json',body:JSON.stringify({current:chile?{temperature_2m:28,weather_code:0,snowfall:0,cloud_cover:12,wind_speed_10m:11,wind_direction_10m:220,is_day:1,time:'2026-12-08T15:00'}:{temperature_2m:-3,weather_code:73,snowfall:.2,cloud_cover:90,wind_speed_10m:12,wind_direction_10m:290,is_day:0,time:'2026-12-08T19:00'}})})});
+  page.on('pageerror',e=>errors.push(String(e)));
+  await page.addInitScript({content:sourceInit.content});
     await page.goto(site.url+'/?flightProfile=1&targetFps='+target+(options.regionBackend?'&regionBackend='+options.regionBackend:''),{waitUntil:'domcontentloaded'});
     await page.waitForFunction(()=>window.__flightProbe?.ended,{},{timeout:180000});
-    const report=await page.evaluate(()=>({samples:window.__flightProbe.samples,waits:window.__flightProbe.waits,longTasks:window.__flightProbe.longTasks,lastT:window.__flightProbe.lastT,seen:window.__flightProbe.seen,internal:window.ZTFlightProfile||null}));
+    const report=await page.evaluate(()=>({samples:window.__flightProbe.samples,waits:window.__flightProbe.waits,longTasks:window.__flightProbe.longTasks,lastT:window.__flightProbe.lastT,seen:window.__flightProbe.seen,internal:window.ZTFlightProfile||null,lifecycle:window.__flightLifecycle57?.snapshot?.()??null,photoSources:window.__flightPhotoSources58?.snapshot?.()??null}));
+    saveLifecycle(report.lifecycle,report.internal,'ended');
+    savePhotoSources(report.photoSources,'ended');
     const bands=[[0,4.55,'arrival'],[4.55,7.55,'santiago'],[7.55,9.73,'glass'],[9.73,12.02,'andes'],[12.02,18.08,'travel'],[18.08,21.86,'beijing'],[21.86,25.4,'departure'],[25.4,33,'unfold']];
-    summary={name,viewport:testWidth+'x'+testHeight+' DPR'+testDpr,renderer:native?'native GPU requested; inspect actual renderer':'headless Chromium / SwiftShader (not physical GPU)',completed:report.lastT>=32.4,lastT:report.lastT,frameMs:stats(report.samples.map(s=>s.ms)),scenes:Object.fromEntries(bands.map(([a,z,n])=>[n,stats(report.samples.filter(s=>s.t>=a&&s.t<z).map(s=>s.ms))])),waits:report.waits,longTasks:report.longTasks,internal:report.internal,errors};
+    summary={name,viewport:testWidth+'x'+testHeight+' DPR'+testDpr,renderer:native?'native GPU requested; inspect actual renderer':'headless Chromium / SwiftShader (not physical GPU)',completed:report.lastT>=32.4,lastT:report.lastT,frameMs:stats(report.samples.map(s=>s.ms)),scenes:Object.fromEntries(bands.map(([a,z,n])=>[n,stats(report.samples.filter(s=>s.t>=a&&s.t<z).map(s=>s.ms))])),waits:report.waits,longTasks:report.longTasks,internal:report.internal,errors,lifecycle:lifecycleEvidence.assessment,lifecycleArtifacts:lifecycleEvidence,rendererIdentity:lifecycleEvidence.rendererIdentity};
     // Evidence only: the performance probes have ended before hashing the live source.
     summary.pointSource=await page.evaluate(readCanonicalPointIdentity);
     writeFileSync(resolve(out,name+'.json'),JSON.stringify(summary,null,2));
@@ -89,12 +128,34 @@ async function fullPlayback(root,name,options={}){
     assert(summary.completed&&report.internal?.completed,name+' must play through the finale in both probes, not time out or skip');
     assert.equal(errors.length,0,errors.join('\n'));
     assert(summary.frameMs.count>100,'must observe real playback frames');
+    assert(summary.lifecycle.qualified,name+' must complete original release/dispose/remove within the original 5s page-clock stop gate: '+summary.lifecycle.issues.join(', '));
     return summary;
-  }catch(error){primaryError=error;await captureFailure(page,name,errors,error);throw error;}
-  finally{await closeFlightTrial({browser:b,site,pageErrors:errors,primaryError,persist:final=>{
-    if(summary){summary.errors=final.pageErrors;summary.trialClosure=final;}
-    writeFileSync(resolve(out,name+'-final.json'),JSON.stringify({...summary,name,errors:final.pageErrors,trialClosure:final},null,2));
-  }});}
+  }catch(error){
+    primaryError=error;
+    // Reuse the existing failure-state evaluate; no additional page wait or
+    // probe is introduced on a failed/hung page.
+    await captureFailure(page,name,errors,error,state=>{saveLifecycle(state.lifecycle,state.lifecycleProfile,'failure');savePhotoSources(state.photoSources,'failure');});
+    throw error;
+  }finally{
+    if(lifecycleEvidence===null||lifecycleEvidence.phase==='started')try{saveLifecycle(null,null,'unavailable');}catch(error){console.error('Lifecycle partial evidence unavailable:',String(error));}
+    await closeFlightTrial({browser:b,site,pageErrors:errors,primaryError,persist:async final=>{
+      // This callback follows both actual close attempts. Unknown/failed
+      // closure blocks the helper before it reads any source bytes.
+      const sourceRevalidation=await revalidateFlightPhotoManifest58(root,sourceManifest,{browserClosed:final.closure.browser.closed,serverClosed:final.closure.server.closed});
+      const sourceAssessment=assessFlightPhotoSources58(rawPhotoSources,sourceManifest,{viewport:launchRequest.viewport,origin:new URL(site.url).origin});
+      const photoSources={sourcePhase,manifestArtifact:name+'-photo-manifest.json',rawArtifact:sourcePhase?name+'-photo-sources-'+sourcePhase+'.json':null,
+        assessment:sourceAssessment,revalidation:sourceRevalidation,qualified:sourceManifest?.qualified===true&&sourceRevalidation.qualified===true&&sourceAssessment.qualified===true};
+      writeFileSync(resolve(out,name+'-photo-sources-contract.json'),JSON.stringify(photoSources,null,2));
+      if(summary){summary.errors=final.pageErrors;summary.trialClosure=final;summary.photoSources=photoSources;}
+      const record={...summary,name,errors:final.pageErrors,trialClosure:final,
+        lifecycle:summary?.lifecycle??lifecycleEvidence?.assessment??null,
+        lifecycleArtifacts:lifecycleEvidence,lifecyclePartial,photoSources,rendererIdentity:summary?.rendererIdentity??lifecycleEvidence?.rendererIdentity??null};
+      fullTrialRecords.set(name,{originalGate:record.internal?.performanceGate??null,lifecycle:record.lifecycle,
+        lifecycleArtifacts:record.lifecycleArtifacts,lifecyclePartial,photoSources,rendererIdentity:record.rendererIdentity,trialClosure:final});
+      writeFileSync(resolve(out,name+'-final.json'),JSON.stringify(record,null,2));
+      assert(photoSources.qualified,name+' submitted-source contract failed after closure; inspect '+name+'-photo-sources-contract.json');
+    }});
+  }
 }
 async function seekChecks(root,viewport,dpr,name){
   const site=await serve(root),errors=[],nativeReport={device:name,expected:{...viewport,dpr},samples:[],pointCount:null};
@@ -108,7 +169,7 @@ async function seekChecks(root,viewport,dpr,name){
     await page.goto(site.url+'/?flightProfile=1',{waitUntil:'domcontentloaded'});
     await page.waitForFunction(()=>Number(document.querySelector('#flight-time')?.value)>.15,{},{timeout:18000});
     await page.locator('#flight-pause').click();
-    for(const [t,title] of [[.6,null],[5.5,'圣地亚哥'],[8.6,null],[10.7,'安第斯'],[15,null],[19.5,'北京'],[27.4,'一束光'],[30.3,null],[31.8,null],[5.5,'圣地亚哥']]){
+    for(const [t,title] of [[.6,null],[5.5,'圣地亚哥'],[8.6,null],[10.7,'安第斯'],[12.3,null],[13.2,null],[14.4,null],[15,null],[16.35,null],[17.5,null],[19.5,'北京'],[22.1,null],[23.7,null],[25.4,null],[27.4,'一束光'],[30.3,null],[31.8,null],[5.5,'圣地亚哥']]){
       await page.evaluate(t=>{
         const slider=document.getElementById('flight-time');slider.value=String(t);slider.dispatchEvent(new Event('input',{bubbles:true}));
       },t);
@@ -116,7 +177,7 @@ async function seekChecks(root,viewport,dpr,name){
       await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
       const actual=await page.evaluate(()=>{
         const canvas=document.querySelector('.flight-stage'),caption=document.querySelector('.flight-caption');
-        return {width:canvas.width,height:canvas.height,title:caption.querySelector('strong').textContent,show:caption.classList.contains('show'),brush:caption.querySelector('strong').classList.contains('flight-brush-title'),font:getComputedStyle(caption.querySelector('strong')).fontFamily,actualArt:caption.querySelector('strong').dataset.fontSource,artSrc:caption.querySelector('strong img')?.getAttribute('src'),artLoaded:!!caption.querySelector('strong img')?.naturalWidth,englishSize:parseFloat(getComputedStyle(caption.querySelector('small')).fontSize),englishOverflow:caption.querySelector('small').getBoundingClientRect().right>innerWidth+2,overflow:caption.querySelector('strong').getBoundingClientRect().right>innerWidth+2,weather:document.querySelector('.flight-city-weather:not([hidden])')?.dataset.weather,weatherLive:document.querySelector('.flight-city-weather:not([hidden])')?.dataset.live,weatherCity:document.querySelector('.flight-city-weather:not([hidden])')?.className,cinema:!!document.querySelector('.flight-photo-group[data-active="true"] img[src*="-cinema.webp"]'),photo:!!document.querySelector('.flight-photo-group[data-active="true"]'),gpu:document.querySelectorAll('.flight-gpu-layer:not([hidden])').length};
+        return {width:canvas.width,height:canvas.height,title:caption.querySelector('strong').textContent,show:caption.classList.contains('show'),brush:caption.querySelector('strong').classList.contains('flight-brush-title'),font:getComputedStyle(caption.querySelector('strong')).fontFamily,actualArt:caption.querySelector('strong').dataset.fontSource,artSrc:caption.querySelector('strong img')?.getAttribute('src'),artLoaded:!!caption.querySelector('strong img')?.naturalWidth,englishSize:parseFloat(getComputedStyle(caption.querySelector('small')).fontSize),englishOverflow:caption.querySelector('small').getBoundingClientRect().right>innerWidth+2,overflow:caption.querySelector('strong').getBoundingClientRect().right>innerWidth+2,weather:document.querySelector('.flight-city-weather:not([hidden])')?.dataset.weather,weatherLive:document.querySelector('.flight-city-weather:not([hidden])')?.dataset.live,weatherCity:document.querySelector('.flight-city-weather:not([hidden])')?.className,cinema:!!document.querySelector('.flight-photo-group[data-active="true"] img[src*="-cinema.webp"],.flight-photo-group[data-active="true"] img[src*="/beijing-palace-"]'),palace:document.getElementById('opening')?.dataset.beijingPalace==='true',photo:!!document.querySelector('.flight-photo-group[data-active="true"]'),gpu:document.querySelectorAll('.flight-gpu-layer:not([hidden])').length};
       });
       assert.equal(actual.width,Math.round(viewport.width*dpr));
       assert.equal(actual.height,Math.round(viewport.height*dpr));
@@ -149,7 +210,7 @@ async function seekChecks(root,viewport,dpr,name){
       assert(bright>5,'blank composited frame at '+t);
       if([5.5,10.7,19.5].includes(t))assert(actual.photo,'compositor photo plane not active');
       if(t===5.5){assert(actual.cinema,'new Santiago photo must be rendered');assert(actual.weatherCity?.includes('santiago'),'Santiago weather layer must be active');assert.equal(actual.weatherLive,'true');}
-      if(t===19.5){assert(actual.cinema,'new licensed Beijing photo must be active');assert.equal(actual.weather,'snow');assert.equal(actual.weatherLive,'true');}
+      if(t===19.5){assert(actual.cinema&&actual.palace,'new licensed Palace original must be the active Beijing photo');assert.equal(actual.weather,'snow');assert.equal(actual.weatherLive,'true');}
       if(t===30.3)assert(actual.gpu>0,'direct GPU presentation not active');
       console.log(name,t,actual);
     }
@@ -172,9 +233,12 @@ async function seekChecks(root,viewport,dpr,name){
 // Controlled A/B: same GPU, textures, camera and backing dimensions.
 // Readback is confined to this isolated test; normal playback never synchronizes.
 async function orbitLightingCheck(root){
-  const site=await serve(root),b=await browser();
+  const site=await serve(root),errors=[];
+  let b,page,primaryError=null;
   try{
-    const page=await b.newPage({viewport:{width:960,height:540},deviceScaleFactor:1});
+    b=await browser();
+    page=await b.newPage({viewport:{width:960,height:540},deviceScaleFactor:1});
+    page.on('pageerror',error=>errors.push(String(error)));
     await page.goto(site.url+'/__orbit_check',{waitUntil:'domcontentloaded'});
     const report=await page.evaluate(async()=>{
       const w=960,h=540,stage=document.getElementById('stage'),ctx=stage.getContext('2d',{willReadFrequently:true});
@@ -251,12 +315,15 @@ async function orbitLightingCheck(root){
       if(v.differences.mesh){const d=v.differences.mesh;console.log('MESH QUALIFICATION',v.scene,JSON.stringify({executed:d.executed,qualityPassed:d.executed&&d.meanAbsoluteRgb<.35&&d.fractionBeyond3<.001&&d.maxRgb<=12,comparison:v.gpu.mesh,baseline:v.gpu.analytic}));}
       if(v.differences.day){const d=v.differences.day;assert(v.dayFrames>0,'day specialization must actually execute');assert(d.meanAbsoluteRgb<.1&&d.fractionBeyond3<.0001&&d.maxRgb<=4,'day specialization image equivalence: '+v.scene);}
     }
-  }finally{await b.close();await site.close();}
+  }catch(error){primaryError=error;throw error;}
+  finally{await closeFlightTrial({browser:b,site,pageErrors:errors,primaryError,persist:final=>{
+    writeFileSync(resolve(out,'orbit-lighting-final.json'),JSON.stringify({name:'orbit-lighting',errors:final.pageErrors,passed:final.passed,trialClosure:final},null,2));
+  }});}
 }
 // Inspect the actual composited hero pixels, not only an image-load or
 // brightness flag. Both title and weather must leave the measured building
 // rectangle unobstructed at the real native-DPR browser screenshot.
-async function captureFailure(page,name,errors,error){
+async function captureFailure(page,name,errors,error,onState=null){
   // Preserve the actual failure state; diagnostic capture must never hide
   // the original assertion or convert a failed visual run into a pass.
   console.error('VISUAL FAILURE',name,String(error),JSON.stringify(errors));
@@ -264,13 +331,15 @@ async function captureFailure(page,name,errors,error){
     // Keep the original error even if the renderer has hung or no page was created.
     writeFileSync(resolve(out,name+'-failure.json'),JSON.stringify({errors,error:String(error)},null,2));
     if(!page)return;
-    const state=await page.evaluate(()=>({
+    const state=await page.evaluate(withLifecycle=>({
+      ...(withLifecycle?{lifecycle:window.__flightLifecycle57?.snapshot?.()??null,lifecycleProfile:window.ZTFlightProfile??null,photoSources:window.__flightPhotoSources58?.snapshot?.()??null}:{}),
       opening:!!document.getElementById('opening'),rootClass:document.documentElement.className,
       visibility:document.visibilityState,time:document.querySelector('#flight-time')?.value,
       status:document.querySelector('.flight-status')?.textContent,
       profile:window.ZTFlightProfile?{completed:window.ZTFlightProfile.completed,finishReason:window.ZTFlightProfile.finishReason,filmSeconds:window.ZTFlightProfile.filmSeconds,waits:window.ZTFlightProfile.waits,firstFrameMs:window.ZTFlightProfile.firstFrameMs,rendering:window.ZTFlightProfile.rendering}:null,
       groups:Array.from(document.querySelectorAll('.flight-photo-group')).map(g=>({scene:g.dataset.scene,active:g.dataset.active,visibility:getComputedStyle(g).visibility,images:Array.from(g.querySelectorAll('img')).map(im=>({src:im.getAttribute('src'),width:im.naturalWidth,height:im.naturalHeight,complete:im.complete,layoutWidth:im.style.width,transform:im.style.transform,display:getComputedStyle(im).display}))}))
-    }));
+    }),typeof onState==='function');
+    if(onState)try{onState(state);}catch(captureError){console.error('Passive lifecycle failure-state save unavailable:',String(captureError));}
     console.error('VISUAL FAILURE STATE',JSON.stringify(state));
     writeFileSync(resolve(out,name+'-failure.json'),JSON.stringify({state,errors,error:String(error)},null,2));
     await page.screenshot({path:resolve(out,name+'-failure.png'),timeout:5000});
@@ -286,7 +355,7 @@ async function templeVisual(root,viewport,dpr,name){
     page.on('pageerror',e=>errors.push(String(e)));
     await page.route('https://api.open-meteo.com/**',r=>r.fulfill({contentType:'application/json',body:JSON.stringify({current:{temperature_2m:-3,weather_code:73,snowfall:.2,cloud_cover:90,wind_speed_10m:12,wind_direction_10m:290,is_day:0,time:'2026-12-08T19:00'}})}));
     const {legacy}=selection;
-    await page.goto(site.url+'/?flightProfile=1'+selection.query,{waitUntil:'domcontentloaded'});
+    await page.goto(site.url+'/?flightProfile=1&beijingScene=temple'+selection.query,{waitUntil:'domcontentloaded'});
     await page.waitForFunction(()=>Number(document.querySelector('#flight-time')?.value)>.15,{},{timeout:18000});
     await page.locator('#flight-pause').click();
     for(const t of [19.5,20.8]){
@@ -398,20 +467,29 @@ if(process.env.FLIGHT_TEMPLE_VISUAL==='1'){
   console.log('Temple native-DPR visual checks passed.');
   process.exit(0);
 }
+const repeats=Math.max(1,Math.min(5,Number(process.env.FLIGHT_REPEATS||1)));
+const plannedTrials=[...(process.argv[2]?['baseline']:[]),...(process.argv[3]?['previous']:[]),'candidate'];
+for(let i=1;i<repeats;i++)plannedTrials.push('candidate-'+(i+1));
+if(process.env.FLIGHT_COMPARE_REGION==='1')plannedTrials.push('candidate-crop');
+const attemptLedger=createFlightAttemptLedger(plannedTrials,{persist:record=>writeFileSync(resolve(out,'full-playback-attempts.json'),JSON.stringify(record,null,2)),evidenceFor:name=>fullTrialRecords.get(name)??null});
+const recordedFullPlayback=(...args)=>attemptLedger.run(args[1],()=>fullPlayback(...args));
+let workflowError=null;
+try{
 let baseline=null,previous=null;
 const referenceFailures={};
 if(process.argv[2]){
-  try{baseline=await fullPlayback(process.argv[2],'baseline');}
-  catch(e){referenceFailures.baseline=String(e);console.error('Baseline run failed:',e.message);}
+  try{baseline=await recordedFullPlayback(process.argv[2],'baseline');}
+  catch(e){referenceFailures.baseline=String(e);console.error('Baseline run failed:',e.message);if(!hasClosedFlightResources(fullTrialRecords.get('baseline')?.trialClosure))throw e;}
 }
 if(process.argv[3]){
-  try{previous=await fullPlayback(process.argv[3],'previous');}
-  catch(e){referenceFailures.previous=String(e);console.error('Previous candidate run failed:',e.message);}
+  try{previous=await recordedFullPlayback(process.argv[3],'previous');}
+  catch(e){referenceFailures.previous=String(e);console.error('Previous candidate run failed:',e.message);if(!hasClosedFlightResources(fullTrialRecords.get('previous')?.trialClosure))throw e;}
 }
 // Collect candidate evidence even when a reference fails; missing valid
 // comparisons remain a hard failure at the end, with no automatic retries.
-const candidate=await fullPlayback(root,'candidate');
+const candidate=await recordedFullPlayback(root,'candidate');
 function assertCandidateRendering(candidate){
+  try{
   assert.deepEqual(terminalNativeIssues(candidate.internal,{width:testWidth,height:testHeight,dpr:testDpr}),[],'each candidate must retain actual native stage/Earth/point buffers at finish');
   assert(Number.isFinite(candidate.internal?.filmSeconds)&&candidate.internal.filmSeconds>=32.6&&candidate.internal.completed===true,'each candidate must complete the original 32.6-second film');
   assert.deepEqual(canonicalSourceIssues(candidate.pointSource),[],'each candidate must retain the original geographic source bytes');
@@ -441,22 +519,42 @@ function assertCandidateRendering(candidate){
   assert(candidate.internal.rendering.weather.canvasFrames>0&&candidate.internal.rendering.weather.particleCount>0,'Beijing compact snow effects must actually render');
   assert(candidate.internal.rendering.santiagoWeather.canvasFrames>0&&candidate.internal.rendering.santiagoWeather.particleCount>0,'Santiago compact summer light dust must actually render');
   assert(candidate.internal.rendering.cinemaFrames>0,'new Beijing photograph must render');
-  assert(candidate.internal.rendering.templeHeroFrames>0,'protected full exterior temple composition must render');
+  assert.equal(candidate.internal.rendering.beijingScene,'palace','the approved Forbidden City scene must be the default');
+  assert(candidate.internal.rendering.palaceFrames>0,'protected original Forbidden City photography must render');
+  assert.equal(candidate.internal.rendering.templeHeroFrames,0,'default Palace movie must not silently return to the former temple scene');
+  assert.equal(candidate.internal.rendering.destination.lat,39.915888888889);
+  assert.equal(candidate.internal.rendering.destination.lon,116.39066666667);
+  assert.equal(candidate.internal.rendering.destination.zone,'Asia/Shanghai');
+  assert.equal(candidate.internal.rendering.failedImages.length,0,'all original scene and geographic sources must load');
+  assert.equal(candidate.internal.rendering.missingOrbitFallbackFrames,0,'every Palace geographic travel frame needs its actual GPU or complete route atlas');
+  assert.equal(candidate.photoSources?.qualified,true,'the natural film must close every original source submission and preserve its exact files after real resource closure');
   assert(candidate.internal.rendering.weather.frames>0,'Beijing weather layer must render');
   assert(candidate.internal.rendering.pointCloud.warmups>0,'point pipeline must be prewarmed before playback');
   assert(candidate.internal.rendering.pointCloud.gpuFrames===candidate.internal.rendering.pointCloud.directPointFrames+candidate.internal.rendering.pointCloud.pointCopyFrames,'preflight draws must not inflate displayed point frames');
+  }catch(error){attemptLedger.validation(candidate.name,false,error);throw error;}
+  attemptLedger.validation(candidate.name,true);
 }
 assertCandidateRendering(candidate);
-const repeats=Math.max(1,Math.min(5,Number(process.env.FLIGHT_REPEATS||1)));
 const trials=[candidate];
 for(let i=1;i<repeats;i++){
-  const trial=await fullPlayback(root,'candidate-'+(i+1));
+  const trial=await recordedFullPlayback(root,'candidate-'+(i+1));
   assertCandidateRendering(trial);trials.push(trial);
 }
-const performance={target,nativeRequested:native,requiredTrials:strict?3:1,trials:trials.map(d=>({name:d.name,gate:d.internal?.performanceGate||null})),accepted:trials.length>=(strict?3:1)&&trials.every(d=>d.internal?.performanceGate?.passed)};
+const performance={target,nativeRequested:native,requiredTrials:strict?3:1,trials:trials.map(d=>({name:d.name,gate:d.internal?.performanceGate||null,lifecycle:d.lifecycle,rendererIdentity:d.rendererIdentity,trialClosure:d.trialClosure})),accepted:trials.length>=(strict?3:1)&&trials.every(d=>d.internal?.performanceGate?.passed)};
 writeFileSync(resolve(out,'performance-gate.json'),JSON.stringify(performance,null,2));
 console.log('FRAME BUDGET AUDIT',JSON.stringify(performance));
-writeFileSync(resolve(out,'comparison.json'),JSON.stringify({baseline,previous,candidate,referenceFailures},null,2));
+const requiredVersions=[...(process.argv[2]?[baseline]:[]),...(process.argv[3]?[previous]:[]),candidate];
+const comparisonQualification={
+  descriptiveVersionComparisonEligible:Object.keys(referenceFailures).length===0&&requiredVersions.every(d=>d?.photoSources?.qualified===true&&d?.lifecycle?.qualified===true&&hasClosedFlightResources(d?.trialClosure)),
+  photoSubmissionScope:'every recorded submission accounted; required complete source combinations observed at least once; not per-frame visual equivalence',
+  sameArtworkWorkload:false,earthSourceEquivalence:'not established across these versions',causalPerformanceComparisonEligible:false,
+  physicalHardwareAcceptance:false,releaseAcceptance:false,
+  limitations:['The approved Palace artwork and journey differ from both reference versions.','Main99 uses a different native Earth raster policy; its version metrics do not establish an equal-workload optimization.','Observer work remains included. Physical GPU continuity, complete visual review and the original three-trial performance gate are separate requirements.']};
+const saveVersionComparison=()=>writeFileSync(resolve(out,'comparison.json'),JSON.stringify({baseline,previous,candidate,referenceFailures,comparisonQualification},null,2));
+saveVersionComparison();
+// These separate, predeclared native full-film trials retain every natural
+// lifecycle/source/performance gate. The main run owns the seek/mesh suite.
+if(process.env.FLIGHT_FULL_ONLY!=='1'){
 const nativeRendering=[];
 nativeRendering.push(await seekChecks(root,{width:1440,height:900},2,'desktop'));
 nativeRendering.push(await seekChecks(root,{width:390,height:844},3,'mobile'));
@@ -466,15 +564,19 @@ await orbitLightingCheck(root);
 // Independent full-film regional-map A/B. Same assets and native buffer, same
 // weather fixture, no changes to timelines, sampling resolution or captions.
 if(process.env.FLIGHT_COMPARE_REGION==='1'){
-  const crop=await fullPlayback(root,'candidate-crop',{regionBackend:'crop'});
+  const crop=await recordedFullPlayback(root,'candidate-crop',{regionBackend:'crop'});
   assert(crop.internal.rendering.regionBackend==='crop'&&crop.internal.rendering.croppedRegionFrames>0,'visible source crop must actually render');
   const shots=['arrival','travel','departure'];
   const comparison={dom:candidate.frameMs,crop:crop.frameMs,scenes:Object.fromEntries(shots.map(n=>[n,{dom:candidate.scenes[n],crop:crop.scenes[n]}])),domClockLoss:candidate.internal.clockLostMs,cropClockLoss:crop.internal.clockLostMs};
   writeFileSync(resolve(out,'regional-backend-comparison.json'),JSON.stringify(comparison,null,2));
   console.log('REGIONAL BACKEND A/B',JSON.stringify(comparison));
 }
-writeFileSync(resolve(out,'comparison.json'),JSON.stringify({baseline,previous,candidate,referenceFailures},null,2));
+}
+saveVersionComparison();
 assert(!process.argv[2]||baseline,'Deployed baseline must complete for a valid performance comparison');
 assert(!process.argv[3]||previous,'Direct previous candidate must complete for a valid performance comparison');
-console.log('Real browser playback, native DPR, scene seeks, captions and skip passed.');
+console.log(process.env.FLIGHT_FULL_ONLY==='1'?'Natural full-film rendering and lifecycle checks passed; separate seek/lighting suite not requested.':'Real browser playback, native DPR, scene seeks, captions and skip passed.');
 if(strict)assert(performance.accepted,'Native 60/120 FPS acceptance failed; see performance-gate.json');
+
+}catch(error){workflowError=error;throw error;}
+finally{attemptLedger.finish(workflowError);}

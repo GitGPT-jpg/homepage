@@ -1,5 +1,8 @@
 // Close both owned resources before taking the final error snapshot. No waits,
 // retries or screenshot changes: event handlers remain attached through close.
+export function hasClosedFlightResources(report){
+  return report?.closure?.browser?.closed===true&&report?.closure?.server?.closed===true;
+}
 export async function closeFlightTrial({browser,site,pageErrors,primaryError=null,persist}){
   const beforeClose=pageErrors.length,failures=[];
   const state=()=>({attempted:false,closed:false,error:null});

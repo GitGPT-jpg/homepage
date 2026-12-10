@@ -528,10 +528,15 @@ html.is-opening .opening{background-size:100% 100%;background-position:center;ba
 .flight-font-dialog button,.flight-font-dialog a{font:inherit;color:inherit;background:transparent;border:1px solid #65727e;border-radius:5px;padding:6px 12px;text-decoration:none;cursor:pointer}
 .flight-font-dialog [hidden]{display:none}
 
+@font-face{
+  font-family:FlightLatin;
+  src:url("atmosphere/subtitles/flight-latin.woff") format("woff");
+  font-style:normal;font-weight:700;font-display:swap;
+}
 /* Bilingual cinema title: English is a real secondary title, not microcopy.
    Keep the long finale line readable on small screens without horizontal overflow. */
 .flight-caption small{
-  font-family:Arial,Helvetica,sans-serif;font-weight:600;
+  font-family:FlightLatin,Arial,Helvetica,sans-serif;font-weight:700;
   font-size:clamp(18px,1.65vw,28px);line-height:1.38;
   letter-spacing:.19em;color:#f5e8d3;
   padding-top:clamp(12px,1.5vh,22px);
@@ -610,3 +615,38 @@ html.is-opening .opening{background-size:100% 100%;background-position:center;ba
   .opening[data-beijing-scroll="true"][data-beijing-panorama="true"] .flight-caption[data-scene="beijing"]{--temple-scroll-gap:clamp(16px,2vh,20px);top:auto;bottom:calc(100% - var(--temple-panorama-top,31vh) + var(--temple-scroll-gap))}
   .opening[data-beijing-scroll="true"][data-beijing-panorama="true"] .flight-caption[data-scene="beijing"] .flight-panorama-note{top:calc(100% + var(--temple-panorama-bottom,62vh) - var(--temple-panorama-top,31vh) + var(--temple-scroll-gap) + clamp(12px,2vh,20px))}
 }
+
+/* Historical Forbidden City photography: full source framing, untouched
+   photographic pixels, and captions outside the real image. This is a matte
+   on the existing group, not an enlarged/blurred second image surface. */
+.flight-photo-group[data-palace-panorama="wide"]{background:linear-gradient(180deg,#c8d8e1,#ead8bc 34%,#818970 78%,#53624e)}
+.flight-photo-group[data-palace-panorama="axis"]{background:linear-gradient(180deg,#e3e6e6,#d5d6d2 45%,#b9b8ad)}
+.opening[data-beijing-palace="true"] .flight-caption[data-scene="beijing"]{
+  --palace-caption-gap:max(clamp(14px,1.8vh,20px),calc(var(--title-offset,0px) + 2px));
+  left:5vw;top:auto;bottom:calc(100% - var(--palace-photo-top,22vh) + var(--palace-caption-gap));
+  max-width:90vw;color:#293b42;text-shadow:none
+}
+.opening[data-beijing-palace="true"] .flight-caption[data-scene="beijing"]::before{height:1px;width:clamp(32px,4vw,72px);margin-bottom:8px;background:linear-gradient(90deg,#955c3f,#ac86523d)}
+.opening[data-beijing-palace="true"] .flight-caption[data-scene="beijing"] strong.flight-brush-title{font-size:clamp(48px,min(7vw,9vh),88px);max-width:85vw}
+.opening[data-beijing-palace="true"] .flight-caption[data-scene="beijing"] .flight-yuwei-art{max-width:85vw;filter:brightness(.19) sepia(.16) drop-shadow(0 1px 1px #fff7)}
+.opening[data-beijing-palace="true"] .flight-caption[data-scene="beijing"] small{max-width:90vw;padding-top:8px;color:#293b42;text-shadow:0 1px 1px #fff6}
+.opening[data-beijing-palace="true"] .flight-caption[data-scene="beijing"] .flight-panorama-note{
+  display:block;position:absolute;left:0;top:calc(100% + var(--palace-photo-bottom,84vh) - var(--palace-photo-top,22vh) + var(--palace-caption-gap) + 14px);
+  width:max-content;max-width:88vw;margin:0;padding-left:10px;border-left:2px solid #a46641;
+  color:#243b38;font:400 clamp(13px,1.15vw,19px)/1.65 "Songti SC","Noto Serif CJK SC",serif;letter-spacing:.12em;text-shadow:0 1px 1px #e9e2c977
+}
+.opening[data-beijing-palace="true"] .flight-panorama-note span+span{color:#344b43}
+@media(max-width:600px){
+  .opening[data-beijing-palace="true"] .flight-caption[data-scene="beijing"] strong.flight-brush-title{font-size:clamp(38px,min(15vw,7.4vh),74px)}
+  .opening[data-beijing-palace="true"] .flight-caption[data-scene="beijing"] .flight-panorama-note{font-size:clamp(12px,1.85vh,17px)}
+}
+/* Match palaceFrame.layout's short-landscape budget. Both titles retain their
+   actual artwork/type sizes; English may wrap within its remaining column. */
+@media(max-height:500px) and (min-aspect-ratio:1/1){
+  .opening[data-beijing-palace="true"] .flight-caption[data-scene="beijing"]{display:grid;grid-template-columns:max-content minmax(0,1fr);column-gap:clamp(16px,2vw,24px);align-items:center;width:90vw}
+  .opening[data-beijing-palace="true"] .flight-caption[data-scene="beijing"]::before{grid-column:1 / -1;grid-row:1}
+  .opening[data-beijing-palace="true"] .flight-caption[data-scene="beijing"] strong.flight-brush-title{grid-column:1;grid-row:2}
+  .opening[data-beijing-palace="true"] .flight-caption[data-scene="beijing"] small{grid-column:2;grid-row:2;max-width:100%;padding-top:0;overflow-wrap:anywhere}
+}
+
+.flight-latin-art{display:block;max-width:100%;background:currentColor;mask-size:100% 100%;mask-repeat:no-repeat}

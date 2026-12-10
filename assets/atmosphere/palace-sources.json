@@ -1,0 +1,190 @@
+{
+  "schemaVersion": 1,
+  "purpose": "Pinned original Commons photography for the Forbidden City scene. Historical Temple of Heaven originals are retained separately.",
+  "sourceMetadata": {
+    "url": "https://commons.wikimedia.org/w/api.php?action=query&format=json&formatversion=2&prop=imageinfo&titles=File%3AForbidden+City%2C+as+viewed+from+Jingshan.jpg%7CFile%3ABeijing+%28November+2016%29+-+110.jpg&iiprop=sha1%7Csize%7Curl%7Ctimestamp%7Cmetadata%7Cextmetadata&iilimit=1&iiextmetadatafilter=Artist%7CLicenseShortName%7CLicenseUrl%7CDateTimeOriginal%7CCredit%7CAttributionRequired%7CUsageTerms&iiextmetadatalanguage=en",
+    "sha256": "8abde31664f3847a1351ebea223ee4e290bcb4afdc099f81e7a50dcdbff11611",
+    "originalAcquisitionStartedAtUTC": "2026-12-09T10:33:37.688817+00:00"
+  },
+  "destinationAnchor": {
+    "name": "故宫中轴核心／太和殿",
+    "latitude": 39.915888888889,
+    "longitude": 116.39066666667,
+    "crs": "WGS84",
+    "timezone": "Asia/Shanghai",
+    "role": "Earth/flight/regional orthographic target anchor; not photographer viewpoint",
+    "precisionDegrees": null,
+    "claimReferences": 0,
+    "accuracyLimit": "原P625 precision=null；记录十进制字节不意味着厘米级测量准确度，需用新regional影像作地物配准",
+    "source": "https://www.wikidata.org/wiki/Q3393365",
+    "sourceEntityRevision": 2547538378,
+    "rawP625": {
+      "latitude": 39.915888888889,
+      "longitude": 116.39066666667,
+      "altitude": null,
+      "precision": null,
+      "globe": "http://www.wikidata.org/entity/Q2"
+    },
+    "rawEntitySha256": "6ed61b7f40a40d079be575ce3a7501b182066345a1d9c9db679e2eafbbdf4f79",
+    "coordinateReviewSha256": "d4acd9b881c7fbfa6b2d40b732fde78cfb7af113eb6f3d9ab0186f509b931f3a",
+    "datumEvidence": {
+      "url": "https://www.wikidata.org/wiki/Help:Data_type/en#Globe_coordinate",
+      "meaning": "Wikidata Earth globe-coordinate按WGS84解释；raw globe Q2。"
+    },
+    "crossChecks": [
+      {
+        "url": "https://commons.wikimedia.org/wiki/Category:Hall_of_Supreme_Harmony_(Forbidden_City)",
+        "coordinatesDMS": "39°54′57.2″N, 116°23′26.4″E",
+        "matchesRecommendedDecimal": true,
+        "limit": "Wikimedia同生态，不能称独立实测"
+      },
+      {
+        "url": "https://www.dpm.org.cn/explore/building/236465.html",
+        "role": "故宫博物院官方描述太和殿位于南北主轴线显要位置；确认目的地语义，不提供本报告所用精确坐标"
+      },
+      {
+        "url": "https://www.wikidata.org/wiki/Q80290",
+        "point": {
+          "lat": 39.91583333333333,
+          "lon": 116.39083333333333,
+          "approxMetersFromRecommendedAnchor": 15.49853450001699
+        },
+        "precisionDegrees": 0.0002777777777777778,
+        "role": "故宫综合条目位置在推荐点约15m范围，源引自English Wikipedia"
+      }
+    ],
+    "registrationRequired": "Use the new regional orthographic source registration; the Jingshan perspective photographs are not georeferenced Earth textures. Do not use a photographer viewpoint or the old Temple of Heaven center as this target."
+  },
+  "sources": [
+    {
+      "id": "beijing-palace-wide",
+      "role": "desktop wide photographic panorama",
+      "localPath": "assets/atmosphere/hd/beijing-palace-wide.jpg",
+      "originalURL": "https://upload.wikimedia.org/wikipedia/commons/8/8a/Forbidden_City%2C_as_viewed_from_Jingshan.jpg",
+      "filePage": "https://commons.wikimedia.org/wiki/File:Forbidden_City,_as_viewed_from_Jingshan.jpg",
+      "commonsFileTitle": "File:Forbidden City, as viewed from Jingshan.jpg",
+      "commonsPageId": 70933804,
+      "author": "Picrazy2",
+      "authorURL": "https://commons.wikimedia.org/wiki/User:Picrazy2",
+      "exifAuthor": "ALEXANDER GUO",
+      "license": {
+        "name": "CC BY-SA 4.0",
+        "url": "https://creativecommons.org/licenses/by-sa/4.0",
+        "attributionRequired": true,
+        "usageTerms": "Creative Commons Attribution-Share Alike 4.0"
+      },
+      "dateOriginal": "2017-12-24 04:38:52",
+      "dateOriginalTimezone": null,
+      "dateOriginalNote": "Commons source date; timezone not verified. This historical photograph does not describe current weather.",
+      "commonsUploadTimestamp": "2018-07-17T16:19:39Z",
+      "originalSha1": "76bf47fb8e199348a7b92edf92968d440d83c89b",
+      "originalBytes": 14306815,
+      "maxDownloadBytes": 16777216,
+      "commonsDisplayDimensions": [
+        7273,
+        2937
+      ],
+      "cameraViewpoint": {
+        "name": "Jingshan viewpoint",
+        "coordinates": null,
+        "coordinatePrecision": null,
+        "note": "Photographer position is not the palace destination anchor; exact camera GPS has not been verified for this original."
+      },
+      "framingLimit": "Selected from a real preview; the complete source frame is retained. Original-image and in-page visual acceptance remain pending.",
+      "originalBytesPreserved": true,
+      "pixelsTransformed": false,
+      "visualAcceptance": {
+        "previewActuallyViewed": true,
+        "originalFullImageReviewed": false,
+        "inPageNativeDPRReviewed": false,
+        "artisticAcceptance": "HOLD"
+      },
+      "format": "JPEG",
+      "mode": "RGB",
+      "rawDimensions": [
+        7273,
+        2937
+      ],
+      "displayDimensions": [
+        7273,
+        2937
+      ],
+      "exifOrientation": {
+        "tag": 274,
+        "present": false,
+        "value": null,
+        "effectiveValue": 1
+      },
+      "originalSha256": "b708b99654fc71ac405b256c60e2431c64ecce029e7b118a06be62992adadf23",
+      "hashProvenance": {
+        "sha1": "Wikimedia Commons imageinfo original file SHA1, independently checked against downloaded bytes",
+        "sha256": "Calculated from original bytes after successful Commons SHA1 and exact-size verification; not an independent remote checksum"
+      }
+    },
+    {
+      "id": "beijing-palace-axis",
+      "role": "mobile portrait photographic view of the central palace axis",
+      "localPath": "assets/atmosphere/hd/beijing-palace-axis.jpg",
+      "originalURL": "https://upload.wikimedia.org/wikipedia/commons/9/9d/Beijing_%28November_2016%29_-_110.jpg",
+      "filePage": "https://commons.wikimedia.org/wiki/File:Beijing_(November_2016)_-_110.jpg",
+      "commonsFileTitle": "File:Beijing (November 2016) - 110.jpg",
+      "commonsPageId": 53607721,
+      "author": "Another Believer",
+      "authorURL": "https://commons.wikimedia.org/wiki/User:Another_Believer",
+      "exifAuthor": null,
+      "license": {
+        "name": "CC BY-SA 4.0",
+        "url": "https://creativecommons.org/licenses/by-sa/4.0",
+        "attributionRequired": true,
+        "usageTerms": "Creative Commons Attribution-Share Alike 4.0"
+      },
+      "dateOriginal": "2016-11-20 10:04:40",
+      "dateOriginalTimezone": null,
+      "dateOriginalNote": "Commons source date; timezone not verified. This historical photograph does not describe current weather.",
+      "commonsUploadTimestamp": "2016-11-28T21:51:43Z",
+      "originalSha1": "d67f56613f6b340138f89b807a26c90d1c62f38f",
+      "originalBytes": 3761407,
+      "maxDownloadBytes": 8388608,
+      "commonsDisplayDimensions": [
+        3000,
+        4000
+      ],
+      "cameraViewpoint": {
+        "name": "Jingshan viewpoint",
+        "coordinates": null,
+        "coordinatePrecision": null,
+        "note": "Photographer position is not the palace destination anchor; exact camera GPS has not been verified for this original."
+      },
+      "framingLimit": "Outer east and west wings are already outside this original photograph. It is an axial portrait view, not a complete-city panorama. Artistic acceptance remains HOLD pending the actual page.",
+      "originalBytesPreserved": true,
+      "pixelsTransformed": false,
+      "visualAcceptance": {
+        "previewActuallyViewed": true,
+        "originalFullImageReviewed": false,
+        "inPageNativeDPRReviewed": false,
+        "artisticAcceptance": "HOLD"
+      },
+      "format": "JPEG",
+      "mode": "RGB",
+      "rawDimensions": [
+        4000,
+        3000
+      ],
+      "displayDimensions": [
+        3000,
+        4000
+      ],
+      "exifOrientation": {
+        "tag": 274,
+        "present": true,
+        "value": 6,
+        "effectiveValue": 6
+      },
+      "originalSha256": "54693884db93cbdee59c0567a0fad9f4f42ccdd9731232d94f8261e105eac6f8",
+      "hashProvenance": {
+        "sha1": "Wikimedia Commons imageinfo original file SHA1, independently checked against downloaded bytes",
+        "sha256": "Calculated from original bytes after successful Commons SHA1 and exact-size verification; not an independent remote checksum"
+      }
+    }
+  ]
+}

@@ -1,0 +1,125 @@
+{
+  "version": "palace58-registered-regions-v1",
+  "centreLatLon": [
+    39.915888888889,
+    116.39066666667
+  ],
+  "centreSource": "https://www.wikidata.org/wiki/Q3393365",
+  "centreAccuracyMetres": null,
+  "sourceLayer": "s2cloudless_3857",
+  "sourceYear": 2016,
+  "source": "https://tiles.maps.eox.at/wms",
+  "license": "CC BY 4.0",
+  "preparationPlanSha256": "7a02ffed1a61908179dbb59fc944b44a9c9221c5bd7eec3bf15de3f6929e5c0b",
+  "originalOutputDimensionsRetained": true,
+  "regions": [
+    {
+      "city": "palace",
+      "centreLatLon": [
+        39.915888888889,
+        116.39066666667
+      ],
+      "spanKm": 17,
+      "width": 1700,
+      "height": 1700,
+      "wmtsEquivalentZoom": 14,
+      "nativeWebMercatorWindow": [
+        2332,
+        2330
+      ],
+      "mercatorSampleMetresAtCentre": 7.32,
+      "outputGroundSampleMetresAtCentre": 10.0,
+      "sourceBandsNominalMetres": 10,
+      "file": "palace-17-hd.webp",
+      "bytes": 596446,
+      "projection": "Orthographic, sphere R=6371 km, north up",
+      "provider": "EOxCloudless by EOX IT Services GmbH (contains modified Copernicus Sentinel data 2016), CC BY 4.0",
+      "endpoint": "https://tiles.maps.eox.at/wms",
+      "layer": "s2cloudless_3857",
+      "serverCRS": "EPSG:3857",
+      "wmsBlockCount": 4,
+      "sha256": "197328a1a2eba0aa7cab28c9b7cf6e34662e42fd2ed49d024a8d8ebcec8c6d95"
+    },
+    {
+      "city": "palace",
+      "centreLatLon": [
+        39.915888888889,
+        116.39066666667
+      ],
+      "spanKm": 460,
+      "width": 4096,
+      "height": 4096,
+      "wmtsEquivalentZoom": 11,
+      "nativeWebMercatorWindow": [
+        8111,
+        7924
+      ],
+      "mercatorSampleMetresAtCentre": 58.56,
+      "outputGroundSampleMetresAtCentre": 112.3,
+      "sourceBandsNominalMetres": 10,
+      "file": "palace-460-hd.webp",
+      "bytes": 6179712,
+      "projection": "Orthographic, sphere R=6371 km, north up",
+      "provider": "EOxCloudless by EOX IT Services GmbH (contains modified Copernicus Sentinel data 2016), CC BY 4.0",
+      "endpoint": "https://tiles.maps.eox.at/wms",
+      "layer": "s2cloudless_3857",
+      "serverCRS": "EPSG:3857",
+      "wmsBlockCount": 49,
+      "sha256": "ddaf2cd703fe44410e0483c543d2e198d5f4515921fc8c4493422acf1bee3e8c"
+    },
+    {
+      "city": "palace",
+      "centreLatLon": [
+        39.915888888889,
+        116.39066666667
+      ],
+      "spanKm": 88,
+      "width": 4096,
+      "height": 4096,
+      "wmtsEquivalentZoom": 13,
+      "nativeWebMercatorWindow": [
+        6053,
+        6026
+      ],
+      "mercatorSampleMetresAtCentre": 14.64,
+      "outputGroundSampleMetresAtCentre": 21.48,
+      "sourceBandsNominalMetres": 10,
+      "file": "palace-88-hd.webp",
+      "bytes": 5739788,
+      "projection": "Orthographic, sphere R=6371 km, north up",
+      "provider": "EOxCloudless by EOX IT Services GmbH (contains modified Copernicus Sentinel data 2016), CC BY 4.0",
+      "endpoint": "https://tiles.maps.eox.at/wms",
+      "layer": "s2cloudless_3857",
+      "serverCRS": "EPSG:3857",
+      "wmsBlockCount": 25,
+      "sha256": "6977814ffa669059d1d7bfad99fdaf02539d7c4222777759e6a2dcf4d1c132d5"
+    },
+    {
+      "city": "palace",
+      "centreLatLon": [
+        39.915888888889,
+        116.39066666667
+      ],
+      "spanKm": 2400,
+      "width": 4096,
+      "height": 4096,
+      "wmtsEquivalentZoom": 8,
+      "nativeWebMercatorWindow": [
+        6174,
+        5395
+      ],
+      "mercatorSampleMetresAtCentre": 468.48,
+      "outputGroundSampleMetresAtCentre": 585.94,
+      "sourceBandsNominalMetres": 10,
+      "file": "palace-region-hd.webp",
+      "bytes": 4913814,
+      "projection": "Orthographic, sphere R=6371 km, north up",
+      "provider": "EOxCloudless by EOX IT Services GmbH (contains modified Copernicus Sentinel data 2016), CC BY 4.0",
+      "endpoint": "https://tiles.maps.eox.at/wms",
+      "layer": "s2cloudless_3857",
+      "serverCRS": "EPSG:3857",
+      "wmsBlockCount": 25,
+      "sha256": "75ec1568f52208b4d71c34dff64d0645e8ed24b18eeaa02978d4f011ff7c4a2a"
+    }
+  ]
+}

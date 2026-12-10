@@ -34,7 +34,7 @@ function setup({width=1440,height=900,ratio=2,deferStartup=false}={}) {
   const context=new Proxy({}, {get:(object,key)=>key in object?object[key]:()=>{}});
   const fakeCanvas=()=>({width:1,height:1,getContext:()=>context});
   const orbit={load:async()=>true,isReady:()=>true,resize(){},seal(){},dispose(){}};
-  const window={ZTOrbitHD:{create(){contexts++;return orbit;}},ZTUnfold:{create:()=>({prepare(){},invalidate(){},dispose(){}})}};
+  const window={location:{search:'?beijingScene=temple'},ZTOrbitHD:{create(){contexts++;return orbit;}},ZTUnfold:{create:()=>({prepare(){},invalidate(){},dispose(){}})}};
   runInNewContext(source,{window,Image,document:{createElement:fakeCanvas},navigator:{deviceMemory:8},queueMicrotask,setTimeout:schedule,clearTimeout:cancel,
     fetch:async url=>{
       const hd=url.includes('/hd/planes.json');readMetadata.push(hd?'high':'standard');

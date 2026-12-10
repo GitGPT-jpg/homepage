@@ -6,6 +6,8 @@
   const mix=(a,b,u)=>a+(b-a)*u;
   const smooth=(a,b,x)=>{const u=Math.max(0,Math.min(1,(x-a)/(b-a)));return u*u*(3-2*u);};
   function create(onMapChange,options={}) {
+    const origin=Object.freeze({lat:options.origin?.lat??39.8837,lon:options.origin?.lon??116.4066});
+    if(!Number.isFinite(origin.lat)||!Number.isFinite(origin.lon)||Math.abs(origin.lat)>90||Math.abs(origin.lon)>180)throw new RangeError('Finite globe origin required');
     let data=null, points=[], lines=[],gpuReady=false,gpu=null,gpuFrames=0,cpuFrames=0;
     const canonicalStyle=global.ZT?.map?.pointPolicy?.().canonical===true;
     // The film lends its existing native scratch surface after the photographic
@@ -80,9 +82,9 @@
     function prewarm(w,h,pixelWidth,pixelHeight){
       if(!prepare()||!gpuReady||!gpu?.prewarm)return null;
       const radius=Math.min(w,h)*.432,cx=w*.5,cy=h*.49;
-      const cam=data.projection,rect=data.rect,latitude=39.8837*rad;
+      const cam=data.projection,rect=data.rect,latitude=origin.lat*rad;
       // The exact initial stationary digital globe (unfold=rotate=0).
-      return gpu.prewarm({w,h,pixelWidth,pixelHeight,cx,cy,radius,lonRad:116.4066*rad,
+      return gpu.prewarm({w,h,pixelWidth,pixelHeight,cx,cy,radius,lonRad:origin.lon*rad,
         sinLatitude:Math.sin(latitude),cosLatitude:Math.cos(latitude),unfold:0,centreX:cx,R:radius,
         mapY:rect.top+cam.y*cam.k+cam.ay,mapK:cam.k,flattenVisibility:0,
         mapRect:rect,sphereDot:Math.max(.65,Math.min(1.6,radius*.0037)),direct:false,alpha:0});
@@ -98,7 +100,7 @@
       const handoffTarget=hasData&&t>=25.4?opaqueHandoff(c,w,h):null;
       // Preserve the photographed sphere until the digital surface has taken over.
       if(digit<1 || !hasData) {
-        const didDraw=orbit?.draw(c,w,h,cx,cy,radius,39.8837,116.4066,hasData?digit:0,direct&&Boolean(orbit?.canPresent?.()),true);
+        const didDraw=orbit?.draw(c,w,h,cx,cy,radius,origin.lat,origin.lon,hasData?digit:0,direct&&Boolean(orbit?.canPresent?.()),true);
         if(!didDraw && fallback) {
           c.save();c.globalAlpha=hasData?1-digit:1;
           c.drawImage(fallback,cx-radius/.9,cy-radius/.9,radius/.45,radius/.45);c.restore();
@@ -114,7 +116,7 @@
         c.restore();return;
       }
       const cam=data.projection,rect=data.rect;
-      const latitude=mix(39.8837,0,rotate)*rad,longitude=mix(116.4066,cam.x,rotate);
+      const latitude=mix(origin.lat,0,rotate)*rad,longitude=mix(origin.lon,cam.x,rotate);
       const targetX=rect.left+cam.ax, centreX=mix(cx,targetX,unfold);
       const R=mix(radius,cam.k/rad,unfold),bend=1-unfold;
       const sinLatitude=Math.sin(latitude),cosLatitude=Math.cos(latitude),lonRad=longitude*rad;

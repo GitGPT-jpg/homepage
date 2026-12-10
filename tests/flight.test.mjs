@@ -33,7 +33,7 @@ function setupRenderer() {
   const fake=fakeImages(),canvas=fakeCanvas();
   let sealed=false,disposed=false,prepared=0,orbitDraws=0,orbitCreated=0,earlyDecodes=0;
   const orbit={load:async()=>true,seal(){sealed=true;},isReady:()=>true,canPresent:()=>true,draw(){orbitDraws++;return true;},resize(){},dispose(){disposed=true;}};
-  const window={ZTOrbitHD:{create(){orbitCreated++;earlyDecodes=fake.pending.filter(im=>im.decodeRequested).length;return orbit;}},ZTUnfold:{create:()=>({prepare(){prepared++;},invalidate(){},dispose(){}})}};
+  const window={location:{search:'?beijingScene=temple'},ZTOrbitHD:{create(){orbitCreated++;earlyDecodes=fake.pending.filter(im=>im.decodeRequested).length;return orbit;}},ZTUnfold:{create:()=>({prepare(){prepared++;},invalidate(){},dispose(){}})}};
   runInNewContext(source('render'),{window,document:{createElement:fakeCanvas},navigator:{deviceMemory:8},Image:fake.Image,fetch:async()=>({ok:false}),queueMicrotask,setTimeout,clearTimeout});
   const renderer=window.ZTAtmosphere.create(canvas,()=>{});
   renderer.resize(1440,900,2);

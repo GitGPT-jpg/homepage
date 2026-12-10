@@ -58,6 +58,7 @@
       const g=group(options.key||'scene');
       const matte=String(planes.some(p=>p.mode==='temple-hero'&&!p.fullBleed));if(g.node.dataset.templeMatte!==matte)g.node.dataset.templeMatte=matte;
       const panorama=String(planes.some(p=>p.mode==='temple-hero'&&p.panorama));if(g.node.dataset.templePanorama!==panorama)g.node.dataset.templePanorama=panorama;
+      const palace=planes.find(p=>p.mode==='palace-panorama')?.variant||'false';if(g.node.dataset.palacePanorama!==palace)g.node.dataset.palacePanorama=palace;
       const same=g.planes.length===planes.length&&g.planes.every((p,i)=>p.image===planes[i].image&&p.mode===planes[i].mode);
       if(!same){
         // Reuse matching image nodes even when a finer regional plate enters.

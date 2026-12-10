@@ -17,6 +17,10 @@
   const background=Array.from(document.querySelectorAll('body > .stage,body > .top,body > main,body > footer'));
   const events=new AbortController(), listen={signal:events.signal};
   const labels={santiago:['圣地亚哥','SANTIAGO  /  33° S · 70° W'],andes:['安第斯','ACROSS THE ANDES'],beijing:['北京','BEIJING  /  39° N · 116° E'],digital:['一束光','ACROSS THE WORLD · INTO THE FUTURE']};
+  const palaceScene=!/(?:[?&])beijingScene=temple(?:&|$)/.test(location.search);
+  if(palaceScene)labels.beijing=['北京','BEIJING · FORBIDDEN CITY'];
+  const panoramaNote=caption.querySelector('.flight-panorama-note span');
+  if(panoramaNote)panoramaNote.textContent=palaceScene?'故宫 · 中轴宫阙':'天坛 · 祈年殿';
   const duration=window.ZTAtmosphere.duration;
   // Opt-in telemetry: ?flightProfile=1. No frame-by-frame logging or network requests.
   const profile=new URLSearchParams(location.search).has('flightProfile') ? {frames:[],draws:[],waits:[],scenes:{},longTasks:[],started:performance.now(),firstFrame:null,clockLostMs:0,wallSamples:[]} : null;
@@ -88,7 +92,7 @@
     const id=beat?.[0]||'';
     if(id!==captionId){
       captionId=id;caption.dataset.scene=id;
-      if(id){const [name,subtitle]=labels[id],title=caption.querySelector('strong');if(window.ZTFlightTitles)window.ZTFlightTitles.render(title,name);else title.textContent=name;caption.querySelector('small').textContent=subtitle;}
+      if(id){const [name,subtitle]=labels[id],title=caption.querySelector('strong');if(window.ZTFlightTitles)window.ZTFlightTitles.render(title,name);else title.textContent=name;const english=caption.querySelector('small');if(window.ZTFlightTitles?.renderSubtitle)window.ZTFlightTitles.renderSubtitle(english,subtitle);else english.textContent=subtitle;}
       caption.classList.toggle('show',Boolean(id));
       if(!id)caption.style.setProperty('--title-reveal','0');
     }
