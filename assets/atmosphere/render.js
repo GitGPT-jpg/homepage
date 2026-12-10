@@ -568,9 +568,15 @@
         const size=side*.45*km/6371,alpha=smooth(1.01,1.45,size/coverage),image=imageFor(regionalFile(regional,km));
         if(alpha>.001&&image)regionPlanes.push({image,x:cx-size/2,y:cy-size/2,width:size,height:size,alpha});
       }
-      const directRegion=regionBackend==='dom'&&c===ctx&&(direct||opaqueLevel>=0)&&photo?.draw(regionPlanes,{key:'region',z:0});
-      if(regionBackend==='crop'&&c===ctx&&regionPlanes.length)croppedRegionFrames++;
-      background(c,t,direct||directRegion);
+      // On departure the first opaque satellite image can acquire a new
+      // compositor tile one presentation late, leaving only stars and the
+      // glint. Paint the visible native-source crop into this frame until the
+      // selected region stops covering the viewport and the globe emerges.
+      const cropDeparture=palaceScene&&mode==='departure'&&t>=22.41&&opaqueLevel>=0&&density>=2&&w>h&&h<=500;
+      const directRegion=!cropDeparture&&regionBackend==='dom'&&c===ctx&&(direct||opaqueLevel>=0)&&photo?.draw(regionPlanes,{key:'region',z:0});
+      if((regionBackend==='crop'||cropDeparture)&&c===ctx&&regionPlanes.length)croppedRegionFrames++;
+      // A full opaque crop overwrites every pixel, including the star field.
+      if(directRegion||opaqueLevel<0)background(c,t,direct||directRegion);
       const realTime=opaqueLevel>=0 || orbit?.draw(c,w,h,cx,cy,side*.45,centre[0]-py*2.8*look,centre[1]+px*4.5*look,0,direct);
       if (!realTime) {
       if(direct)background(c,t);

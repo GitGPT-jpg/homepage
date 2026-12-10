@@ -210,6 +210,16 @@ test('a missing default journey is observable and cannot silently select Temple 
   assert.throws(()=>runInNewContext(weatherCode,{window:{location:{search:''}},Intl,Date}),/Forbidden City coordinates/);
 });
 
+test('high-density phone landscape paints the opaque departure crop in the same frame',async()=>{
+  const s=await rendererFixture({width:844,height:390,dpr:3});
+  try{
+    s.renderer.render(22.96,0,0,false);
+    const crop=s.draws.find(draw=>draw.src.endsWith('/palace-88-hd.webp'));
+    assert(crop,'the 88 km registered original reaches the output canvas');
+    assert.deepEqual(crop.args.slice(4),[0,0,844,390]);
+  }finally{s.renderer.dispose();}
+});
+
 test('failed Palace photography is recorded and uses Palace geography without requesting old landmark images',async()=>{
   const s=await rendererFixture({failPalace:true});
   try{
