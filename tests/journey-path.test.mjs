@@ -81,6 +81,10 @@ test('the orbital lens has continuous position and velocity at ridge exit and it
 test('the wide-globe turning point has no timed hold and the geographic endpoint precedes regional descent',()=>{
   const a=travelLens(14.72,1440,900),b=travelLens(14.82,1440,900),c=travelLens(14.92,1440,900);
   assert(a.side>b.side&&c.side>b.side);assert(a.p<b.p&&b.p<c.p);
+  assert(a.side-b.side>5&&c.side-b.side>5,'the scale must visibly keep changing on both sides of the turn');
+  for(const t of [14.72,14.76,14.80,14.82,14.84,14.88]){
+    assert(Math.abs(travelLens(t+1/60,1440,900).side-travelLens(t,1440,900).side)>.04,'only the exact turning instant may approach a static frame');
+  }
   assert.equal(travelLens(16.35,1440,900).p,1);
   assert(travelLens(15.64,1440,900).p<1);
   for(const [w,h] of [[1440,900],[390,844],[844,390],[900,900],[3440,1440]]){

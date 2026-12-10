@@ -8,6 +8,10 @@
     const u=clamp((t-a)/(b-a),0,1);
     return u*u*u*(10+u*(-15+6*u));
   };
+  const ease=(a,b,t)=>{
+    const u=clamp((t-a)/(b-a),0,1);
+    return u*u*(3-2*u);
+  };
   const santiago=Object.freeze({lat:-33.417,lon:-70.607,zone:'America/Santiago'});
   // WGS84: Hall of Supreme Harmony, Wikidata Q3393365, P625.
   // Decimal digits reproduce the source record; they are not survey accuracy.
@@ -64,9 +68,9 @@
     if(!(w>0&&h>0&&nearest>0))throw new RangeError('Positive film viewport and geographic span required');
     const small=Math.min(w,h),big=Math.max(w,h),orbitSide=small*.96;
     const groundSide=big*6371/nearest/.45*2;
-    // There is no held wide-globe interval: climb and descent share one
-    // smooth turning point while the geographic position keeps advancing.
-    const rise=smooth(12.02,14.82,t),dive=smooth(14.82,17.72,t);
+    // Keep one continuous turning point, while avoiding the long nearly-static
+    // shoulder created by the flatter quintic curve on both sides of it.
+    const rise=ease(12.02,14.82,t),dive=ease(14.82,17.72,t);
     // Centre on Beijing before its widest plate starts to fade in.
     const p=smooth(12.02,orbitArrival,t);
     const side=orbitSide*Math.exp((1-rise)*Math.log(big*3/orbitSide)+dive*Math.log(groundSide/orbitSide));
