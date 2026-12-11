@@ -14,7 +14,7 @@ function fakeImages() {
       this.naturalHeight=this.naturalWidth/2;
       pending.push(this);started.push(file);
     }
-    decode(){return Promise.resolve();}
+    decode(){this.decodeRequested=true;return Promise.resolve();}
     removeAttribute(){this.cancelled=true;}
   }
   function complete(file,ok=true){
@@ -31,14 +31,53 @@ function fakeCanvas() {
 }
 function setupRenderer() {
   const fake=fakeImages(),canvas=fakeCanvas();
-  let sealed=false,disposed=false,prepared=0;
-  const orbit={load:async()=>true,seal(){sealed=true;},isReady:()=>true,resize(){},dispose(){disposed=true;}};
-  const window={ZTOrbitHD:{create:()=>orbit},ZTUnfold:{create:()=>({prepare(){prepared++;},invalidate(){},dispose(){}})}};
+  let sealed=false,disposed=false,prepared=0,orbitDraws=0,orbitCreated=0,earlyDecodes=0;
+  const orbit={load:async()=>true,seal(){sealed=true;},isReady:()=>true,canPresent:()=>true,draw(){orbitDraws++;return true;},resize(){},dispose(){disposed=true;}};
+  const window={location:{search:'?beijingScene=temple'},ZTOrbitHD:{create(){orbitCreated++;earlyDecodes=fake.pending.filter(im=>im.decodeRequested).length;return orbit;}},ZTUnfold:{create:()=>({prepare(){prepared++;},invalidate(){},dispose(){}})}};
   runInNewContext(source('render'),{window,document:{createElement:fakeCanvas},navigator:{deviceMemory:8},Image:fake.Image,fetch:async()=>({ok:false}),queueMicrotask,setTimeout,clearTimeout});
   const renderer=window.ZTAtmosphere.create(canvas,()=>{});
   renderer.resize(1440,900,2);
-  return {...fake,renderer,canvas,flags:()=>({sealed,disposed,prepared})};
+  return {...fake,renderer,canvas,flags:()=>({sealed,disposed,prepared,orbitDraws,orbitCreated,earlyDecodes})};
 }
+test('preparation previews loaded plates without an extra live GPU pass; playback retains it',async()=>{
+  const s=setupRenderer(),ready=s.renderer.ready();
+  try{
+    s.renderer.preview();
+    assert.equal(s.flags().orbitDraws,0);
+    assert.equal(s.renderer.diagnostics().previewPlateQuality,0);
+    await flush();
+    s.complete('earth-west.webp');await flush();
+    s.renderer.preview();
+    assert.equal(s.renderer.diagnostics().previewPlateQuality,1);
+    s.complete('earth-west-4k.webp');await flush();
+    s.renderer.preview();
+    assert.equal(s.renderer.diagnostics().previewPlateQuality,2);
+    assert.equal(s.flags().orbitDraws,0);
+    assert.equal(await ready,true);
+    assert(Number.isFinite(s.renderer.diagnostics().preflightStages.ready));
+    s.renderer.render(0,0,0,true);
+    assert.equal(s.flags().orbitDraws,1,'the actual film still renders the native GPU Earth');
+  } finally{s.renderer.dispose();}
+});
+test('bounded image decodes start before GPU context creation and preparation is shared',async()=>{
+  const s=setupRenderer(),ready=s.renderer.ready();
+  try{
+    assert.equal(s.flags().orbitCreated,0);
+    assert.equal(s.renderer.ready(),ready,'repeated callers share the same initialization');
+    await new Promise(resolve=>setTimeout(resolve,5));
+    assert.equal(s.flags().orbitCreated,1);
+    assert.equal(s.flags().earlyDecodes,3,'existing three-slot queue already requested background decodes');
+    assert.equal(s.canvas.width,2880);assert.equal(s.canvas.height,1800);
+    s.complete('earth-west.webp');s.complete('earth-west-4k.webp');
+    assert.equal(await ready,true);
+  }finally{s.renderer.dispose();}
+});
+test('disposing during the startup yield cancels before creating GPU contexts',async()=>{
+  const s=setupRenderer(),ready=s.renderer.ready();
+  s.renderer.dispose();
+  assert.equal(await ready,false);
+  assert.equal(s.flags().orbitCreated,0);
+});
 test('image queue bounds in-flight decodes, promotes seeks, and retains native buffer resolution',async()=>{
   const s=setupRenderer(),ready=s.renderer.ready();
   try{
@@ -50,17 +89,31 @@ test('image queue bounds in-flight decodes, promotes seeks, and retains native b
     assert.equal(s.renderer.canRender(19),false);
     s.complete('earth-west.webp');await flush();
     assert.equal(s.pending.length,3);
-    assert(s.started.at(-1).endsWith('beijing.webp'),'seek promotes the essential target scene');
+    assert(s.started.at(-1).endsWith('beijing-hero-cinema.webp'),'seek promotes the actual primary photograph for the target scene');
     s.complete('earth-west-4k.webp');await flush();
     assert.equal(await ready,true);
     assert.equal(s.flags().sealed,true);
     assert.equal(s.flags().prepared,1);
-    s.complete('beijing.webp');await flush();
+    s.complete('beijing-hero-cinema.webp');await flush();
     assert.equal(s.renderer.canRender(19),true);
     assert(s.pending.length<=3);
   } finally{s.renderer.dispose();}
   assert.equal(s.flags().disposed,true);
   assert(s.pending.every(im=>im.cancelled));
+});
+test('renderer backing preserves every finite positive native DPR without display or memory pixel budgets',()=>{
+  const s=setupRenderer();
+  try{
+    for(const [width,height] of [[1440,900],[5120,2880]])for(const dpr of [.8,1.25,2,3,4]){
+      s.renderer.resize(width,height,dpr);
+      assert.equal(s.canvas.width,Math.round(width*dpr));
+      assert.equal(s.canvas.height,Math.round(height*dpr));
+    }
+    for(const invalid of [undefined,null,0,-1,NaN,Infinity,'2']){
+      s.renderer.resize(1440,900,invalid);
+      assert.equal(s.canvas.width,1440);assert.equal(s.canvas.height,900);
+    }
+  }finally{s.renderer.dispose();}
 });
 test('a drawable regional base plate prevents optional HD requests from freezing the film',async()=>{
   const s=setupRenderer(),ready=s.renderer.ready();
@@ -76,7 +129,7 @@ test('a drawable regional base plate prevents optional HD requests from freezing
     assert.equal(s.renderer.canRender(1.5),true);
   } finally{s.renderer.dispose();}
 });
-function setupOrbit(dpr=2,options={}) {
+function setupOrbit(dpr=2) {
   const fake=fakeImages(),uploads=[];
   const gl=new Proxy({
     MAX_TEXTURE_SIZE:1,NO_ERROR:0,
@@ -87,7 +140,7 @@ function setupOrbit(dpr=2,options={}) {
   const canvas={width:1,height:1,getContext:()=>gl,addEventListener(){}};
   const window={};
   runInNewContext(source('orbit'),{window,document:{createElement:()=>canvas},navigator:{deviceMemory:8},Image:fake.Image});
-  const orbit=window.ZTOrbitHD.create(undefined,options);
+  const orbit=window.ZTOrbitHD.create();
   orbit.resize(1440,900,dpr);
   return {...fake,orbit,uploads};
 }
@@ -115,15 +168,6 @@ test('expired preflight cannot upload late textures during a running film',async
 
 test('8K is selected for a standard DPR1 display; native DPR2 retains the 16K source',async()=>{
   const s=setupOrbit(1),ready=s.orbit.load();
-  assert(s.started[0].endsWith('earth-day-8192.webp'));
-  while(s.pending.length)s.complete();
-  assert.equal(await ready,true);
-  assert.equal(s.uploads.length,3);
-  s.orbit.dispose();
-});
-
-test('production pixel-budget mode explicitly selects 8K on a Retina display',async()=>{
-  const s=setupOrbit(2,{ultra:false}),ready=s.orbit.load();
   assert(s.started[0].endsWith('earth-day-8192.webp'));
   while(s.pending.length)s.complete();
   assert.equal(await ready,true);

@@ -1,0 +1,23 @@
+{
+  "sourceSha256": "fbdefe7e25568b6cc110895bc546e431d9292378992b9c5f9a63b3d4d143a65f",
+  "legacySourceCommit": "a97b5a34ba159abea296e3bf485d6c8949993cfc",
+  "provenance": "New53 provenance record computed from exact archived source expressions; not a recovered old test fixture. Legacy shader strings also checked against the actual35 Git blob.",
+  "shaders": {
+    "vertex": {
+      "bytes": 1121,
+      "sha256": "9f4421440db53aa8a5e3bd17cff8c2e71d526f6a73f4d2d1b14a31fac735b7b5"
+    },
+    "fragment": {
+      "bytes": 265,
+      "sha256": "e16499873a0b99e2c40068ed180bd85b70404203467f4fc365cb8f00629d89dc"
+    },
+    "canonicalVertex": {
+      "bytes": 1206,
+      "sha256": "47f9845dc8d465b895492fc8bcea7b1c11691149335796ff8dedb9e7707f6889"
+    },
+    "canonicalFragment": {
+      "bytes": 543,
+      "sha256": "cfcd6ee2955401719bd54b0c4f66573493a84695a5c962211a97acfd9475fbb1"
+    }
+  }
+}

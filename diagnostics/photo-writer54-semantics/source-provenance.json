@@ -1,0 +1,44 @@
+{
+  "inputs": {
+    "photos35.js": {
+      "commit": "a97b5a34ba159abea296e3bf485d6c8949993cfc",
+      "path": "assets/atmosphere/photos.js",
+      "blob": "767f6844da9227a63a3d0de9f5ce4e1d87cd2a2b",
+      "sha256": "e9611ab5c5462d15f83db0e20721923ec71a717fc759cbc4ef87a053ac673c04",
+      "bytes": 5878,
+      "executedInFixture": false
+    },
+    "photos49.js": {
+      "commit": "882345e24d5762ff4d5ac8c63aa3e15fc85c97f2",
+      "path": "assets/atmosphere/photos.js",
+      "blob": "ab28745228734a7dafa3acd0d6a9aeb02098f47d",
+      "sha256": "1b675a7d16289aabad089805d868ca736e52c480e5d49bd39e4106a6d947fe9a",
+      "bytes": 7163,
+      "executedInFixture": true
+    },
+    "render49.js": {
+      "commit": "882345e24d5762ff4d5ac8c63aa3e15fc85c97f2",
+      "path": "assets/atmosphere/render.js",
+      "blob": "f2fc78d5cc21f8afd8821539b7154cb8af547782",
+      "sha256": "dfe8f7a23949ef285c5684828bdaef9541155e4c6cc6d44680763efbc4fda23d",
+      "bytes": 54607,
+      "executedInFixture": false
+    },
+    "legacy35-set.js": {
+      "derivedFrom": "photos35.js",
+      "extraction": "exact original function declaration, without surrounding indentation/newline",
+      "sha256": "73f4e247b1e42bb88ad08dc6f9ca5084e8a4b60316f9efc3e34734808fa62a73",
+      "bytes": 61,
+      "executedInFixture": true
+    },
+    "factory49-source.txt": {
+      "derivedFrom": "photos49.js",
+      "extraction": "original exported createStyleWriter function source, used only for Function.prototype.toString identity",
+      "sha256": "c44993dd6f348427dc52555db856ce3a7d0b152fca498b395028c9d39e9c3cab",
+      "bytes": 715,
+      "executedInFixture": false
+    }
+  },
+  "productionUnmodified": true,
+  "scope": "real CSSOM DOM semantics only; no images/fonts/movie/performance"
+}

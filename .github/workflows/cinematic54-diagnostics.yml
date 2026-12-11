@@ -1,0 +1,140 @@
+# Root installs this draft as .github/workflows/cinematic54-diagnostics.yml on
+# one diagnostic branch based on exact53. Production/workload files stay exact53.
+name: Diagnostic54 CSSOM and natural glass trace
+on:
+  push:
+    branches: [diagnostic-cinematic54]
+permissions:
+  contents: read
+concurrency:
+  group: cinematic-diagnostic54-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  diagnostics:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      PLAYWRIGHT_BROWSERS_PATH: ${{ github.workspace }}/work/browser-cache
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: work/homepage
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.23.5'
+      - name: Install the already successful53 browser runtime
+        id: runtime
+        working-directory: work/homepage
+        run: |
+          test "$GITHUB_RUN_ATTEMPT" = "1"
+          npm install --no-save --package-lock=false playwright@1.55.0
+          npx playwright install --with-deps chromium
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          import {createRequire} from 'node:module';
+          import {dirname,resolve} from 'node:path';
+          import {accessSync,constants,mkdirSync,realpathSync,appendFileSync,writeFileSync} from 'node:fs';
+          const require=createRequire(resolve('diagnostic54-runtime.cjs'));
+          const core=dirname(require.resolve('playwright-core/package.json'));
+          assert.equal(require(resolve(core,'package.json')).version,'1.55.0');
+          assert.equal(process.versions.node,'22.23.5');
+          const {registry}=require(resolve(core,'lib/server/registry/index.js'));
+          const entry=registry.findExecutable('chromium-headless-shell');
+          assert(entry,'The installed Playwright registry has no headless shell');
+          const binary=realpathSync(entry.executablePath());accessSync(binary,constants.X_OK);
+          mkdirSync('../evidence',{recursive:true});
+          writeFileSync('../evidence/runtime-selection.json',JSON.stringify({node:process.version,playwright:'1.55.0',binary,registryEntry:'chromium-headless-shell',expectedBrowserVersion:'140.0.7339.16',expectedRevision:'1187',localSingletonRetry:false},null,2)+'\n');
+          appendFileSync(process.env.GITHUB_OUTPUT,'browser='+binary+'\n');
+          NODE
+      - name: Check diagnostic syntax and pure contracts
+        id: static
+        working-directory: work/homepage
+        run: |
+          node --check diagnostics/cinematic54-ci/writer.mjs
+          node --check diagnostics/glass-trace54/run.mjs
+          node --check diagnostics/glass-trace54/page.mjs
+          node --check diagnostics/glass-trace54/contracts.mjs
+          node --test diagnostics/glass-trace54/contracts.test.mjs
+          python3 -c "import ast; ast.parse(open('diagnostics/glass-trace54/analyze.py').read())"
+      - name: Unique66-case real CSSOM diagnostic
+        id: writer
+        continue-on-error: true
+        working-directory: work/homepage
+        env:
+          DIAGNOSTIC54_BROWSER: ${{ steps.runtime.outputs.browser }}
+        run: |
+          set +e
+          node diagnostics/cinematic54-ci/writer.mjs --repo-root "$GITHUB_WORKSPACE/work/homepage" --workspace-root "$GITHUB_WORKSPACE/work" --out "$GITHUB_WORKSPACE/work/evidence/writer54" --browser "$DIAGNOSTIC54_BROWSER" > ../evidence/writer-adapter.stdout.txt 2> ../evidence/writer-adapter.stderr.txt
+          diagnostic54_writer_status=$?
+          printf '%s\n' "$diagnostic54_writer_status" > ../evidence/writer-adapter.exit-code.txt
+          cat ../evidence/writer-adapter.stdout.txt
+          cat ../evidence/writer-adapter.stderr.txt >&2
+          exit "$diagnostic54_writer_status"
+      - name: Read writer closure before any trace browser
+        if: always()
+        id: closure
+        working-directory: work/homepage
+        run: |
+          node --input-type=module <<'NODE'
+          import {existsSync,readFileSync,appendFileSync,mkdirSync,writeFileSync} from 'node:fs';
+          const file='../evidence/writer54/adapter-state.json';
+          const state=existsSync(file)?JSON.parse(readFileSync(file,'utf8')):null;
+          const canStart=state?.traceCanStart===true&&state?.browserClosed===true&&state?.serverClosed===true&&state?.sourceUnchanged===true;
+          mkdirSync('../evidence',{recursive:true});
+          writeFileSync('../evidence/writer-to-trace-closure.json',JSON.stringify({canStart,writerRawExitCode:state?.writerRawExitCode??null,writerStatePresent:!!state,reason:canStart?'owned resources closed; semantic outcome remains separate':'no qualified writer resource closure; trace skipped'},null,2)+'\n');
+          appendFileSync(process.env.GITHUB_OUTPUT,'trace_can_start='+String(canStart)+'\n');
+          NODE
+      - name: Freeze one natural53 trace plan
+        if: ${{ always() && steps.closure.outputs.trace_can_start == 'true' && steps.static.outcome == 'success' }}
+        id: trace_prepare
+        working-directory: work/homepage
+        env:
+          DIAGNOSTIC54_BROWSER: ${{ steps.runtime.outputs.browser }}
+        run: |
+          node diagnostics/glass-trace54/run.mjs prepare "$GITHUB_WORKSPACE/work/evidence/glass-trace54" "$GITHUB_WORKSPACE/work/homepage" "$GITHUB_WORKSPACE/work/evidence/writer54/adapter-state.json" "$DIAGNOSTIC54_BROWSER" > ../evidence/trace-prepare.stdout.txt 2> ../evidence/trace-prepare.stderr.txt
+      - name: Unique natural movie trace after writer closure
+        if: ${{ always() && steps.trace_prepare.outcome == 'success' }}
+        id: trace
+        continue-on-error: true
+        working-directory: work/homepage
+        run: |
+          set +e
+          timeout --signal=TERM --kill-after=10s 420s node diagnostics/glass-trace54/run.mjs run "$GITHUB_WORKSPACE/work/evidence/glass-trace54" > ../evidence/trace-run.stdout.txt 2> ../evidence/trace-run.stderr.txt
+          diagnostic54_trace_status=$?
+          printf '%s\n' "$diagnostic54_trace_status" > ../evidence/trace-run.exit-code.txt
+          cat ../evidence/trace-run.stdout.txt
+          cat ../evidence/trace-run.stderr.txt >&2
+          exit "$diagnostic54_trace_status"
+      - name: Preserve both independent verdicts
+        if: always()
+        working-directory: work/homepage
+        run: |
+          node --input-type=module <<'NODE'
+          import {existsSync,readFileSync,mkdirSync,writeFileSync} from 'node:fs';
+          const read=file=>existsSync(file)?JSON.parse(readFileSync(file,'utf8')):null;
+          const exit=file=>{if(!existsSync(file))return {present:false,text:null,code:null};const text=readFileSync(file,'utf8').trim();return {present:true,text,code:/^(0|[1-9][0-9]*)$/.test(text)?Number(text):null};};
+          const writer=read('../evidence/writer54/adapter-state.json');
+          const writerRaw=writer?.writerResultPath?read(writer.writerResultPath):null;
+          const trace=read('../evidence/glass-trace54/result.json');
+          const writerProcess=exit('../evidence/writer-adapter.exit-code.txt'),traceProcess=exit('../evidence/trace-run.exit-code.txt');
+          const processClosurePassed=writerProcess.present&&writerProcess.code===0&&writer?.adapterExitCode===0&&writer?.writerRawExitCode===0&&writer?.writerRawSignal===null&&traceProcess.present&&traceProcess.code===0;
+          const verdict={writerProcess,traceProcess,writerAdapterExitCode:writer?.adapterExitCode??null,writerRawExitCode:writer?.writerRawExitCode??null,
+            writerRawSignal:writer?.writerRawSignal??null,processClosurePassed,writerSemanticEquivalencePassed:writerRaw?.semanticEquivalencePassed===true,
+            traceDiagnosticQualified:trace?.diagnosticQualified===true,traceOriginalStrict60Gate:trace?.originalStrict60Gate??null,
+            performanceQualified:false,physicalGpuQualified:false,releaseQualified:false,
+            interpretation:'A green diagnostic verifies collection/contracts only. A semantic counterexample remains failed even when the independent trace completed. No reruns or candidate release.'};
+          mkdirSync('../evidence',{recursive:true});
+          writeFileSync('../evidence/diagnostic54-verdict.json',JSON.stringify(verdict,null,2)+'\n');
+          console.log(JSON.stringify(verdict,null,2));
+          if(!verdict.processClosurePassed||!verdict.writerSemanticEquivalencePassed||!verdict.traceDiagnosticQualified)process.exitCode=1;
+          NODE
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: diagnostic54-cssom-and-natural-trace
+          path: work/evidence
+          compression-level: 0
+          retention-days: 7
+          if-no-files-found: warn

@@ -1,6 +1,18 @@
 # 一束光，从智利到北京
 
-## 场景与镜头
+## 当前故宫镜头与连续航线（Palace58）
+
+当前主线保留圣地亚哥实景，穿过分层安第斯绘景后，沿圣地亚哥至故宫的球面大圆跨越太平洋并下降。故宫画面采用历史实拍原件，完整保留各自源图边界；它们不是实时摄像头，也不是地理正射纹理。原天坛版本及其摄影、字幕保护和视觉验收保留在显式 `?beijingScene=temple` 路径。
+
+- 桌面：Picrazy2（EXIF 作者 ALEXANDER GUO），[Forbidden City, as viewed from Jingshan.jpg](https://commons.wikimedia.org/wiki/File:Forbidden_City,_as_viewed_from_Jingshan.jpg)，拍摄日期 2017-12-24，原始 7273×2937 JPEG，14,306,815 字节，[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)。原件 SHA-256 `b708b99654fc71ac405b256c60e2431c64ecce029e7b118a06be62992adadf23`。
+- 手机：Another Believer，[Beijing (November 2016) - 110.jpg](https://commons.wikimedia.org/wiki/File:Beijing_(November_2016)_-_110.jpg)，拍摄日期 2016-11-20，原始编码 4000×3000 JPEG，EXIF 方向 6，浏览器显示为 3000×4000，3,761,407 字节，[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)。原件 SHA-256 `54693884db93cbdee59c0567a0fad9f4f42ccdd9731232d94f8261e105eac6f8`。这是中轴宫阙、神武门与庭院的竖幅实景，原摄影并未包含东西两侧全部宫界。
+- 两张 JPEG 字节、EXIF 和原始像素均原样保存，未转码、旋转重编码、重建建筑、去人物或调色。播放中的缩放、鼠标视差、轻雪与克制暖光为独立艺术叠加；摄影日期与天气数据的含义分别标注。任何由这些照片构成的衍生影像继续遵循原 CC BY-SA 4.0。
+- 新区域卫星影像以太和殿为正射中心，WGS84 `39.915888888889, 116.39066666667`，对应 [Wikidata Q3393365](https://www.wikidata.org/wiki/Q3393365) P625。该来源未给出测量精度；小数位数仅用于复现，不代表厘米级定位。四级 2400/460/88/17 公里范围保持原 4096/4096/4096/1700 输出尺寸与采样方法，使用 EOX 官方 WMS 的 `s2cloudless_3857` 2016 数据层与 CC BY 4.0 许可。景山摄影机位不冒充飞行目的地。
+- 当前北京天气使用这个固定故宫坐标与 Asia/Shanghai 时区；圣地亚哥仍使用固定大塔坐标与 America/Santiago。页面不读取访客定位，天气模型请求失败不会阻塞影片。历史照片中的雪与当前模型的降雪状态不等同；季节意境和写意暖光另行说明。
+- 详细身份与原始出处见 [palace-sources.json](palace-sources.json)。原件核验入口为 `python build/prepare-palace-photos.py`；地区配准入口为 `build/prepare-palace-regions.py`，默认仅生成计划，执行使用冻结计划和精确 SHA。
+- 故宫备用地球端图和新航线图集沿用原正射投影、布光和采样器，端图保持 4096×4096，轨道保持 64 帧、每帧 768×768。新端图使用保留的 16384×8192 昼面及 8192×4096 云、夜灯场；图集保留原 5400/4096 预滤和 1024 中间投影。它与历史 21K 来源的烘焙并非相同像素，实时 WebGL 的源纹理、原生 DPR 和采样设置未因此降低。实际来源、64 个相机中心和产物身份见 [hd/palace-orbit.json](hd/palace-orbit.json)，四级地区图身份见 [hd/palace-regions.json](hd/palace-regions.json)。旧天坛端图和轨道仅供显式历史路径使用，完整保留。
+
+## 早期场景与镜头（历史素材）
 
 圣地亚哥、安第斯山谷和天坛使用 OpenAI ImageGen 为本次开场制作的数字绘景。圣地亚哥的构图取自马波乔河、大塔和群山的空间关系。北京的横竖画幅分别构图，建筑参考为 LayG Traveller 拍摄的祈年殿。安第斯镜头为综合山谷景观。晨昏和倒影经过艺术化处理。[北京建筑参考](https://www.pexels.com/video/explore-the-temple-of-heaven-in-beijing-china-34722989/)
 
@@ -61,5 +73,16 @@ python tools/make-coastlines.py --input /tmp/flight-ne/coastline.geojson
 - 竖屏摄影：Marek Śliwecki，2024-02-28，原图 2894×3835，CC BY-SA 4.0，https://commons.wikimedia.org/wiki/File:Beijing_-_Hall_of_Prayer_for_Good_Harvests_at_the_Temple_of_Heaven.jpg 。WebP 重新编码，运行时裁切、调色及动态叠加；衍生照片同许可 https://creativecommons.org/licenses/by-sa/4.0/ 。
 - 天气模型数据：Open-Meteo https://open-meteo.com/ ，CC BY 4.0 https://creativecommons.org/licenses/by/4.0/ 。使用固定祈年殿坐标，不读取访客定位。冬季意境飘雪与真实天气分别标记。
 
-### 北京全景（Flight 24）
-- [Hall of Prayer for Good Harvests.JPG](https://commons.wikimedia.org/wiki/File:Hall_of_Prayer_for_Good_Harvests.JPG), photographed 2011-02-02 by Zcm11, [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). 原始 8192×1856；中央取景 (1220,0,6260,1856)，WebP 5040×1856。裁切及编码后的影像仍为 CC BY-SA 3.0；原照片未声称是当前天气。天空色调、冬日粒子和镜头运动为独立呈现效果。保留旧实景作为离线/网络失败回退。
+## 圣地亚哥新镜头
+- Melnavala, *Sky Costanera 2024.jpg*, 2024-01-12，3898×2041，CC BY-SA 4.0。https://commons.wikimedia.org/wiki/File:Sky_Costanera_2024.jpg ，https://creativecommons.org/licenses/by-sa/4.0/ 。WebP 重新编码，运行时裁切、色调与动态叠加；衍生照片继续使用相同许可。原始 SHA-256 4c9a605f83e6506c88c227d7141072a379eba28aae35887f772f2417ccae652d。
+- 天气数据固定圣地亚哥大塔坐标、America/Santiago 时区。12–2 月为南半球夏季，夏日光尘与电影灯光为艺术效果，天气码及温度不代表照片实时拍摄。
+
+## 北京完整祈年殿主镜头（flight26）
+- Daniel Case, *Hall of Prayer for Good Harvest full exterior view.jpg*, 2014-03-31，5887×3790，CC BY-SA 3.0。https://commons.wikimedia.org/wiki/File:Hall_of_Prayer_for_Good_Harvest_full_exterior_view.jpg ，https://creativecommons.org/licenses/by-sa/3.0/ 。原始 SHA-256 19a1e777b47016d8bcd65febcf2f4ac4b02986b38c85aa91eb59775421d598d4；原生分辨率色彩、对比度、清晰度校正后 WebP，衍生 SHA-256 fbace0084f093a70f1ddffba9a9e510c2bc0c4697a2f9205942d8513e2fbeb1f。没有合成建筑、增减真实人物或改变建筑结构，冬季飘雪是电影化实时叠加。衍生照片同原许可。
+
+## 历史 Flight 24 全景资产（非当前默认）
+- [Hall of Prayer for Good Harvests.JPG](https://commons.wikimedia.org/wiki/File:Hall_of_Prayer_for_Good_Harvests.JPG), photographed 2011-02-02 by Zcm11, [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). 原始 8192×1856；中央取景 (1220,0,6260,1856)，WebP 5040×1856。裁切及编码后的影像仍为 CC BY-SA 3.0；原照片未声称是当前天气。`hd/beijing-panorama-cinema.webp` 与其来源、构建记录保留为历史资产；它们在历史天坛版本中的后继是上方 Daniel Case 完整摄影；当前默认故宫的两张原件见本文开头。
+
+## 故宫角楼日落
+
+默认北京镜头使用 Czzhermit 拍摄的 [Corner Tower of Forbidden City](https://commons.wikimedia.org/wiki/File:Corner_Tower_of_Forbidden_City.jpg)，采用 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)。本站以原始 4752 × 3168 分辨率转为 WebP，展示时按屏幕取景，照片衍生版本沿用同一许可。镜头中的夕照来自摄影原片，两地天气效果独立叠加。

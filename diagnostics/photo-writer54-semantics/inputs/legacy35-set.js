@@ -1,0 +1,1 @@
+function set(node,k,v){if(node.style[k]!==v)node.style[k]=v;}

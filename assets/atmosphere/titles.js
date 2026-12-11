@@ -31,5 +31,49 @@
     else original.addEventListener('load',show,{once:true});
     return true;
   }
-  global.ZTFlightTitles={render,ready};
+  // Some embedded browsers expose FontFace but return zero advances for all
+  // Latin glyphs. Keep the same Barlow artwork and the text in that case.
+  const subtitles={
+    "SANTIAGO  /  33° S · 70° W": [
+        "santiago",
+        13.133
+    ],
+    "ACROSS THE ANDES": [
+        "andes",
+        9.168
+    ],
+    "BEIJING  /  39° N · 116° E": [
+        "temple",
+        12.34
+    ],
+    "BEIJING · FORBIDDEN CITY": [
+        "palace",
+        12.681
+    ],
+    "ACROSS THE WORLD · INTO THE FUTURE": [
+        "digital",
+        18.901
+    ]
+};
+  let hasLatin;
+  function renderSubtitle(target,text){
+    target.textContent=text;
+    if(hasLatin===undefined){
+      const ctx=document.createElement('canvas').getContext('2d');
+      if(!ctx)return;
+      ctx.font='700 20px FlightLatin,Arial,sans-serif';
+      hasLatin=ctx.measureText('BEIJING').width>0;
+    }
+    const art=subtitles[text];
+    if(hasLatin||!art)return;
+    const label=document.createElement('span');
+    label.className='flight-title-text';label.textContent=text;
+    const glyphs=document.createElement('span');
+    glyphs.className='flight-latin-art';glyphs.setAttribute('aria-hidden','true');
+    glyphs.style.width=art[1]+'em';
+    glyphs.style.aspectRatio=art[1]+' / 1.38';
+    glyphs.style.maskImage='url("assets/atmosphere/subtitles/'+art[0]+'.svg")';
+    target.replaceChildren(label,glyphs);
+  }
+  global.ZTFlightTitles={render,renderSubtitle,ready};
 })(window);

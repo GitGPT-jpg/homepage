@@ -1,0 +1,36 @@
+{
+  "archive": "/workspace/scratch/01e779cd12b6/evidence/canonical48/homepage-canonical-hold48-incomplete-abba-evidence.zip",
+  "historicalArchiveSha256": "618ef2025f7baf0a4b9fc38e6ea3cbc48a377a326ddcf18bf11c10e2b8a8021c",
+  "archiveRehashThisRead": false,
+  "files": {
+    "photo-source-observer48.js": {
+      "archiveMember": "logs/canonical-hold48-natural-abba-02/sourceObserver.source",
+      "bytes": 15228,
+      "sha256": "e18b2f04faf6f222d84859c523b045bad1e28e8055237a0d43d1ddd1e0348f62"
+    },
+    "photo-source-evidence48.mjs": {
+      "archiveMember": "logs/canonical-hold48-natural-abba-02/sourceEvidence.source",
+      "bytes": 11938,
+      "sha256": "c9865b8527c75583af76185a783b10a2a09759c992990dd55db4620a501de696"
+    },
+    "earth-workload48.mjs": {
+      "archiveMember": "logs/canonical-hold48-natural-abba-02/earthWorkload.source",
+      "bytes": 8838,
+      "sha256": "5668e0c3e50600125d46f01ed0d7f2a4a44fbf4021a51d8f642c20cbe6eb5c86"
+    },
+    "cleanup-prelude48.js": {
+      "archiveMember": "logs/canonical-hold48-natural-abba-02/effective-native-prelude.js",
+      "bytes": 7514,
+      "sha256": "24401d66d7391c948de12c66950b5ae034502b61402163d6e138c0e1bfed986b"
+    }
+  },
+  "scope": "Selected original small observer/helpers only; no prior browser rerun and no image extraction.",
+  "candidateBase": "a03573a985d4c7b0e95070584db0e2f0eebfb5e8",
+  "candidateContract": {
+    "path": "build/flight-e2e.mjs",
+    "selector": "function assertCandidateRendering(candidate), exact unchanged body",
+    "file": "assert-candidate-rendering53.source.js",
+    "bytes": 4272,
+    "sha256": "3a2694fa5329c4dd6145b134cbfcc3c7fc3ed4efc5f06e5f52b68a8042d4749a"
+  }
+}

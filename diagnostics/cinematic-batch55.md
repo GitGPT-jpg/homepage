@@ -1,0 +1,15 @@
+# Candidate55: restore CSS priority semantics and review the mobile panorama
+
+The fixed66-case diagnostic54 found12 genuine CSSOM counterexamples in the original49 style cache, whose factory remains in production53. A noncanonical repeat could preserve an external inline `!important` even though the original35 assignment cleared it. This candidate only guards that noncanonical reuse: actual empty priority is required; missing or unknown priority follows the original assignment. Canonical values retain the original skip/priority behavior. The extra CSSOM read has a cost, so this is a correctness repair with no claimed FPS gain.
+
+The separate, default-off `?templeScroll=1` composition experiment moves the existing mobile caption closer to the whole Daniel Case panorama and adjusts the existing matte colors. It applies only at width<=600 and width/height<.84. The source, photograph geometry, original camera, mouse movement, native DPR, courtyard, snow and warm light are unchanged. The temple still measures about101.54 CSS px on the390-wide fixture; no claim is made that moving text enlarges the building.
+
+Parent: diagnostic c1d08ea9bf2a089f3e02ba7a13ace774e832b880, whose production is identical to53. Full comparison uses deployed99be7266d6e8b814b43f40b27afd53c8a4e8e985 and direct prior production candidate a03573a985d4c7b0e95070584db0e2f0eebfb5e8. The prior diagnostic's failure and frozen source files remain untouched.
+
+The full job first validates the actual candidate factory against all unchanged66 real-CSSOM cases and exact original35 oracle. Its sole browser must close successfully with no late errors, all identities must match, and the process must exit0 before natural three-version playback starts. The independent visual job serially captures default panorama, opt-in scroll and retained legacy views at desktop DPR2 and mobile DPR3, with all original architectural, source-boundary, courtyard, caption, brightness/detail and snow checks. New layout metadata is collected after the first original native PNG and does not replace human visual review.
+
+The standard full movie still runs the original1280x720 DPR1 default path. It cannot certify the opt-in scroll path's mobile natural-playback performance. All original strict60 thresholds,32.6-second timeline,nine scenes,24579 points,source textures,startup/cleanup deadlines and native checks stay intact. Browser/server closure is separately recorded; the53 diagnostic's1728.4ms actual film-end-to-removal measurement is evidence for53 and is not silently relabeled a new55 timing measurement.
+
+The trace54 layer review found substantial first-Andes tile raster preparation and queueing. No raster-hint experiment, mask change, resolution reduction, extra prewarming or timing shift is included here. Such a change requires its own native source/pixel and full-cost evidence.
+
+Physical GPU qualification remains0/3. Candidate55 may not be published based on green functional CI alone, and no new visual/artistic or performance acceptance is claimed before actual results.

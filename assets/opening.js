@@ -17,6 +17,10 @@
   const background=Array.from(document.querySelectorAll('body > .stage,body > .top,body > main,body > footer'));
   const events=new AbortController(), listen={signal:events.signal};
   const labels={santiago:['圣地亚哥','SANTIAGO  /  33° S · 70° W'],andes:['安第斯','ACROSS THE ANDES'],beijing:['北京','BEIJING  /  39° N · 116° E'],digital:['一束光','ACROSS THE WORLD · INTO THE FUTURE']};
+  const palaceScene=!/(?:[?&])beijingScene=temple(?:&|$)/.test(location.search);
+  if(palaceScene)labels.beijing=['北京','BEIJING · FORBIDDEN CITY'];
+  const panoramaNote=caption.querySelector('.flight-panorama-note span');
+  if(panoramaNote)panoramaNote.textContent=palaceScene?'故宫 · 中轴宫阙':'天坛 · 祈年殿';
   const duration=window.ZTAtmosphere.duration;
   // Opt-in telemetry: ?flightProfile=1. No frame-by-frame logging or network requests.
   const profile=new URLSearchParams(location.search).has('flightProfile') ? {frames:[],draws:[],waits:[],scenes:{},longTasks:[],started:performance.now(),firstFrame:null,clockLostMs:0,wallSamples:[]} : null;
@@ -25,13 +29,13 @@
     observer=new PerformanceObserver(list=>{for(const e of list.getEntries())profile.longTasks.push({start:Math.round(e.startTime),ms:Math.round(e.duration)});});
     observer.observe({type:'longtask',buffered:false});
   }
-  let waitStart=0;
+  let waitStart=0,finishReason='';
   function reportProfile(){
     if(!profile)return;
     const stats=values=>{const sorted=values.slice().sort((a,b)=>a-b);const pick=p=>sorted.length?+sorted[Math.min(sorted.length-1,Math.floor((sorted.length-1)*p))].toFixed(2):null;return {count:sorted.length,p50:pick(.5),p95:pick(.95),p99:pick(.99),max:pick(1)};};
     observer?.disconnect();
     const scenes=Object.fromEntries(Object.entries(profile.scenes).map(([name,frames])=>[name,stats(frames)]));
-    window.ZTFlightProfile={frameMs:stats(profile.frames),drawCpuMs:stats(profile.draws),scenes,clockLostMs:Math.round(profile.clockLostMs),samples:profile.wallSamples,rendering:renderer?.diagnostics?.()||null,waits:profile.waits.slice(),longTasks:profile.longTasks.slice(),firstFrameMs:profile.firstFrame===null?null:Math.round(profile.firstFrame-profile.started),elapsedMs:Math.round(performance.now()-profile.started),filmSeconds:t,completed:t>=duration&&!waiting,framesOver33ms:profile.frames.filter(x=>x>33.4).length,budget:{samples:profile.frames.length,at60:profile.frames.filter(x=>x<=17.2).length,at120:profile.frames.filter(x=>x<=8.7).length,effectiveFps:profile.frames.length?+(1000*profile.frames.length/profile.frames.reduce((a,b)=>a+b,0)).toFixed(1):null}};
+    window.ZTFlightProfile={frameMs:stats(profile.frames),drawCpuMs:stats(profile.draws),scenes,clockLostMs:Math.round(profile.clockLostMs),samples:profile.wallSamples,rendering:renderer?.diagnostics?.()||null,waits:profile.waits.slice(),longTasks:profile.longTasks.slice(),firstFrameMs:profile.firstFrame===null?null:Math.round(profile.firstFrame-profile.started),elapsedMs:Math.round(performance.now()-profile.started),filmSeconds:t,completed:t>=duration&&!waiting,finishReason,framesOver33ms:profile.frames.filter(x=>x>33.4).length,budget:{samples:profile.frames.length,at60:profile.frames.filter(x=>x<=17.2).length,at120:profile.frames.filter(x=>x<=8.7).length,effectiveFps:profile.frames.length?+(1000*profile.frames.length/profile.frames.reduce((a,b)=>a+b,0)).toFixed(1):null}};
     const requested=Number(new URLSearchParams(location.search).get('targetFps'))===120?120:60;
     const report=window.ZTFlightProfile;
     report.viewport={width:innerWidth,height:innerHeight,dpr:devicePixelRatio||1};
@@ -55,9 +59,10 @@
   root.classList.add('is-opening');
   background.forEach(el=>el.inert=true);
 
-  function finish(immediate, user=false) {
+  function finish(immediate, user=false, reason='') {
     if (closed) return;
     closed=true;
+    finishReason=reason||(user?'user-skip':t>=duration&&!waiting?'completed':'interrupted');
     if(profile && waitStart)profile.waits.push({at:t,ms:Math.round(performance.now()-waitStart)});
     reportProfile();
     const returnFocus=user || opening.contains(document.activeElement);
@@ -87,7 +92,7 @@
     const id=beat?.[0]||'';
     if(id!==captionId){
       captionId=id;caption.dataset.scene=id;
-      if(id){const [name,subtitle]=labels[id],title=caption.querySelector('strong');if(window.ZTFlightTitles)window.ZTFlightTitles.render(title,name);else title.textContent=name;caption.querySelector('small').textContent=subtitle;}
+      if(id){const [name,subtitle]=labels[id],title=caption.querySelector('strong');if(window.ZTFlightTitles)window.ZTFlightTitles.render(title,name);else title.textContent=name;const english=caption.querySelector('small');if(window.ZTFlightTitles?.renderSubtitle)window.ZTFlightTitles.renderSubtitle(english,subtitle);else english.textContent=subtitle;}
       caption.classList.toggle('show',Boolean(id));
       if(!id)caption.style.setProperty('--title-reveal','0');
     }
@@ -110,7 +115,7 @@
     if (!renderer.canRender(t)) {
       if (!waiting) {
         waiting=true;waitStart=performance.now();status.textContent='正在载入场景';opening.classList.add('is-waiting');
-        deadline=setTimeout(()=>finish(true),12000);
+        deadline=setTimeout(()=>finish(true,false,'scene-resource-timeout'),12000);
       }
       updateControls();
       return;
@@ -211,16 +216,16 @@
   document.addEventListener('visibilitychange',()=>{if(document.hidden) finish(true);},listen);
 
   status.textContent='正在准备高清场景';opening.classList.add('is-waiting');
-  deadline=setTimeout(()=>finish(true),12000);
+  deadline=setTimeout(()=>finish(true,false,'startup-timeout'),12000);
   try {
     renderer=window.ZTAtmosphere.create(canvas,wake);
     size();
     Promise.all([renderer.ready(),Promise.race([window.ZTFlightTitles?.ready??Promise.resolve(),new Promise(resolve=>setTimeout(resolve,1200))])]).then(([ok])=>{
       if(closed) return;
       clearTimeout(deadline);
-      if(!ok){finish(true);return;}
+      if(!ok){finish(true,false,'preflight-unavailable');return;}
       status.textContent='';opening.classList.remove('is-waiting');
       ready=true;draw();if(!waiting)wake();
-    },()=>finish(true));
-  } catch (_) {finish(true);}
+    },()=>finish(true,false,'preflight-rejected'));
+  } catch (_) {finish(true,false,'renderer-init-failed');}
 })();
