@@ -2,7 +2,7 @@
 // Usage: node build/flight-e2e.mjs [baseline checkout path] [previous candidate checkout path]
 import { chromium } from 'playwright';
 import { createServer } from 'node:http';
-import { createReadStream, statSync, mkdirSync, writeFileSync } from 'node:fs';
+import { createReadStream, statSync, mkdirSync, writeFileSync, existsSync } from 'node:fs';
 import { resolve, extname, sep } from 'node:path';
 import assert from 'node:assert/strict';
 import {readAndesTransition,compareTransitionPixels,assertAndesTransition} from './transition-visual.mjs';
@@ -102,7 +102,7 @@ async function fullPlayback(root,name,options={}){
     sourceIdentity=readPlaybackSourceIdentity(root);
     saveLifecycle(null,null,'started');
     savePhotoSources(null,'started');
-    const sourcePolicy=sourceIdentity.head===FLIGHT_PHOTO_HEADS58.main99?'main99':sourceIdentity.head===FLIGHT_PHOTO_HEADS58.flight55?'flight55':'corner63';
+    const sourcePolicy=sourceIdentity.head===FLIGHT_PHOTO_HEADS58.main99?'main99':sourceIdentity.head===FLIGHT_PHOTO_HEADS58.flight55?'flight55':existsSync(resolve(root,'assets/atmosphere/hd/beijing-palace-snow.jpg'))?'snowline':'corner63';
     sourceManifest=await readFlightPhotoManifest58(root,{head:sourceIdentity.head,policy:sourcePolicy,viewport:launchRequest.viewport});
     writeFileSync(resolve(out,name+'-photo-manifest.json'),JSON.stringify(sourceManifest,null,2));
     assert(sourceManifest.qualified,'Actual source preflight must qualify before a browser starts: '+sourceManifest.readErrors.join(', '));
@@ -169,7 +169,7 @@ async function seekChecks(root,viewport,dpr,name){
     await page.goto(site.url+'/?flightProfile=1',{waitUntil:'domcontentloaded'});
     await page.waitForFunction(()=>Number(document.querySelector('#flight-time')?.value)>.15,{},{timeout:18000});
     await page.locator('#flight-pause').click();
-    for(const [t,title] of [[.6,null],[5.5,'圣地亚哥'],[8.6,null],[10.7,'安第斯'],[12.3,null],[13.2,null],[14.4,null],[15,null],[16.35,null],[17.5,null],[19.5,'北京'],[22.1,null],[23.7,null],[25.4,null],[27.4,'一束光'],[30.3,null],[31.8,null],[5.5,'圣地亚哥']]){
+    for(const [t,title] of [[0,null],[.6,null],[3.8,null],[5.5,'圣地亚哥'],[8.6,null],[10.7,'安第斯'],[12.3,null],[13.2,null],[14.4,null],[15,null],[16.35,null],[17.5,null],[19.5,'北京'],[22.1,null],[22.55,null],[23.7,null],[25.4,null],[27.4,'一束光'],[30.3,null],[31.8,null],[5.5,'圣地亚哥']]){
       await page.evaluate(t=>{
         const slider=document.getElementById('flight-time');slider.value=String(t);slider.dispatchEvent(new Event('input',{bubbles:true}));
       },t);
@@ -177,13 +177,32 @@ async function seekChecks(root,viewport,dpr,name){
       await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
       const actual=await page.evaluate(()=>{
         const canvas=document.querySelector('.flight-stage'),caption=document.querySelector('.flight-caption');
-        return {width:canvas.width,height:canvas.height,title:caption.querySelector('strong').textContent,show:caption.classList.contains('show'),brush:caption.querySelector('strong').classList.contains('flight-brush-title'),font:getComputedStyle(caption.querySelector('strong')).fontFamily,actualArt:caption.querySelector('strong').dataset.fontSource,artSrc:caption.querySelector('strong img')?.getAttribute('src'),artLoaded:!!caption.querySelector('strong img')?.naturalWidth,englishSize:parseFloat(getComputedStyle(caption.querySelector('small')).fontSize),englishOverflow:caption.querySelector('small').getBoundingClientRect().right>innerWidth+2,overflow:caption.querySelector('strong').getBoundingClientRect().right>innerWidth+2,weather:document.querySelector('.flight-city-weather:not([hidden])')?.dataset.weather,weatherLive:document.querySelector('.flight-city-weather:not([hidden])')?.dataset.live,weatherCity:document.querySelector('.flight-city-weather:not([hidden])')?.className,cinema:!!document.querySelector('.flight-photo-group[data-active="true"] img[src*="-cinema.webp"],.flight-photo-group[data-active="true"] img[src*="/beijing-palace-"]'),palace:document.getElementById('opening')?.dataset.beijingPalace==='true',photo:!!document.querySelector('.flight-photo-group[data-active="true"]'),gpu:document.querySelectorAll('.flight-gpu-layer:not([hidden])').length};
+        return {width:canvas.width,height:canvas.height,title:caption.querySelector('strong').textContent,show:caption.classList.contains('show'),brush:caption.querySelector('strong').classList.contains('flight-brush-title'),font:getComputedStyle(caption.querySelector('strong')).fontFamily,actualArt:caption.querySelector('strong').dataset.fontSource,artSrc:caption.querySelector('strong img')?.getAttribute('src'),artLoaded:!!caption.querySelector('strong img')?.naturalWidth,englishSize:parseFloat(getComputedStyle(caption.querySelector('small')).fontSize),englishOverflow:caption.querySelector('small').getBoundingClientRect().right>innerWidth+2,overflow:caption.querySelector('strong').getBoundingClientRect().right>innerWidth+2,weather:document.querySelector('.flight-city-weather:not([hidden])')?.dataset.weather,weatherLive:document.querySelector('.flight-city-weather:not([hidden])')?.dataset.live,weatherCity:document.querySelector('.flight-city-weather:not([hidden])')?.className,cinema:!!document.querySelector('.flight-photo-group[data-active="true"] img[src$="/santiago-alpenglow.jpg"],.flight-photo-group[data-active="true"] :is(img[src*="/beijing-palace-"],canvas[data-source$="/beijing-palace-snow.jpg"])'),palace:document.getElementById('opening')?.dataset.beijingPalace==='true',photo:!!document.querySelector('.flight-photo-group[data-active="true"]'),gpu:document.querySelectorAll('.flight-gpu-layer:not([hidden])').length};
       });
       assert.equal(actual.width,Math.round(viewport.width*dpr));
       assert.equal(actual.height,Math.round(viewport.height*dpr));
       if(title){assert(actual.show);assert.equal(actual.title,title);assert(actual.englishSize>=(name==='mobile'?13:18),'English subtitle must have a readable secondary-title size');assert(!actual.englishOverflow,'English subtitle must fit viewport');assert(actual.brush,'brush title must be displayed');assert.equal(actual.actualArt,'yuwei-art','exact Yu Wei title art must replace the fallback');assert(actual.artLoaded,'actual title artwork must be decoded');const key={'圣地亚哥':'santiago','安第斯':'andes','北京':'beijing','一束光':'digital'}[title];assert(actual.artSrc.includes('/title-art/'+key+'.svg'),'correct fixed Yu Wei title asset');assert(!actual.overflow,'title overflows at '+t);console.log('VERIFIED YUWEI TITLE',name,title,actual.artSrc,actual.englishSize);}
 
       const shot=await page.screenshot({path:resolve(out,name+'-'+String(t).replace('.','_')+'.png')});
+      if(t===5.5||t===19.5){
+        const meta=await page.evaluate(()=>{
+          const label=document.querySelector('.flight-city-weather:not([hidden]) .flight-weather-meta');
+          const rect=label.getBoundingClientRect(),parent=label.parentElement;
+          return {text:label.innerText,visible:label.checkVisibility({opacityProperty:true,visibilityProperty:true}),
+            x:rect.x,y:rect.y,width:rect.width,height:rect.height,parent:parent.getBoundingClientRect().toJSON(),
+            color:getComputedStyle(label).color,opacity:getComputedStyle(parent).opacity};
+        });
+        writeFileSync(resolve(out,name+'-weather-'+t+'.json'),JSON.stringify(meta));
+        assert(meta.visible&&meta.width>0&&meta.height>0&&meta.text.includes('°C'),'weather label at '+t);
+      }
+      if(t===17.5||t===22.55){
+        const overlap=await page.evaluate(()=>{
+          const scene=key=>document.querySelector('.flight-photo-group[data-active="true"][data-scene^="'+key+'"]');
+          const palace=scene('beijing');
+          return {opacity:palace?Number(getComputedStyle(palace).opacity):0,region:!!scene('region')};
+        });
+        assert(overlap.region&&overlap.opacity>0&&overlap.opacity<1,'the Palace and map must overlap at '+t);
+      }
       if(t===.6||t===15||t===30.3){
         const kind=t===30.3?'points':'earth';
         nativeReport.samples.push({t,kind,...await page.evaluate(readNativeLayer,kind)});
@@ -214,26 +233,28 @@ async function seekChecks(root,viewport,dpr,name){
         assert(actual.cinema&&actual.palace,'the Palace photograph must be active');
         assert.equal(actual.weather,'snow');assert.equal(actual.weatherLive,'true');
         const roof=await page.evaluate(async encoded=>{
-          const img=document.querySelector('.flight-photo-group[data-active="true"] img[src$="/beijing-palace-corner.webp"]');
-          if(!img)return null;
-          const rect=img.getBoundingClientRect(),screen=new Image();
+          const node=document.querySelector('.flight-photo-group[data-active="true"] :is(img[src$="/beijing-palace-snow.jpg"],canvas[data-source$="/beijing-palace-snow.jpg"])');
+          if(!node)return null;
+          const img=new Image();img.src=node.dataset.source||node.currentSrc;await img.decode();
+          if(node.dataset.source&&(node.width!==img.naturalWidth||node.height!==img.naturalHeight))return null;
+          const rect=node.getBoundingClientRect(),screen=new Image();
           screen.src='data:image/png;base64,'+encoded;await screen.decode();
           const c=document.createElement('canvas');c.width=32;c.height=24;
           const ctx=c.getContext('2d',{willReadFrequently:true});
-          // Compare the actual first screenshot with the same area of gold roof
+          // Compare the actual first screenshot with the same area of central roof
           // in the decoded native photograph. A visible title alone cannot pass.
-          const x=.504,y=.353,w=.055,h=.075;
+          const x=.474,y=.458,w=.055,h=.075;
           ctx.drawImage(img,x*img.naturalWidth,y*img.naturalHeight,w*img.naturalWidth,h*img.naturalHeight,0,0,32,24);
           const source=ctx.getImageData(0,0,32,24).data;
           const sx=screen.naturalWidth/innerWidth,sy=screen.naturalHeight/innerHeight;
           ctx.drawImage(screen,(rect.left+x*rect.width)*sx,(rect.top+y*rect.height)*sy,w*rect.width*sx,h*rect.height*sy,0,0,32,24);
           const painted=ctx.getImageData(0,0,32,24).data;
           let delta=0;for(let i=0;i<source.length;i++)if(i%4!==3)delta+=Math.abs(source[i]-painted[i]);
-          return {native:img.naturalWidth===4752&&img.naturalHeight===3168,
+          return {native:img.naturalWidth===7291&&img.naturalHeight===4861,
             covers:rect.left<=1&&rect.top<=1&&rect.right>=innerWidth-1&&rect.bottom>=innerHeight-1,
             meanRgbDelta:delta/(32*24*3)};
         },shot.toString('base64'));
-        assert(roof?.native&&roof.covers,'the native corner tower must fill the displayed Beijing shot');
+        assert(roof?.native&&roof.covers,'the native palace axis must fill the displayed Beijing shot');
         assert(roof.meanRgbDelta<28,'the first composed Beijing frame must visibly contain the roof: '+roof.meanRgbDelta);
       }
       if(t===30.3)assert(actual.gpu>0,'direct GPU presentation not active');
@@ -490,6 +511,11 @@ if(process.env.FLIGHT_TEMPLE_VISUAL==='1'){
   await templeVisual(root,{width:1440,height:900},2,'desktop');
   await templeVisual(root,{width:390,height:844},3,'mobile');
   console.log('Temple native-DPR visual checks passed.');
+  process.exit(0);
+}
+if(process.env.FLIGHT_STILLS_ONLY==='1'){
+  await seekChecks(root,{width:1280,height:800},1,'desktop');
+  await seekChecks(root,{width:390,height:844},2,'mobile');
   process.exit(0);
 }
 const repeats=Math.max(1,Math.min(5,Number(process.env.FLIGHT_REPEATS||1)));

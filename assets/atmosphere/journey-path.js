@@ -54,7 +54,43 @@
     }
     return Object.freeze({from:start,to:end,angle,vector,at,projectTrail});
   }
+  // Keep the old geodesic for archived cuts and their registered atlas.
   const route=greatCircleRoute(santiago,palace);
+
+  // Match the beam on the final map (geo.eastArc, 50° bow), with the film's
+  // precise camera endpoints. This eastbound path is not a single geodesic.
+  function eastbound(progress){
+    const p=clamp(progress,0,1);
+    if(p===0)return [santiago.lat,santiago.lon];
+    if(p===1)return [palace.lat,palace.lon];
+    return [mix(santiago.lat,palace.lat,p)+50*Math.sin(Math.PI*p),
+      mix(santiago.lon,palace.lon,p)];
+  }
+  const europe=Object.freeze({
+    at:eastbound,
+    projectTrail(progress,centre,x,y,radius){
+      // Project each geographic sample onto the current globe. The tangent
+      // shortcut for a great circle would produce a straight, detached tail.
+      const lat=centre[0]*rad,lon=centre[1]*rad,sl=Math.sin(lat),cl=Math.cos(lat);
+      return along=>{
+        const [a,b]=eastbound(along),phi=a*rad,delta=b*rad-lon;
+        const north=Math.sin(phi),forward=Math.cos(phi)*Math.cos(delta);
+        return {x:x+radius*Math.cos(phi)*Math.sin(delta),
+          y:y-radius*(cl*north-sl*forward),front:sl*north+cl*forward>0};
+      };
+    }
+  });
+  // A continuous velocity through the European leg. Avoid putting all of
+  // Western Europe behind the ridge while it still covers the camera.
+  function europeProgress(t){
+    const mid=14.44,crossing=.46,speed=.188;
+    if(t<=mid){
+      const u=clamp((t-12.02)/(mid-12.02),0,1);
+      return crossing*u*u*(3-2*u)+speed*(mid-12.02)*u*u*(u-1);
+    }
+    const u=clamp((t-mid)/(orbitArrival-mid),0,1);
+    return crossing+(1-crossing)*u*u*(3-2*u)+speed*(orbitArrival-mid)*u*(1-u)*(1-u);
+  }
 
   function mountainCamera(t,depth=.4){
     // One motion spans glass entrance, valley flight and ridge exit. The
@@ -64,7 +100,7 @@
       zoom:1.075/(1-.50*u*(.22+.78*d)),truck:mix(.11,-.14,u),rise:mix(-.055,.105,u)};
   }
   const orbitArrival=15.65;
-  function travelLens(t,w,h,nearest=17){
+  function travelLens(t,w,h,nearest=17,viaEurope=false){
     if(!(w>0&&h>0&&nearest>0))throw new RangeError('Positive film viewport and geographic span required');
     const small=Math.min(w,h),big=Math.max(w,h),orbitSide=small*.96;
     const groundSide=big*6371/nearest/.45*2;
@@ -72,10 +108,10 @@
     // shoulder created by the flatter quintic curve on both sides of it.
     const rise=ease(12.02,14.82,t),dive=ease(14.82,17.72,t);
     // Centre on Beijing before its widest plate starts to fade in.
-    const p=smooth(12.02,orbitArrival,t);
+    const p=viaEurope?europeProgress(t):smooth(12.02,orbitArrival,t);
     const side=orbitSide*Math.exp((1-rise)*Math.log(big*3/orbitSide)+dive*Math.log(groundSide/orbitSide));
     const cx=w*(.535-.07*p),cy=mix(side*.45+h*.35,h*.48+.035*Math.sin(Math.PI*p)*h,rise);
     return {p,side,cx,cy,rise,dive,trail:rise*(1-smooth(.11,.43,dive))};
   }
-  global.ZTPalaceJourney=Object.freeze({santiago,palace,route,greatCircleRoute,mountainCamera,travelLens,orbitArrival,smooth});
+  global.ZTPalaceJourney=Object.freeze({santiago,palace,route,europe,greatCircleRoute,mountainCamera,travelLens,orbitArrival,smooth});
 })(window);

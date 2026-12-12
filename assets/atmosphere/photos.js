@@ -44,6 +44,51 @@
     root.className='flight-photo-layer';root.setAttribute('aria-hidden','true');
     before.parentNode.insertBefore(root,before);
     const groups=new Map();
+    // Keep each decoded native source in one transferable backing store. A new
+    // WebP decode for each tile scale can exceed the entire zoom interval.
+    const plates=new Set();
+    let disposed=false,staging=null,staged=0,stageDone=false;
+    // Give the compositor its native backing stores while the opaque Earth
+    // preview is on top. Stay well inside the preview's 0.945 entrance scale.
+    // No additional image copies or reads and no extra wait for slow downloads.
+    function beginStage(){
+      if(stageDone||staging||disposed)return;
+      staging=document.createElement('div');
+      staging.className='flight-photo-group';
+      staging.style.inset='25%';
+      root.appendChild(staging);
+    }
+    function finishStage(){
+      stageDone=true;
+      if(!staging)return;
+      staging.replaceChildren();staging.remove();staging=null;
+    }
+    async function preparePlate(src,signal){
+      if(disposed||typeof global.createImageBitmap!=='function')return null;
+      const surface=document.createElement('canvas');
+      const context=surface.getContext('bitmaprenderer');
+      if(!context)return null;
+      // Decoding the response Blob works on the browser's image decoder.
+      // createImageBitmap(img) can synchronously re-decode an evicted WebP.
+      const response=await fetch(src,{signal});
+      if(!response.ok||disposed)return null;
+      const bitmap=await global.createImageBitmap(await response.blob());
+      try{
+        if(disposed||signal?.aborted)return null;
+        surface.width=bitmap.width;surface.height=bitmap.height;
+        context.transferFromImageBitmap(bitmap);
+        surface.dataset.source=response.url;
+        plates.add(surface);
+        if(staging){
+          surface.className='flight-photo-plane';
+          surface.style.width=surface.style.height='100%';
+          staging.appendChild(surface);
+          staged++;
+        }
+        return {src,currentSrc:response.url,complete:true,surface,
+          naturalWidth:surface.width,naturalHeight:surface.height};
+      }finally{bitmap.close();}
+    }
     let frames=0,groupFrames=0,builds=0,warmed=0,transitions=0,regionalFrames=0,reused=0,culled=0,w=0,h=0;
     const styleWriter=createStyleWriter(),{set}=styleWriter;
     function group(key){
@@ -68,10 +113,10 @@
           if(i>=0){next.push(old.splice(i,1)[0]);continue;}
           const cached=g.resident.findIndex(q=>q.image===p.image&&q.mode===p.mode);
           if(cached>=0){next.push(g.resident.splice(cached,1)[0]);reused++;continue;}
-          // The corner-tower photograph is shared across orientations. Reuse the
+          // City photographs are shared across orientations. Reuse the
           // decoded source for its first group so the first visible frame does
           // not have to present a newly cloned, still-pending image.
-          const node=p.variant==='corner'&&!p.image.parentNode?p.image:p.image.cloneNode(false);
+          const node=p.image.surface??(['corner','snow','alpenglow'].includes(p.variant)&&!p.image.parentNode?p.image:p.image.cloneNode(false));
           node.className='flight-photo-plane'+(p.mode==='mist'?' flight-photo-mist':'');
           // Background sources decode asynchronously, but a visible clone must
           // request atomic presentation with its caption and foreground effects.
@@ -110,6 +155,14 @@
     function warm(planes,key){
       const g=update(planes,{key});if(g){warmed++;return true;}return false;
     }
+    function prime(key){
+      const g=groups.get(key);
+      if(!g||g.used||g.primed)return;
+      g.primed=true;
+      // Decoded pixels can be discarded between the opening plate and the
+      // first visible composite. Refresh the actual DOM nodes before the cut.
+      for(const {node} of g.planes)node.decode?.().catch(()=>{});
+    }
     function endFrame(){
       let used=false;
       for(const g of groups.values()){
@@ -120,8 +173,8 @@
       if(used)frames++;
       const active=String(used);if(root.dataset.active!==active)root.dataset.active=active;
     }
-    function dispose(){groups.clear();root.remove();}
-    return {beginFrame,draw,warm,endFrame,dispose,resize(width,height){w=width;h=height;},diagnostics:()=>({directPhotoFrames:frames,groupFrames,layerBuilds:builds,reusedPlanes:reused,culledPlanes:culled,warmedGroups:warmed,nativeTransitions:transitions,regionalFrames,...styleWriter.diagnostics(),activePlanes:[...groups.values()].filter(g=>g.used).reduce((n,g)=>n+g.planes.length,0)})};
+    function dispose(){disposed=true;finishStage();groups.clear();root.remove();for(const node of plates.values())node.width=node.height=1;plates.clear();}
+    return {beginStage,finishStage,beginFrame,draw,warm,prime,preparePlate,endFrame,dispose,resize(width,height){w=width;h=height;},diagnostics:()=>({nativePlates:plates.size,staged,directPhotoFrames:frames,groupFrames,layerBuilds:builds,reusedPlanes:reused,culledPlanes:culled,warmedGroups:warmed,nativeTransitions:transitions,regionalFrames,...styleWriter.diagnostics(),activePlanes:[...groups.values()].filter(g=>g.used).reduce((n,g)=>n+g.planes.length,0)})};
   }
   global.ZTPhotos={create,zoomPlanes,coversViewport,intersectsViewport,createStyleWriter};
 })(window);

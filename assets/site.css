@@ -616,6 +616,66 @@ html.is-opening .opening{background-size:100% 100%;background-position:center;ba
   .opening[data-beijing-scroll="true"][data-beijing-panorama="true"] .flight-caption[data-scene="beijing"] .flight-panorama-note{top:calc(100% + var(--temple-panorama-bottom,62vh) - var(--temple-panorama-top,31vh) + var(--temple-scroll-gap) + clamp(12px,2vh,20px))}
 }
 
+/* Snowline. Gradients travel with the photographs. */
+.flight-prologue{display:none}
+.opening[data-cut="snowline"] .flight-prologue img{animation:title-entry 1.8s cubic-bezier(.2,.6,.2,1) both}
+@keyframes title-entry{from{opacity:.65;transform:translateY(.4em)}to{opacity:1;transform:none}}
+.opening[data-cut="snowline"].is-preparing .flight-stage{animation:approach 4s ease-out both}
+@keyframes approach{from{transform:scale(.945)}to{transform:none}}
+.opening[data-cut="snowline"] .flight-city-weather{z-index:2;contain:paint}
+.opening[data-cut="snowline"] .flight-weather-meta{display:flex;flex-direction:column;align-items:flex-end;width:max-content;max-width:88vw;color:#162435;font-family:var(--mono);font-size:clamp(12px,1.05vw,17px);text-shadow:0 1px 4px #fff9}
+.opening[data-cut="snowline"] .flight-prologue{
+  position:absolute;z-index:2;pointer-events:none;display:block;
+  left:6.8vw;top:48%;transform:translateY(-50%);width:min(27vw,46vh);
+  text-align:center;color:#f4e7cf;text-shadow:0 1px 4px #000;
+}
+.flight-prologue img{display:block;width:100%;height:auto}
+.flight-prologue div{display:flex;align-items:center;justify-content:center;gap:1.2em;
+  margin-top:1.1em;white-space:nowrap;font:500 clamp(10px,1vw,16px)/1.2 var(--mono);letter-spacing:.23em}
+.flight-prologue i{position:relative;display:block;width:22%;height:1px;background:#d7b58680}
+.flight-prologue i::after{content:"";position:absolute;left:0;top:-1.5px;width:4px;height:4px;
+  border-radius:50%;background:#ffe1ad;box-shadow:0 0 9px 2px #ffcd7680;animation:crossing 3s ease-in-out infinite}
+@keyframes crossing{0%{left:0;opacity:0}20%,80%{opacity:1}100%{left:100%;opacity:0}}
+.opening[data-cut="snowline"] .flight-controls{
+  left:max(4vw,16px,env(safe-area-inset-left));border:0;border-radius:0;padding:0;
+  gap:clamp(10px,1.8vw,32px);background:transparent;text-shadow:0 1px 5px #000
+}
+.opening[data-cut="snowline"] .flight-time{flex:1;min-width:0}
+.opening[data-cut="snowline"] .opening-skip{letter-spacing:.13em;text-shadow:inherit}
+.opening[data-cut="snowline"] .flight-status{background:none;color:#c9c8c4;letter-spacing:.08em;text-shadow:0 1px 4px #000}
+.opening[data-cut="snowline"]::after{content:"";position:absolute;inset:auto 0 0;height:15%;pointer-events:none;
+  z-index:1;background:linear-gradient(transparent,#060b1573)}
+.opening[data-cut="snowline"] .flight-photo-group:is([data-scene="santiago"],[data-scene="andes"],[data-palace-panorama="snow"])::after{
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(0deg,#06132680,transparent 36%),radial-gradient(ellipse 58% 45% at 3% 80%,#06112280,transparent)
+}
+/* The glow and mist end above the central roofs. Preserve the original
+   brick, snow and tile colours under the warm winter sky. */
+.opening[data-cut="snowline"] .flight-photo-group[data-palace-panorama="snow"]::after{
+  background:
+    radial-gradient(ellipse 52% 31% at 21% 11%,#ffe6bd8a,#f8d2a331 46%,transparent 85%),
+    linear-gradient(175deg,#52698c28,transparent 34%),
+    linear-gradient(0deg,#06132691,transparent 35%),
+    radial-gradient(ellipse 54% 42% at 2% 82%,#06112282,transparent)
+}
+.opening[data-cut="snowline"] .flight-caption[data-scene="beijing"] .flight-yuwei-title::after{
+  content:"故宫";position:absolute;top:17%;left:calc(100% + .5em);
+  writing-mode:vertical-rl;padding:.16em .04em;line-height:1.2;
+  font-family:"Kaiti SC",KaiTi,"Songti SC","Noto Serif CJK SC",serif;
+  font-size:clamp(12px,.185em,22px);letter-spacing:.08em;color:#ffe7c7;
+  background:#9c2e21ed;border:1px solid #fbd2a3;border-radius:2px;
+  outline:1px solid #912d24;box-shadow:0 1px 4px #25130850;text-shadow:none;
+  transform:rotate(2deg)
+}
+.opening[data-cut="snowline"] .flight-caption[data-scene]{left:6vw;bottom:max(15%,78px)}
+.opening[data-cut="snowline"] .flight-caption[data-scene] strong.flight-brush-title{font-size:clamp(45px,min(7.6vw,12vh),124px)}
+.opening[data-cut="snowline"] .flight-caption[data-scene] small{padding-top:10px;color:#fff1db}
+@media(max-aspect-ratio:23/20){
+  .opening[data-cut="snowline"] .flight-prologue{left:50%;top:74%;transform:translate(-50%,-50%);width:min(65vw,38vh)}
+  .flight-prologue div{margin-top:.7em;font-size:clamp(10px,1.4vh,14px)}
+  .opening[data-cut="snowline"] .flight-caption[data-scene] strong.flight-brush-title{font-size:min(15.3vw,9.4vh)}
+}
+
 /* Expose the moat as a full-frame shot. A stationary scrim keeps the common
    warm-white film titles legible over the ripples without filtering the photo. */
 .flight-photo-group[data-palace-panorama="corner"]::after{

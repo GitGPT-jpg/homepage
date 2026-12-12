@@ -10,7 +10,8 @@
 <meta property="og:description" content="我做面向真实工程任务的智能体。点开光束的两端，看我在智利和北京做的事。">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2304070d'/%3E%3Cpath d='M25 24C23 11 15 7 7 11' fill='none' stroke='%23e9eff8' stroke-width='1.6'/%3E%3Ccircle cx='25' cy='24' r='3.2' fill='%23ffb347'/%3E%3Ccircle cx='7' cy='11' r='3.2' fill='%235fe1ff'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="assets/flight-brush.css?v=cinematic-playback60">
-<link rel="stylesheet" href="assets/site.css?v=palace-corner63">
+<link rel="preload" as="image" href="assets/atmosphere/earth-west.webp" media="(prefers-reduced-motion: no-preference)">
+<link rel="stylesheet" href="assets/site.css?v=europe65">
 <script>
 (function (d) {
   // 够宽够高就整屏铺地图；否则地图在上、内容在下
@@ -193,12 +194,16 @@
 
 <footer class="foot" id="foot">
   <p class="route"><a href="#chile">智利</a><i aria-hidden="true">→</i><a href="#beijing">北京</a></p>
-  <p class="meta"><span id="beam-meta">圣地亚哥 → 北京 · 大圆航线</span><span>地图的明暗是此刻的昼夜</span><a class="replay-flight" href="?opening=59">重看开场</a><a href="assets/atmosphere/CREDITS.md">影像来源</a></p>
+  <p class="meta"><span id="beam-meta">圣地亚哥 → 欧洲上空 → 北京</span><span>地图的明暗是此刻的昼夜</span><a class="replay-flight" href="?opening=59">重看开场</a><a href="assets/atmosphere/CREDITS.md">影像来源</a></p>
 </footer>
 
 <!-- 同一条时间轴控制镜头、景深分层和光线。项目深链接直接进入正文。 -->
 <div class="opening" id="opening" role="dialog" aria-modal="true" aria-label="一束光，从智利到北京">
   <canvas class="flight-stage" aria-hidden="true"></canvas>
+  <div class="flight-prologue" aria-hidden="true">
+    <img src="assets/atmosphere/title-art/digital.svg" alt="一束光" width="300" height="119">
+    <div>SANTIAGO <i></i> BEIJING</div>
+  </div>
   <div class="flight-caption" aria-hidden="true"><strong class="flight-brush-title"></strong><small></small><span class="flight-panorama-note"><span>故宫 · 中轴宫阙</span><span>山海共此一束光</span></span></div>
   <span class="flight-status" role="status" aria-live="polite"></span>
   <div class="flight-controls" aria-label="开场播放控制">
@@ -215,15 +220,15 @@
 <script src="assets/app.js?v=dive3"></script>
 <script src="assets/atmosphere/gpu-ready.js?v=cinematic-playback60"></script>
 <script src="assets/atmosphere/gpu-timer.js?v=cinematic-playback60"></script>
-<script src="assets/atmosphere/orbit.js?v=cinematic-playback60"></script>
+<script src="assets/atmosphere/orbit.js?v=approach66"></script>
 <script src="assets/atmosphere/points.js?v=cinematic-playback60"></script>
-<script src="assets/atmosphere/journey-path.js?v=orbit-turn64"></script>
+<script src="assets/atmosphere/journey-path.js?v=europe65"></script>
 <script src="assets/atmosphere/unfold.js?v=cinematic-playback60"></script>
-<script src="assets/atmosphere/photos.js?v=palace-corner63"></script>
+<script src="assets/atmosphere/photos.js?v=approach66"></script>
 <script src="assets/atmosphere/beijing-weather.js?v=weather-lock64"></script>
-<script src="assets/atmosphere/render.js?v=palace-corner63"></script>
+<script src="assets/atmosphere/render.js?v=approach66"></script>
 <script src="assets/atmosphere/titles.js?v=cinematic-playback60"></script>
 <script src="assets/atmosphere/perf-gate.js?v=cinematic-playback60"></script>
-<script src="assets/opening.js?v=cinematic-playback60"></script>
+<script src="assets/opening.js?v=europe65"></script>
 </body>
 </html>

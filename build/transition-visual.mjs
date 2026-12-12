@@ -34,8 +34,18 @@ export async function readAndesTransition({encoded}) {
     [region.left,region.top+region.height],[region.left+region.width,region.top+region.height]];
   const opaqueMargin=Math.min(...corners.map(([x,y])=>inner-Math.hypot(x-cx,y-cy)));
   check(opaqueMargin>2,'detail patch remains wholly inside the opaque mask');
-  const nodes=Array.from(group.querySelectorAll('img'));
-  const sources=nodes.filter(n=>/\/hd\/andes-p\d-hd\.webp(?:$|\?)/.test(n.getAttribute('src')||''));
+  const nodes=Array.from(group.querySelectorAll('img,canvas[data-source]'));
+  // Build an independent reference from original URLs after the screenshot.
+  // A transferred surface must match the source dimensions as well.
+  const images=await Promise.all(nodes.map(async node=>{
+    if(!node.dataset.source)return node;
+    const source=new Image();
+    source.src=node.dataset.source;
+    await source.decode();
+    check(node.width===source.naturalWidth&&node.height===source.naturalHeight,'original resolution of transferred surface');
+    return source;
+  }));
+  const sources=images.filter(n=>/\/hd\/andes-p\d-hd\.webp(?:$|\?)/.test(n.getAttribute('src')||''));
   const expected=[[4096,2305],[4096,1691],[4096,1690],[3396,1698]];
   check(sources.length===4,'all four original HD mountain planes are present');
   for(let i=0;i<4;i++){
@@ -48,14 +58,15 @@ export async function readAndesTransition({encoded}) {
   const ctx=canvas.getContext('2d',{willReadFrequently:true}),projection=[];
   const project=box=>[(box.left-region.left)*width/region.width,(box.top-region.top)*height/region.height,
     box.width*width/region.width,box.height*height/region.height];
-  for(const node of nodes){
+  for(const [i,node] of nodes.entries()){
+    const source=images[i];
     const s=getComputedStyle(node),box=node.getBoundingClientRect();
     if(s.display==='none'||s.visibility==='hidden'||Number(s.opacity)===0)continue;
-    check(node.complete&&node.naturalWidth>0,'reference plane is decoded');
+    check(source.complete&&source.naturalWidth>0,'reference plane is decoded');
     check(s.mixBlendMode==='normal'||s.mixBlendMode==='screen','known photographic blend mode');
     ctx.globalAlpha=Number(s.opacity);ctx.globalCompositeOperation=s.mixBlendMode==='screen'?'screen':'source-over';
-    ctx.drawImage(node,...project(box));
-    projection.push({src:node.getAttribute('src'),width:node.naturalWidth,height:node.naturalHeight,
+    ctx.drawImage(source,...project(box));
+    projection.push({src:source.getAttribute('src'),width:source.naturalWidth,height:source.naturalHeight,
       box:{left:box.left,top:box.top,width:box.width,height:box.height},alpha:Number(s.opacity),blend:s.mixBlendMode});
   }
   const reference=Array.from(ctx.getImageData(0,0,width,height).data);

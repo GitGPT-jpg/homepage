@@ -1,8 +1,23 @@
 # 一束光，从智利到北京
 
-## 当前故宫镜头与连续航线（Palace58）
+## 越洋与归雁
 
-当前主线保留圣地亚哥实景，穿过分层安第斯绘景后，沿圣地亚哥至故宫的球面大圆跨越太平洋并下降。故宫画面采用历史实拍原件，完整保留各自源图边界；它们不是实时摄像头，也不是地理正射纹理。原天坛版本及其摄影、字幕保护和视觉验收保留在显式 `?beijingScene=temple` 路径。
+开场沿片尾地图的东向弧线飞行，从圣地亚哥出发，越过大西洋和欧洲上空，抵达故宫太和殿。经度向东连续推进，跨越欧洲时镜头减速。这条展示路线与两地之间最短的大圆航线不同。
+
+在无法使用 WebGL 时，开场改用同一条路线的 64 个地球视角。可在仓库根目录运行 `python3 build/bake-europe-orbit.py`，用下文列出的原始地球贴图和两端的 4K 画面重新渲染。原先的太平洋路线和素材仍供旧版使用。
+
+故宫实拍原片未修改。薄雾、暖色天光、远雁和朱印由页面叠加，归雁的飞行和雪花可随进度条回放。
+
+## 雪线与宫阙
+
+- 圣地亚哥选用 Pablo García Saldaña 的 [Skyline of Santiago, Chile](https://commons.wikimedia.org/wiki/File:Skyline_of_Santiago,_Chile.jpg)，[CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)，原片 5760 × 3840。
+- 北京选用 N509FZ 的 [Forbidden City after snow (20200106114634)](https://commons.wikimedia.org/wiki/File:Forbidden_City_after_snow_(20200106114634).jpg)，[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)，原片 7291 × 4861。镜头从景山向南，沿中轴线望向故宫。
+- 两张原片均逐字节保留。播放时按屏幕比例取景，加入镜头移动、明暗渐变及天气效果。故宫照片的演绎沿用 CC BY-SA 4.0。画面为历史影像，天气文字单独获取。安第斯山谷沿用分层绘景。
+- 在地址后加 `?cut=classic` 可看原先的圣地亚哥和角楼落日，加 `?palaceLayout=album` 可看旧版故宫相册。
+
+## 相册版故宫镜头与连续航线（Palace58）
+
+相册版保留圣地亚哥实景，穿过分层安第斯绘景后，沿圣地亚哥至故宫的球面大圆跨越太平洋并下降。故宫画面采用历史实拍原件，完整保留各自源图边界；它们不是实时摄像头，也不是地理正射纹理。原天坛版本及其摄影、字幕保护和视觉验收保留在显式 `?beijingScene=temple` 路径。
 
 - 桌面：Picrazy2（EXIF 作者 ALEXANDER GUO），[Forbidden City, as viewed from Jingshan.jpg](https://commons.wikimedia.org/wiki/File:Forbidden_City,_as_viewed_from_Jingshan.jpg)，拍摄日期 2017-12-24，原始 7273×2937 JPEG，14,306,815 字节，[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)。原件 SHA-256 `b708b99654fc71ac405b256c60e2431c64ecce029e7b118a06be62992adadf23`。
 - 手机：Another Believer，[Beijing (November 2016) - 110.jpg](https://commons.wikimedia.org/wiki/File:Beijing_(November_2016)_-_110.jpg)，拍摄日期 2016-11-20，原始编码 4000×3000 JPEG，EXIF 方向 6，浏览器显示为 3000×4000，3,761,407 字节，[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)。原件 SHA-256 `54693884db93cbdee59c0567a0fad9f4f42ccdd9731232d94f8261e105eac6f8`。这是中轴宫阙、神武门与庭院的竖幅实景，原摄影并未包含东西两侧全部宫界。
