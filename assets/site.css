@@ -649,6 +649,24 @@ html.is-opening .opening{background-size:100% 100%;background-position:center;ba
   content:"";position:absolute;inset:0;pointer-events:none;
   background:linear-gradient(0deg,#06132680,transparent 36%),radial-gradient(ellipse 58% 45% at 3% 80%,#06112280,transparent)
 }
+/* The glow and mist end above the central roofs. Preserve the original
+   brick, snow and tile colours under the warm winter sky. */
+.opening[data-cut="snowline"] .flight-photo-group[data-palace-panorama="snow"]::after{
+  background:
+    radial-gradient(ellipse 52% 31% at 21% 11%,#ffe6bd8a,#f8d2a331 46%,transparent 85%),
+    linear-gradient(175deg,#52698c28,transparent 34%),
+    linear-gradient(0deg,#06132691,transparent 35%),
+    radial-gradient(ellipse 54% 42% at 2% 82%,#06112282,transparent)
+}
+.opening[data-cut="snowline"] .flight-caption[data-scene="beijing"] .flight-yuwei-title::after{
+  content:"故宫";position:absolute;top:17%;left:calc(100% + .5em);
+  writing-mode:vertical-rl;padding:.16em .04em;line-height:1.2;
+  font-family:"Kaiti SC",KaiTi,"Songti SC","Noto Serif CJK SC",serif;
+  font-size:clamp(12px,.185em,22px);letter-spacing:.08em;color:#ffe7c7;
+  background:#9c2e21ed;border:1px solid #fbd2a3;border-radius:2px;
+  outline:1px solid #912d24;box-shadow:0 1px 4px #25130850;text-shadow:none;
+  transform:rotate(2deg)
+}
 .opening[data-cut="snowline"] .flight-caption[data-scene]{left:6vw;bottom:max(15%,78px)}
 .opening[data-cut="snowline"] .flight-caption[data-scene] strong.flight-brush-title{font-size:clamp(45px,min(7.6vw,12vh),124px)}
 .opening[data-cut="snowline"] .flight-caption[data-scene] small{padding-top:10px;color:#fff1db}

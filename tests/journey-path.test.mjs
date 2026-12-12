@@ -5,6 +5,7 @@ import {runInNewContext} from 'node:vm';
 const window={};
 runInNewContext(readFileSync(new URL('../assets/atmosphere/journey-path.js',import.meta.url),'utf8'),{window});
 const {route,greatCircleRoute,mountainCamera,travelLens,smooth,palace,santiago}=window.ZTPalaceJourney;
+const {europe}=window.ZTPalaceJourney;
 const dot=(a,b)=>a.reduce((v,x,i)=>v+x*b[i],0);
 const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
 const length=v=>Math.hypot(...v);
@@ -50,6 +51,45 @@ test('route endpoint records and vectors cannot diverge when the callers later c
   assert.equal(r.from.lat,a[0]);assert.equal(r.to.lon,b[1]);
   assert(Math.abs(angle(r.vector(0),r.vector(1))-r.angle)<2e-12);
 });
+test('all 201 Europe samples coincide with the map beam for the film endpoints',()=>{
+  const sandbox={};runInNewContext(readFileSync(new URL('../assets/core.js',import.meta.url),'utf8'),sandbox);
+  const beam=sandbox.ZT.geo.eastArc(santiago,palace,200,50);
+  for(let i=0;i<=200;i++){
+    const [lat,lon]=europe.at(i/200);
+    assert(Math.abs(lat-beam[i].lat)<1e-10&&Math.abs(lon-beam[i].lon)<1e-10);
+    if(i)assert(lon>beam[i-1].lon);
+  }
+});
+
+test('European flight has no dwell or speed discontinuity and meets the regional descent exactly',()=>{
+  const sample=t=>travelLens(t,1440,900,17,true).p;
+  for(let i=0;i<1000;i++){
+    const t=12.02+3.63*i/1000;
+    assert(sample(t+3.63/1000)>sample(t));
+  }
+  const e=1e-6;
+  for(const t of [12.02,14.44,15.65]){
+    assert(Math.abs((sample(t+e)-2*sample(t)+sample(t-e))/e)<.00001);
+  }
+  assert.equal(sample(12.02),0);assert.equal(sample(15.65),1);
+  assert.deepEqual(Array.from(europe.at(1)),[palace.lat,palace.lon]);
+});
+
+test('the eastbound trail follows the globe even when the pointer offsets the camera',()=>{
+  const rad=Math.PI/180;
+  for(let i=0;i<=100;i++){
+    const p=i/100,[a,b]=europe.at(p),centre=[a-2.8,b+4.5];
+    const project=europe.projectTrail(p,centre,20,30,400),v=centre[0]*rad;
+    for(let j=0;j<=10;j++){
+      const t=Math.max(0,p-.0255*j),[lat,lon]=europe.at(t),l=(lon-centre[1])*rad;
+      const q=project(t),phi=lat*rad;
+      assert(q.front);
+      assert(Math.abs(q.x-(20+400*Math.cos(phi)*Math.sin(l)))<1e-9);
+      assert(Math.abs(q.y-(30-400*(Math.sin(phi)*Math.cos(v)-Math.cos(phi)*Math.cos(l)*Math.sin(v))))<1e-9);
+    }
+  }
+});
+
 test('the mountain camera keeps moving through both original internal scene boundaries',()=>{
   for(const t of [9.73,12.02])for(const depth of [.08,.3,.56,1]){
     const e=1e-4,a=mountainCamera(t-e,depth),b=mountainCamera(t,depth),c=mountainCamera(t+e,depth);

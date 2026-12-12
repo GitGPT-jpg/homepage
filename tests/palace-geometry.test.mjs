@@ -1,4 +1,5 @@
 import test from 'node:test';
+import {createHash} from 'node:crypto';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
@@ -92,7 +93,7 @@ async function rendererFixture({search='',width=1440,height=900,dpr=2,includeJou
       this.file=file;requested.push(file);
       const original=file.endsWith('/beijing-palace-snow.jpg')?{width:7291,height:4861}:
         file.endsWith('/santiago-alpenglow.jpg')?{width:5760,height:3840}:originals.find(source=>source.src===file);
-      const atlas=file.endsWith('/earth-palace-turn-hd.webp');
+      const atlas=/\/earth-(?:europe|palace)-turn-hd\.webp$/.test(file);
       this.naturalWidth=original?.width??(file===oldHero?5887:atlas?6144:4096);
       this.naturalHeight=original?.height??(file===oldHero?3790:atlas?6144:4096);
       const settle=()=>{if(!this.cancelled){if((failPalace&&original)||(failAtlas&&atlas))return this.onerror?.();return this.onload?.();}};
@@ -207,14 +208,45 @@ test('only an explicit complete legacy selector uses the historical Temple sourc
   }
 });
 
-test('the unavailable-WebGL route uses the new full-size Palace atlas and endpoint without the old Atlantic/Temple plates',async()=>{
+test('the production camera crosses the Atlantic and Europe before reaching the Palace',async()=>{
+  const s=await rendererFixture();
+  try{
+    for(const [t,minLon,maxLon,minLat,maxLat] of [
+      [13.2,-42,-36,1,7],[14.2,4,8,43,47],[14.4,12,16,47,51],[14.6,22,27,51,56],[15,64,68,55,60]
+    ]){
+      s.renderer.render(t,0,0,false);
+      const {lat,lon}=s.orbits.at(-1);
+      assert(lon>minLon&&lon<maxLon&&lat>minLat&&lat<maxLat,'wrong hemisphere at '+t);
+    }
+    assert.equal(s.renderer.diagnostics().route,'europe');
+  }finally{s.renderer.dispose();}
+});
+
+test('the classic cut still uses its original Pacific orbit and registered atlas',async()=>{
+  const s=await rendererFixture({search:'?cut=classic',orbitReady:false});
+  try{
+    s.renderer.render(14.4,0,0,false);
+    assert.equal(s.renderer.diagnostics().route,'pacific');
+    assert(s.draws.some(draw=>draw.src.endsWith('/earth-palace-turn-hd.webp')));
+  }finally{s.renderer.dispose();}
+});
+
+test('the shipped 64-view Europe atlas is the reviewed 6144 × 6144 WebP',()=>{
+  const data=readFileSync(new URL('../assets/atmosphere/hd/earth-europe-turn-hd.webp',import.meta.url));
+  assert.equal(data.subarray(8,16).toString(),'WEBPVP8X');
+  assert.equal(data.readUIntLE(24,3)+1,6144);
+  assert.equal(data.readUIntLE(27,3)+1,6144);
+  assert.equal(createHash('sha256').update(data).digest('hex'),'3dfc3dc95d9a6e7cd5c84b6aee224e8a1da4b374382fbff5af4b255f1f8518d5');
+});
+
+test('the unavailable-WebGL route uses the full-size eastbound atlas and Palace endpoint',async()=>{
   const s=await rendererFixture({orbitReady:false});
   try{
-    assert(s.requested.includes('assets/atmosphere/hd/earth-palace-turn-hd.webp'));
+    assert(s.requested.includes('assets/atmosphere/hd/earth-europe-turn-hd.webp'));
     assert(s.requested.includes('assets/atmosphere/hd/earth-palace-4k.webp'));
     assert(!s.requested.some(file=>/earth-(?:east|turn)(?:[-.])/.test(file)));
     s.renderer.render(15,0,0,false);
-    assert(s.draws.some(draw=>draw.src==='assets/atmosphere/hd/earth-palace-turn-hd.webp'));
+    assert(s.draws.some(draw=>draw.src==='assets/atmosphere/hd/earth-europe-turn-hd.webp'));
     s.draws.length=0;s.renderer.render(25.32,0,0,false);
     assert(s.draws.some(draw=>draw.src==='assets/atmosphere/hd/earth-palace-4k.webp'));
   }finally{s.renderer.dispose();}
@@ -223,14 +255,14 @@ test('the unavailable-WebGL route uses the new full-size Palace atlas and endpoi
 test('a later Earth context loss waits for the actual new atlas and never substitutes two endpoint plates',async()=>{
   const s=await rendererFixture({holdAtlas:true});
   try{
-    assert(!s.requested.some(file=>file.endsWith('/earth-palace-turn-hd.webp')));
+    assert(!s.requested.some(file=>file.endsWith('/earth-europe-turn-hd.webp')));
     s.loseEarth();assert.equal(s.renderer.canRender(15),false);
-    await Promise.resolve();assert(s.requested.includes('assets/atmosphere/hd/earth-palace-turn-hd.webp'));
+    await Promise.resolve();assert(s.requested.includes('assets/atmosphere/hd/earth-europe-turn-hd.webp'));
     assert.equal(s.renderer.canRender(15),false);
     await s.resolveAtlas();
     assert.equal(s.renderer.canRender(15),true);
     s.renderer.render(15,0,0,false);
-    assert(s.draws.some(draw=>draw.src==='assets/atmosphere/hd/earth-palace-turn-hd.webp'));
+    assert(s.draws.some(draw=>draw.src==='assets/atmosphere/hd/earth-europe-turn-hd.webp'));
     assert.equal(s.renderer.diagnostics().missingOrbitFallbackFrames,0);
   }finally{s.renderer.dispose();}
 });
@@ -239,7 +271,7 @@ test('an unavailable route atlas remains a visible source failure rather than qu
   const s=await rendererFixture({orbitReady:false,failAtlas:true});
   try{
     assert.equal(s.renderer.canRender(15),false);
-    assert(s.renderer.diagnostics().failedImages.includes('hd/earth-palace-turn-hd.webp'));
+    assert(s.renderer.diagnostics().failedImages.includes('hd/earth-europe-turn-hd.webp'));
     s.renderer.render(15,0,0,false); // Deliberate guard bypass must remain disqualifying evidence.
     assert.equal(s.renderer.diagnostics().missingOrbitFallbackFrames,1);
     assert(!s.draws.some(draw=>/earth-(?:west|palace-4k)/.test(draw.src)));

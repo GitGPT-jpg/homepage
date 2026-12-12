@@ -1,5 +1,13 @@
 # 一束光，从智利到北京
 
+## 越洋与归雁
+
+开场沿片尾地图的东向弧线飞行，从圣地亚哥出发，越过大西洋和欧洲上空，抵达故宫太和殿。经度向东连续推进，跨越欧洲时镜头减速。这条展示路线与两地之间最短的大圆航线不同。
+
+在无法使用 WebGL 时，开场改用同一条路线的 64 个地球视角。可在仓库根目录运行 `python3 build/bake-europe-orbit.py`，用下文列出的原始地球贴图和两端的 4K 画面重新渲染。原先的太平洋路线和素材仍供旧版使用。
+
+故宫实拍原片未修改。薄雾、暖色天光、远雁和朱印由页面叠加，归雁的飞行和雪花可随进度条回放。
+
 ## 雪线与宫阙
 
 - 圣地亚哥选用 Pablo García Saldaña 的 [Skyline of Santiago, Chile](https://commons.wikimedia.org/wiki/File:Skyline_of_Santiago,_Chile.jpg)，[CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)，原片 5760 × 3840。
