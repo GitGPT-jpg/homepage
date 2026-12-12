@@ -90,7 +90,8 @@ async function rendererFixture({search='',width=1440,height=900,dpr=2,includeJou
   class Image{
     set src(file){
       this.file=file;requested.push(file);
-      const original=originals.find(source=>source.src===file);
+      const original=file.endsWith('/beijing-palace-snow.jpg')?{width:7291,height:4861}:
+        file.endsWith('/santiago-alpenglow.jpg')?{width:5760,height:3840}:originals.find(source=>source.src===file);
       const atlas=file.endsWith('/earth-palace-turn-hd.webp');
       this.naturalWidth=original?.width??(file===oldHero?5887:atlas?6144:4096);
       this.naturalHeight=original?.height??(file===oldHero?3790:atlas?6144:4096);
@@ -124,9 +125,35 @@ async function rendererFixture({search='',width=1440,height=900,dpr=2,includeJou
     loseEarth(){orbitReady=false;},resolveAtlas(){return Promise.all(pendingAtlas.splice(0).map(settle=>settle()));}};
 }
 
-test('the default corner-tower shot fills the screen and keeps its roof visible while the camera moves',async()=>{
-  for(const [width,height] of [[1440,900],[390,844],[844,390]]){
+test('the new city shots keep their original aspect, central subject and full cover in motion',async()=>{
+  for(const [width,height] of [[1440,900],[390,844],[844,390],[2560,1080]]){
     const s=await rendererFixture({width,height});
+    try{
+      for(const [variant,file,shots,x,y] of [
+        ['alpenglow','santiago-alpenglow.jpg',[4.6,5.5,7.5],.772,.32],
+        ['snow','beijing-palace-snow.jpg',[17.8,19.5,21.8],.496,.462]
+      ]){
+        let previousWidth=0;
+        for(const [i,t] of shots.entries()){
+          s.renderer.render(t,i-1,1-i,false);
+          const p=s.photos.at(-1).planes[0];
+          assert.equal(p.variant,variant);
+          assert(p.image.src.endsWith('/'+file));
+          near(p.width/p.height,p.image.width/p.image.height);
+          assert(p.x<=0&&p.y<=0&&p.x+p.width>=width-.01&&p.y+p.height>=height-.01);
+          assert(p.x+p.width*x>width*.35&&p.x+p.width*x<width*.90);
+          assert(p.y+p.height*y>height*.15&&p.y+p.height*y<height*.65);
+          assert(p.width>previousWidth);
+          previousWidth=p.width;
+        }
+      }
+    }finally{s.renderer.dispose();}
+  }
+});
+
+test('the archived corner-tower shot fills the screen and keeps its roof visible while the camera moves',async()=>{
+  for(const [width,height] of [[1440,900],[390,844],[844,390]]){
+    const s=await rendererFixture({width,height,search:'?cut=classic'});
     try{
       for(const [t,look] of [[17.8,-1],[19.5,0],[21.8,1]]){
         s.renderer.render(t,look,look,false);

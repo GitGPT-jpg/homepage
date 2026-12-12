@@ -10,6 +10,7 @@
   }
 
   const canvas=opening.querySelector('.flight-stage');
+  const prologue=opening.querySelector('.flight-prologue');
   const caption=opening.querySelector('.flight-caption');
   const pause=document.getElementById('flight-pause'), time=document.getElementById('flight-time');
   const skip=document.getElementById('opening-skip');
@@ -88,6 +89,10 @@
   const titleBeats=[['santiago',4.62,7.30],['andes',9.87,11.92],['beijing',18.22,21.38],['digital',26.85,28.6]];
   const ease=(x)=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x);};
   function updateCaption(){
+    if(prologue){
+      const opacity=String(1-ease((t-.45)/.95));
+      if(prologue.style.opacity!==opacity)prologue.style.opacity=opacity;
+    }
     const beat=titleBeats.find(([,start,end])=>t>start && t<end);
     const id=beat?.[0]||'';
     if(id!==captionId){
@@ -215,7 +220,7 @@
   window.addEventListener('hashchange',()=>finish(true),listen);
   document.addEventListener('visibilitychange',()=>{if(document.hidden) finish(true);},listen);
 
-  status.textContent='正在准备高清场景';opening.classList.add('is-waiting');
+  status.textContent='正在准备高清场景';opening.classList.add('is-waiting','is-preparing');
   deadline=setTimeout(()=>finish(true,false,'startup-timeout'),12000);
   try {
     renderer=window.ZTAtmosphere.create(canvas,wake);
@@ -224,7 +229,7 @@
       if(closed) return;
       clearTimeout(deadline);
       if(!ok){finish(true,false,'preflight-unavailable');return;}
-      status.textContent='';opening.classList.remove('is-waiting');
+      status.textContent='';opening.classList.remove('is-waiting','is-preparing');
       ready=true;draw();if(!waiting)wake();
     },()=>finish(true,false,'preflight-rejected'));
   } catch (_) {finish(true,false,'renderer-init-failed');}

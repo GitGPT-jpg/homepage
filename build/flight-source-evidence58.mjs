@@ -24,6 +24,8 @@ const retainedPins=Object.freeze({
 const legacyPins=Object.freeze({'beijing-panorama-cinema.webp':'f6fe1aac4fca05c57342856bdb586bc85fbb731c','beijing-cinema.webp':'0bfab55c96da2dd2413a41507ae23d563c4333b7','beijing-tall-cinema.webp':'b36ac05630668e4b4c833f71d6a48385a9e5688c'});
 const mistPin='62ced202021455355576dae4fe60eb6f3a930f3e';
 const palacePins=Object.freeze({
+  'santiago-alpenglow.jpg':{sha256:'bd5bd1833bb49df87e50437d564b466d618a47bcec670fd56445333438fa3c21',bytes:2448457,raw:[5760,3840],display:[5760,3840],orientation:1},
+  'beijing-palace-snow.jpg':{sha256:'9c563b6b4c7bcaa80a0e3f758e0b80abc0bea6f6f8a41f3b0447e0611bf689d6',bytes:8920418,raw:[7291,4861],display:[7291,4861],orientation:1},
   'beijing-palace-corner.webp':{sha256:'a6393f31b3bfa6ebb38aafed0bb0e0ba4cf9c9699ce3c17b0156ff9d2c6d14e0',bytes:6249962,raw:[4752,3168],display:[4752,3168],orientation:1},
   'beijing-palace-wide.jpg':{sha256:'b708b99654fc71ac405b256c60e2431c64ecce029e7b118a06be62992adadf23',bytes:14306815,raw:[7273,2937],display:[7273,2937],orientation:1},
   'beijing-palace-axis.jpg':{sha256:'54693884db93cbdee59c0567a0fad9f4f42ccdd9731232d94f8261e105eac6f8',bytes:3761407,raw:[4000,3000],display:[3000,4000],orientation:6},
@@ -72,17 +74,17 @@ export function readImageHeader58(bytes){
 }
 
 export function expectedFlightPhotoSpec58(policy,viewport){
-  if(!['main99','flight55','palace58','corner63'].includes(policy))throw Error('Unknown exact source policy');
+  if(!['main99','flight55','palace58','corner63','snowline'].includes(policy))throw Error('Unknown exact source policy');
   if(!positive(viewport?.width)||!positive(viewport?.height)||!positive(viewport?.dpr))throw Error('Missing actual intended native viewport');
   const files={},add=(name,role)=>{const path=hd+name,p=palacePins[name];files[path]={path,role,expectedGitBlob:retainedPins[name]??legacyPins[name]??null,expectedSha256:p?.sha256??null,expectedBytes:p?.bytes??null,expectedDisplay:p?.display??expectedDimensions[name]??(/-(17|88|460|region)-hd\.webp$/.test(name)?name.includes('-17-')?[1700,1700]:[4096,4096]:null),expectedRaw:p?.raw??null,expectedOrientation:p?.orientation??1};};
   for(let i=0;i<4;i++)add('andes-p'+i+'-hd.webp','andes');
   files[base+'mist.webp']={path:base+'mist.webp',role:'mist',expectedGitBlob:mistPin,expectedSha256:null,expectedBytes:null,expectedDisplay:[640,180],expectedRaw:null,expectedOrientation:1};
   for(const level of ['17','88','460','region'])add('santiago-'+level+'-hd.webp','santiago-region');
-  if(policy==='main99')for(let i=0;i<3;i++)add('santiago-p'+i+'-hd.webp','santiago');else add('santiago-cinema.webp','santiago');
+  if(policy==='main99')for(let i=0;i<3;i++)add('santiago-p'+i+'-hd.webp','santiago');else add(policy==='snowline'?'santiago-alpenglow.jpg':'santiago-cinema.webp','santiago');
   const tall=viewport.width/viewport.height<.84;
   let selected;
-  if((policy==='palace58'||policy==='corner63')){
-    selected=policy==='corner63'?'beijing-palace-corner.webp':'beijing-palace-'+(tall?'axis':'wide')+'.jpg';add(selected,'beijing');
+  if((policy==='palace58'||policy==='corner63'||policy==='snowline')){
+    selected=policy==='snowline'?'beijing-palace-snow.jpg':policy==='corner63'?'beijing-palace-corner.webp':'beijing-palace-'+(tall?'axis':'wide')+'.jpg';add(selected,'beijing');
     for(const level of ['17','88','460','region'])add('palace-'+level+'-hd.webp','beijing-region');
   }else{
     selected=policy==='flight55'?'beijing-hero-cinema.webp':tall?'beijing-tall-cinema.webp':'beijing-panorama-cinema.webp';add(selected,'beijing');
@@ -97,8 +99,8 @@ export async function readFlightPhotoManifest58(root,{head,policy,viewport}={}){
     pixelDecodePerformed:false,sourceIdentityOnly:true};
   try{
     if(typeof head!=='string'||!(/^[0-9a-f]{40}$/).test(head))throw Error('Expected exact full Git SHA');
-    if(policy!=='palace58'&&policy!=='corner63'&&head!==FLIGHT_PHOTO_HEADS58[policy])throw Error('Policy does not match exact historical HEAD');
-    if((policy==='palace58'||policy==='corner63')&&Object.values(FLIGHT_PHOTO_HEADS58).includes(head))throw Error('Historical HEAD cannot acquire palace candidate policy');
+    if(policy!=='palace58'&&policy!=='corner63'&&policy!=='snowline'&&head!==FLIGHT_PHOTO_HEADS58[policy])throw Error('Policy does not match exact historical HEAD');
+    if((policy==='palace58'||policy==='corner63'||policy==='snowline')&&Object.values(FLIGHT_PHOTO_HEADS58).includes(head))throw Error('Historical HEAD cannot acquire palace candidate policy');
     result.actualHead=execFileSync('git',['-C',resolve(root),'rev-parse','HEAD'],{encoding:'utf8'}).trim();if(result.actualHead!==head)throw Error('Actual checkout HEAD mismatch');
     const spec=expectedFlightPhotoSpec58(policy,viewport);Object.assign(result,{selectedBeijing:spec.selectedBeijing,selectedVariant:spec.selectedVariant});
     for(const [path,expected]of Object.entries(spec.files)){
@@ -113,7 +115,7 @@ export async function readFlightPhotoManifest58(root,{head,policy,viewport}={}){
         result.readErrors.push(...issues.map(issue=>path+':'+issue));
       }catch(error){result.readErrors.push(path+':'+String(error));}
     }
-    if((policy==='palace58'||policy==='corner63')){
+    if((policy==='palace58'||policy==='corner63'||policy==='snowline')){
       for(const path of [base+'palace-sources.json',hd+'palace-regions.json']){
         const bytes=await readFile(resolve(root,path));result.manifests[path]={sha256:digest(bytes),bytes:bytes.length};const manifest=JSON.parse(bytes);
         if(path.endsWith('palace-sources.json')){
@@ -233,7 +235,7 @@ export function assessFlightPhotoSources58(raw,manifest,{viewport,origin}={}){
   let spec;try{spec=expectedFlightPhotoSpec58(manifest?.policy,viewport);}catch(error){issues.push(String(error));}
   if(!spec)return {qualified:false,issues,accounting,fullFilmAcceptance:false,visiblePixelAcceptance:false,physicalGpuFpsAcceptance:false};
   need(manifest.selectedBeijing===spec.selectedBeijing&&manifest.selectedVariant===spec.selectedVariant,'selected-native-source-mismatch');
-  need(typeof manifest.head==='string'&&/^[0-9a-f]{40}$/.test(manifest.head)&&manifest.actualHead===manifest.head&&((manifest.policy==='palace58'||manifest.policy==='corner63')?!Object.values(FLIGHT_PHOTO_HEADS58).includes(manifest.head):manifest.head===FLIGHT_PHOTO_HEADS58[manifest.policy]),'exact-version-head-policy');
+  need(typeof manifest.head==='string'&&/^[0-9a-f]{40}$/.test(manifest.head)&&manifest.actualHead===manifest.head&&((manifest.policy==='palace58'||manifest.policy==='corner63'||manifest.policy==='snowline')?!Object.values(FLIGHT_PHOTO_HEADS58).includes(manifest.head):manifest.head===FLIGHT_PHOTO_HEADS58[manifest.policy]),'exact-version-head-policy');
   for(const [path,expected]of Object.entries(spec.files)){
     const f=manifest.files?.[path];need(f?.qualified===true&&Array.isArray(f?.issues)&&f.issues.length===0&&f.path===path&&positive(f.width)&&positive(f.height)&&uint(f.bytes)&&f.bytes>0&&/^[0-9a-f]{64}$/.test(f.sha256),'file-manifest-incomplete:'+path);
     if(expected.expectedGitBlob)need(f?.gitBlob===expected.expectedGitBlob,'file-retained-identity:'+path);
@@ -262,7 +264,7 @@ export function assessFlightPhotoSources58(raw,manifest,{viewport,origin}={}){
     if(r.group==='andes'&&entries.length===6&&paths.length===6&&[0,1,2,3].every(i=>paths.filter(p=>p===hd+'andes-p'+i+'-hd.webp').length===1)&&paths.filter(p=>p===base+'mist.webp').length===2)andesComplete=true;
     if(r.group==='santiago'){
       if(manifest.policy==='main99'){if(entries.length===5&&paths.length===5&&[0,1,2].every(i=>paths.filter(p=>p===hd+'santiago-p'+i+'-hd.webp').length===1)&&paths.filter(p=>p===base+'mist.webp').length===2)santiagoComplete=true;}
-      else if(entries.length===1&&paths[0]===hd+'santiago-cinema.webp')santiagoComplete=true;
+      else if(entries.length===1&&paths[0]===hd+(manifest.policy==='snowline'?'santiago-alpenglow.jpg':'santiago-cinema.webp'))santiagoComplete=true;
     }
     if((r.group==='beijing'||r.group==='beijing-tall')&&entries.length===1&&paths.length===1&&paths[0]===spec.selectedBeijing)beijingComplete=true;
     if(r.group==='region')for(const path of paths)if(['santiago-region','beijing-region'].includes(spec.files[path]?.role))seenRegional.add(path);

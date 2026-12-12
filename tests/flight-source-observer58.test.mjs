@@ -56,7 +56,7 @@ function sourceFixture(policy='palace58',vp=viewport){
   const p=(path,extra={})=>{const file=m.files[path];if(!images.has(path))images.set(path,image(path,file.width,file.height));return plane(images.get(path),{width:vp.width,height:vp.height,...extra});};
   const region=role=>Object.values(m.files).filter(x=>x.role===role).map(x=>p(x.path));
   frame(f,2,[['region',region('santiago-region')]]);
-  const city=policy==='main99'?[p(hd+'santiago-p0-hd.webp'),p(hd+'santiago-p1-hd.webp'),p(base+'mist.webp',{mode:'mist',alpha:.16}),p(base+'mist.webp',{mode:'mist',alpha:.16}),p(hd+'santiago-p2-hd.webp')]:[p(hd+'santiago-cinema.webp')];
+  const city=policy==='main99'?[p(hd+'santiago-p0-hd.webp'),p(hd+'santiago-p1-hd.webp'),p(base+'mist.webp',{mode:'mist',alpha:.16}),p(base+'mist.webp',{mode:'mist',alpha:.16}),p(hd+'santiago-p2-hd.webp')]:[p(hd+(policy==='snowline'?'santiago-alpenglow.jpg':'santiago-cinema.webp'))];
   frame(f,5,[['santiago',city]]);
   const andes=[p(hd+'andes-p0-hd.webp'),p(hd+'andes-p1-hd.webp'),p(hd+'andes-p2-hd.webp'),p(base+'mist.webp',{mode:'mist',alpha:.32}),p(base+'mist.webp',{mode:'mist',alpha:.32}),p(hd+'andes-p3-hd.webp')];
   frame(f,10,[['andes',andes]]);
@@ -185,6 +185,18 @@ test('accounting tampering cannot pass by retaining only total compressed count'
 
 test('three exact version policies retain distinct original source workloads',()=>{
   for(const policy of ['main99','flight55','palace58']){const s=sourceFixture(policy),checked=s.assess();assert.deepEqual(checked.issues,[]);assert.equal(checked.qualified,true);assert.equal(checked.fullFilmAcceptance,false);assert.equal(checked.visiblePixelAcceptance,false);assert.equal(checked.physicalGpuFpsAcceptance,false);assert.equal(checked.domain.otherOrientationNaturalFilm,'unverified');}
+});
+
+test('snowline evidence binds both native photographs and rejects altered source hashes',()=>{
+  for(const vp of [viewport,{width:390,height:844,dpr:2}]){
+    for(const [file,width,height] of [['santiago-alpenglow.jpg',5760,3840],['beijing-palace-snow.jpg',7291,4861]]){
+      const s=sourceFixture('snowline',vp),photo=s.m.files[hd+file];
+      assert.equal(s.assess().qualified,true);
+      assert.deepEqual([photo.width,photo.height],[width,height]);
+      photo.sha256='f'.repeat(64);
+      assert.equal(s.assess().qualified,false);
+    }
+  }
 });
 
 test('portrait policy requires EXIF-oriented axis dimensions and cannot borrow wide-film evidence',()=>{
