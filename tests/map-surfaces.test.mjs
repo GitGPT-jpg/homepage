@@ -14,7 +14,19 @@ function fixture({context=true,delay}={}){
     return bitmap;
   };
   const document={createElement:()=>({
-    dataset:{},setAttribute(){},remove(){},getContext(type){
+    dataset:{},style:{},children:[],setAttribute(){},
+    appendChild(node){node.remove();node.parentNode=this;this.children.push(node);},
+    insertBefore(node,sibling){
+      node.remove();node.parentNode=this;
+      this.children.splice(sibling?this.children.indexOf(sibling):this.children.length,0,node);
+    },
+    replaceChildren(){for(const child of [...this.children])child.remove();},
+    remove(){
+      if(!this.parentNode)return;
+      this.parentNode.children.splice(this.parentNode.children.indexOf(this),1);
+      this.parentNode=null;
+    },
+    getContext(type){
       assert.equal(type,'bitmaprenderer');
       return context?{transferFromImageBitmap(source){assert.equal(source,bitmap);events.push('transferred');}}:null;
     }
@@ -24,8 +36,8 @@ function fixture({context=true,delay}={}){
     return {ok:true,url,blob:async()=>'encoded'};
   };
   runInNewContext(code,{window,document,fetch});
-  const photos=window.ZTPhotos.create({parentNode:{insertBefore(){}}});
-  return {photos,events,src,url};
+  const parent=document.createElement('div'),photos=window.ZTPhotos.create({parentNode:parent});
+  return {photos,events,src,url,root:parent.children[0]};
 }
 
 test('map backing retains the fetched URL and native dimensions and releases pixels on disposal',async()=>{
@@ -56,4 +68,54 @@ test('unsupported transfer falls back before spending any network bytes',async()
   const {photos,events,src}=fixture({context:false});
   assert.equal(await photos.preparePlate(src),null);
   assert.deepEqual(events,[]);
+});
+
+
+test('only the opaque preview stages original bitmaps, released before the first film frame',async()=>{
+  const {photos,src,root}=fixture();
+  photos.beginStage();photos.beginStage();
+  const map=await photos.preparePlate(src);
+  const rack=root.children[0];
+  assert.equal(root.children.length,1);
+  assert.equal(rack.style.inset,'25%');
+  assert.equal(rack.children[0],map.surface);
+  assert.equal(map.surface.width,4096);
+  assert.equal(photos.diagnostics().directPhotoFrames,0);
+  photos.finishStage();
+  assert.equal(root.children.length,0);
+  assert.equal(rack.children.length,0);
+  photos.beginStage();
+  assert.equal(root.children.length,0,'a late high-res preview cannot reopen the staging layer');
+  photos.beginFrame();
+  assert(photos.draw([{image:map,x:-240,y:-120,width:1440,height:1440}],{key:'region'}));
+  photos.endFrame();
+  assert.equal(root.children[0].children[0],map.surface,'the movie uses the identical backing store');
+  assert.equal(map.surface.style.width,'4096px');
+  assert.equal(photos.diagnostics().staged,1);
+  photos.dispose();
+});
+
+test('a late decode after the loading screen stays detached until its actual scene',async()=>{
+  let resolve;
+  const {photos,src,root}=fixture({delay:new Promise(r=>{resolve=r;})});
+  photos.beginStage();
+  const loading=photos.preparePlate(src);
+  await new Promise(done=>setImmediate(done));
+  photos.finishStage();resolve();
+  const plate=await loading;
+  assert.equal(root.children.length,0);
+  assert.equal(photos.diagnostics().staged,0);
+  assert.equal(plate.surface.height,4096);
+  photos.dispose();
+});
+
+test('skipping during preflight drops staged nodes and releases their pixels',async()=>{
+  const {photos,src,root}=fixture();
+  photos.beginStage();
+  const plate=await photos.preparePlate(src);
+  photos.dispose();
+  assert.equal(root.children.length,0);
+  assert.equal(plate.surface.width,1);
+  photos.beginStage();
+  assert.equal(root.children.length,0);
 });

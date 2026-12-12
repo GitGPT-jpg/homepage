@@ -47,7 +47,22 @@
     // Keep each decoded native source in one transferable backing store. A new
     // WebP decode for each tile scale can exceed the entire zoom interval.
     const plates=new Set();
-    let disposed=false;
+    let disposed=false,staging=null,staged=0,stageDone=false;
+    // Give the compositor its native backing stores while the opaque Earth
+    // preview is on top. Stay well inside the preview's 0.945 entrance scale.
+    // No additional image copies or reads and no extra wait for slow downloads.
+    function beginStage(){
+      if(stageDone||staging||disposed)return;
+      staging=document.createElement('div');
+      staging.className='flight-photo-group';
+      staging.style.inset='25%';
+      root.appendChild(staging);
+    }
+    function finishStage(){
+      stageDone=true;
+      if(!staging)return;
+      staging.replaceChildren();staging.remove();staging=null;
+    }
     async function preparePlate(src,signal){
       if(disposed||typeof global.createImageBitmap!=='function')return null;
       const surface=document.createElement('canvas');
@@ -64,6 +79,12 @@
         context.transferFromImageBitmap(bitmap);
         surface.dataset.source=response.url;
         plates.add(surface);
+        if(staging){
+          surface.className='flight-photo-plane';
+          surface.style.width=surface.style.height='100%';
+          staging.appendChild(surface);
+          staged++;
+        }
         return {src,currentSrc:response.url,complete:true,surface,
           naturalWidth:surface.width,naturalHeight:surface.height};
       }finally{bitmap.close();}
@@ -152,8 +173,8 @@
       if(used)frames++;
       const active=String(used);if(root.dataset.active!==active)root.dataset.active=active;
     }
-    function dispose(){disposed=true;groups.clear();root.remove();for(const node of plates.values())node.width=node.height=1;plates.clear();}
-    return {beginFrame,draw,warm,prime,preparePlate,endFrame,dispose,resize(width,height){w=width;h=height;},diagnostics:()=>({nativePlates:plates.size,directPhotoFrames:frames,groupFrames,layerBuilds:builds,reusedPlanes:reused,culledPlanes:culled,warmedGroups:warmed,nativeTransitions:transitions,regionalFrames,...styleWriter.diagnostics(),activePlanes:[...groups.values()].filter(g=>g.used).reduce((n,g)=>n+g.planes.length,0)})};
+    function dispose(){disposed=true;finishStage();groups.clear();root.remove();for(const node of plates.values())node.width=node.height=1;plates.clear();}
+    return {beginStage,finishStage,beginFrame,draw,warm,prime,preparePlate,endFrame,dispose,resize(width,height){w=width;h=height;},diagnostics:()=>({nativePlates:plates.size,staged,directPhotoFrames:frames,groupFrames,layerBuilds:builds,reusedPlanes:reused,culledPlanes:culled,warmedGroups:warmed,nativeTransitions:transitions,regionalFrames,...styleWriter.diagnostics(),activePlanes:[...groups.values()].filter(g=>g.used).reduce((n,g)=>n+g.planes.length,0)})};
   }
   global.ZTPhotos={create,zoomPlanes,coversViewport,intersectsViewport,createStyleWriter};
 })(window);

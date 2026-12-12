@@ -549,6 +549,7 @@ void main(){
     }
     function seal() {sealed=true;prepared.dispose();if(!ready)releaseTextures();}
     function resize(width,height,ratio) {
+      lastView=null;
       logicalWidth=width;
       pixelRatio=ratio;
       canvas.width=Math.max(1,Math.round(width*ratio));canvas.height=Math.max(1,Math.round(height*ratio));
@@ -556,6 +557,7 @@ void main(){
       gl.uniform2f(uniforms.resolution,canvas.width,canvas.height);
       allocateCache();allocateMesh();
     }
+    let lastView=null,reusedFrames=0;
     let mounted=false,directFrame=false,shown=false,directFrames=0,copyFrames=0,cacheWarmups=0,preflightGpu={status:'not-run',ms:0};
     const timer=global.ZTFlightGpuTimer?.create(gl,'orbit');
     function mount(before){
@@ -567,6 +569,17 @@ void main(){
     function endFrame(){if(mounted&&shown!==directFrame){shown=directFrame;canvas.hidden=!shown;}}
     function draw(context,width,height,cx,cy,radius,lat,lon,digital=0,direct=false,stationary=false,preflight=false) {
       if(!ready || lost || !alive) return false;
+      // The first title animates over a still globe. Leave the last displayed
+      // canvas untouched until the camera or material changes. Never read the
+      // discarded WebGL back buffer or reuse it for a copy or after a hide.
+      const repeatable=mounted&&direct&&!stationary&&!preflight&&digital===0;
+      const prior=lastView;
+      if(repeatable&&shown&&prior&&prior.cx===cx&&prior.cy===cy&&prior.radius===radius&&
+        prior.lat===lat&&prior.lon===lon&&prior.lightingMode===lightingMode&&
+        prior.textureAniso===textureAniso&&prior.dayEnabled===dayEnabled&&prior.meshEnabled===meshEnabled){
+        directFrame=true;reusedFrames++;return true;
+      }
+      lastView=repeatable?{cx,cy,radius,lat,lon,lightingMode,textureAniso,dayEnabled,meshEnabled}:null;
       gl.uniform2f(uniforms.centre,cx*pixelRatio,canvas.height-cy*pixelRatio);
       gl.uniform1f(uniforms.radius,radius*pixelRatio);
       const phi=lat*Math.PI/180;gl.uniform2f(uniforms.cameraLat,Math.sin(phi),Math.cos(phi));gl.uniform1f(uniforms.longitude,lon*Math.PI/180);
@@ -630,12 +643,12 @@ void main(){
       }
       return true;
     }
-    async function prewarmStationary(width,height,origin={lat:39.8837,lon:116.4066}){
+    async function prewarmStationary(width,height,origin={lat:39.8837,lon:116.4066},timeoutMs=450){
       if(!ready||lost||!alive||!cacheFbo){preflightGpu={status:'unavailable',ms:0};return preflightGpu;}
       try{
         const radius=Math.min(width,height)*.432;
         const ok=draw(null,width,height,width*.5,height*.49,radius,origin.lat,origin.lon,0,true,true,true);
-        preflightGpu=ok?(await global.ZTFlightGpuReady?.wait(gl,450,()=>alive&&!lost))||{status:'submitted',ms:0}:{status:'unavailable',ms:0};
+        preflightGpu=ok?(await global.ZTFlightGpuReady?.wait(gl,timeoutMs,()=>alive&&!lost))||{status:'submitted',ms:0}:{status:'unavailable',ms:0};
       }catch(_){preflightGpu={status:'failed',ms:0};cacheKey='';}
       return preflightGpu;
     }
@@ -647,7 +660,7 @@ void main(){
       timer?.dispose();releaseCache();releaseMesh();if(meshProgram)gl.deleteProgram(meshProgram);if(cacheProgram)gl.deleteProgram(cacheProgram);if(dayProgram)gl.deleteProgram(dayProgram);gl.deleteTexture(lightingTexture);releaseTextures();gl.deleteBuffer(buffer);gl.deleteProgram(program);
       gl.getExtension('WEBGL_lose_context')?.loseContext();canvas.width=canvas.height=1;
     }
-    return {load,seal,resize,draw,dispose,mount,beginFrame,endFrame,setLightingMode,setTextureAnisotropy,setDayOptimization,setMeshOptimization,prewarmStationary,canPresent:()=>mounted&&ready&&!lost,diagnostics:()=>({surface:{alive,lost,mounted,connected:canvas.isConnected,hidden:canvas.hidden,width:canvas.width,height:canvas.height,drawingBufferWidth:gl.drawingBufferWidth,drawingBufferHeight:gl.drawingBufferHeight,pixelRatio},contextMs,shaderPreparation:{...shaderPreparation,programs:shaderPreparation.programs.map(p=>({...p}))},texturePreparation:{maximum,selectedSources:selectedSources.slice(),uploads:uploadedSources.map(source=>({...source})),prefetch:prepared.diagnostics()},directOrbitFrames:directFrames,orbitCopyFrames:copyFrames,gpuRenderer:rendererInfo(),gpuTiming:timer?.report()||null,lightingMode,lightingTableWidth:tableWidth,textureAniso,maxAniso,meshOptimization:{supported:Boolean(meshProgram&&meshCount),enabled:meshEnabled,frames:meshFrames,eligibleFrames:meshEligible,worstBoundTexels:meshWorstBound,indices:meshCount},dayOptimization:{supported:Boolean(dayProgram),enabled:dayEnabled,frames:dayFrames,eligibleFrames:dayEligibleFrames},staticCache:{supported:Boolean(cacheFbo),bytes:cacheBytes,hits:cacheHits,misses:cacheMisses,warmups:cacheWarmups,preflightGpu}}),isReady:()=>ready&&!lost};
+    return {load,seal,resize,draw,dispose,mount,beginFrame,endFrame,setLightingMode,setTextureAnisotropy,setDayOptimization,setMeshOptimization,prewarmStationary,canPresent:()=>mounted&&ready&&!lost,diagnostics:()=>({surface:{alive,lost,mounted,connected:canvas.isConnected,hidden:canvas.hidden,width:canvas.width,height:canvas.height,drawingBufferWidth:gl.drawingBufferWidth,drawingBufferHeight:gl.drawingBufferHeight,pixelRatio},contextMs,shaderPreparation:{...shaderPreparation,programs:shaderPreparation.programs.map(p=>({...p}))},texturePreparation:{maximum,selectedSources:selectedSources.slice(),uploads:uploadedSources.map(source=>({...source})),prefetch:prepared.diagnostics()},directOrbitFrames:directFrames,reusedFrames,orbitCopyFrames:copyFrames,gpuRenderer:rendererInfo(),gpuTiming:timer?.report()||null,lightingMode,lightingTableWidth:tableWidth,textureAniso,maxAniso,meshOptimization:{supported:Boolean(meshProgram&&meshCount),enabled:meshEnabled,frames:meshFrames,eligibleFrames:meshEligible,worstBoundTexels:meshWorstBound,indices:meshCount},dayOptimization:{supported:Boolean(dayProgram),enabled:dayEnabled,frames:dayFrames,eligibleFrames:dayEligibleFrames},staticCache:{supported:Boolean(cacheFbo),bytes:cacheBytes,hits:cacheHits,misses:cacheMisses,warmups:cacheWarmups,preflightGpu}}),isReady:()=>ready&&!lost};
   }
   global.ZTOrbitHD={create,prefetch,textureSources,lightingFactors,makeLightingTable,fullyLitViewport,meshErrorBound};
 })(window);

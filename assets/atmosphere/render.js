@@ -227,6 +227,10 @@
     // path when the browser cannot confirm headroom or data saving is on.
     const transferPlates=snowline&&!saver&&(navigator.deviceMemory??0)>=8;
     const plateFile=/^hd\/(?:(?:(?:santiago|palace)-(?:region|460|88|17)|andes-p[0-3])-hd\.webp|beijing-palace-snow\.jpg)$/;
+    // Compositing additional photo surfaces during startup competes with the
+    // live Earth on large displays. Leave that path untouched above Full HD.
+    // Only pre-presentation is conditional. Every draw keeps the native DPR.
+    const stagePlates=()=>transferPlates&&regionBackend==='dom'&&canvas.width*canvas.height<=1920*1080;
     let pumping=false,preflightTimer=0,releasePreflight,phase=-1,previewed=0;
     let spec = {}, hdSpec = {}, alive = true, w=1, h=1, density=1, px=0, py=0;
     let orbit=null,finale=null,photo=null,weather=null,santiagoWeather=null,prefetchPool=null,preparation;
@@ -240,6 +244,7 @@
       orbit?.mount?.(canvas);photo=global.ZTPhotos?.create(canvas);finale?.mount?.(canvas);
       weather=global.ZTBeijingWeather?.create(canvas,'beijing',beijingObservation);santiagoWeather=global.ZTBeijingWeather?.create(canvas,'santiago',santiagoObservation);
       orbit?.resize(w,h,density);photo?.resize?.(w,h);finale?.invalidate();
+      if(stagePlates()&&previewed)photo?.beginStage?.();
       markPreparation('layersCreated');
     }
     let renderQuality='medium',canvasPhotoFrames=0,preloadTimer=0,coveredGlassFrames=0,hiddenRidgeFrames=0;
@@ -462,6 +467,9 @@
       const remaining=limit=>Math.max(0,limit-(now()-preparationStart));
       const high=saver?Promise.resolve(false):load('hd/earth-west-4k.webp',-29);
       warmScenes();warmRegion('santiago',4);warmRegion('beijing',25);
+      // The first Beijing map overlaps the final live globe pass. Promote
+      // its existing request without adding a fourth decode slot.
+      if(stagePlates())load(regionalFile('beijing',2400),7);
       load(eastPlateFile,20);
       if(!saver)load(eastHighPlateFile,24);
       if(saver)load(palaceScene?palaceAtlas:'earth-turn-small.webp',17);
@@ -491,6 +499,11 @@
       }
       if(!alive)return false;
       markPreparation('initialPlateReady');
+      // The stationary globe depends only on the uploaded Earth textures.
+      // Let its GPU work drain while the photographic layers finish decoding.
+      const warmEarth=!saver&&remaining(10500)>0
+        ? Promise.resolve().then(()=>alive&&orbit?.prewarmStationary?.(w,h,destination,Math.min(1700,remaining(10500)))).catch(()=>{})
+        : null;
       // Decode and stage forthcoming scenes while the opening plate is visible.
       // The remaining map decodes can continue during the approach.
       // Keep the launch bounded even on slow connections.
@@ -503,15 +516,14 @@
           preparedScenes.push({name,staged,images:planes.map(p=>({src:p.image?.getAttribute?.('src')||p.image?.src||'',width:p.image?.naturalWidth,height:p.image?.naturalHeight}))});
         }
       }
+      photo?.finishStage?.();
       markPreparation('photosPrepared');
       finale?.prepare?.();
       markPreparation('pointsPrepared');
-      // Move the first cache fill and point-pipeline draw out of the movie.
-      // Both waits run concurrently and have their own bounded deadline. Slow
-      // or unsupported drivers retain the full-quality normal rendering path.
+      // Join the bounded Earth preparation and warm the point pipeline.
       if(!saver && remaining(10500)>0){
         await Promise.allSettled([
-          Promise.resolve().then(()=>orbit?.prewarmStationary?.(w,h,destination)),
+          warmEarth,
           Promise.resolve().then(()=>finale?.prewarm?.(w,h,canvas.width,canvas.height))
         ]);
       }
@@ -528,6 +540,7 @@
       // never silently substitute a pixel budget for the requested density.
       const nextDensity=Number.isFinite(dpr)&&dpr>0?dpr:1;
       if(width===w && height===h && nextDensity===density && canvas.width===Math.round(width*nextDensity) && canvas.height===Math.round(height*nextDensity))return;
+      if(previewed)photo?.finishStage?.();
       w=width;h=height;density=nextDensity;previewed=0;lockedScenes.clear();cinemaLocks.clear();photo?.resize?.(w,h);
       if(templeScroll)setTempleScroll(false);
       retireSupersededImages();
@@ -1262,6 +1275,7 @@
       previewed=quality;markPreparation('preview'+quality);
       background(ctx,0);
       const {x,y,side}=arrivalFrame();
+      if(stagePlates())photo?.beginStage?.();
       square(ctx,images.get(quality===2?'hd/earth-west-4k.webp':'earth-west.webp'),x,y,side);
     }
     return {ready,resize,preview,duration,beats,canRender,

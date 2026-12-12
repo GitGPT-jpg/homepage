@@ -29,7 +29,7 @@ function setup({failed=[],float=true,options={}}={}){
     checkFramebufferStatus:()=>1,
     getExtension(ext){if(ext==='EXT_color_buffer_float')return float?{}:null;if(ext==='WEBGL_lose_context')return {loseContext(){lost=true;}};return null;}
   },{get:(o,k)=>k in o?o[k]:typeof k==='string'&&k===k.toUpperCase()?2:()=>({})});
-  const canvas={width:1,height:1,getContext:()=>gl,addEventListener(){}};
+  const canvas={width:1,height:1,style:{},setAttribute(){},remove(){},getContext:()=>gl,addEventListener(){}};
   const window={performance:{now:()=>clock++}};
   runInNewContext(source,{window,document:{createElement:()=>canvas},navigator:{deviceMemory:8}});
   return {create:()=>window.ZTOrbitHD.create(null,options),events,programs,shaders,get lost(){return lost;}};
@@ -81,4 +81,36 @@ test('disabled optional programs stay absent; explicit mesh remains in the prepa
   const firstStatus=experiment.events.findIndex(e=>e[0]==='status');
   assert.equal(experiment.events.slice(0,firstStatus).filter(e=>e[0]==='link').length,4);
   b.dispose();
+});
+
+
+test('the title may reuse only a still, directly displayed Earth with unchanged material and camera',async()=>{
+  const prefetch={request:async()=>({naturalWidth:4096,naturalHeight:2048}),elapsed:()=>1,
+    retain(){},dispose(){},diagnostics(){return {};}};
+  const orbit=setup({options:{prefetch}}).create();
+  try{
+    orbit.resize(800,500,1);
+    assert(orbit.mount({parentNode:{insertBefore(){}}}));
+    assert(await orbit.load());
+    function frame(lon=-70.607,digital=0){
+      orbit.beginFrame();
+      assert(orbit.draw(null,800,500,516,250,225,-33.417,lon,digital,true));
+      orbit.endFrame();
+      return orbit.diagnostics().reusedFrames;
+    }
+    assert.equal(frame(),0);
+    assert.equal(frame(),1);
+    assert.equal(frame(-70.60699),1,'even a tiny pointer movement changes the view');
+    assert.equal(frame(),1);
+    assert.equal(frame(),2);
+    orbit.beginFrame();orbit.endFrame();
+    assert.equal(frame(),2,'re-entering the opening must present a fresh frame');
+    orbit.resize(800,500,2);
+    assert.equal(frame(),2,'resize clears the canvas');
+    orbit.setLightingMode('lut');
+    assert.equal(frame(),2,'a different lighting program needs a draw');
+    assert.equal(frame(-70.607,.2),2,'the digital transition keeps drawing');
+    assert.equal(frame(),2);
+    assert.equal(frame(),3);
+  }finally{orbit.dispose();}
 });

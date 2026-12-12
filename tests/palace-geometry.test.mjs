@@ -80,8 +80,8 @@ test('the Palace optical push continues through the original scene and never bec
   }
 });
 
-async function rendererFixture({search='',width=1440,height=900,dpr=2,includeJourney=true,failPalace=false,orbitReady=true,holdAtlas=false,failAtlas=false}={}){
-  const requested=[],photos=[],weather=[],orbits=[],prewarm=[],pointOrigins=[],resizes=[],draws=[],pendingAtlas=[];
+async function rendererFixture({search='',width=1440,height=900,dpr=2,preview=false,deviceMemory=8,includeJourney=true,failPalace=false,orbitReady=true,holdAtlas=false,failAtlas=false}={}){
+  const stages=[],requested=[],photos=[],weather=[],orbits=[],prewarm=[],pointOrigins=[],resizes=[],draws=[],pendingAtlas=[];
   const properties=new Map(),opening={dataset:{},style:{getPropertyValue:key=>properties.get(key)||'',setProperty:(key,value)=>properties.set(key,value)}};
   const ctx=new Proxy({globalAlpha:1,createLinearGradient:()=>({addColorStop(){}}),createRadialGradient:()=>({addColorStop(){}}),
     drawImage(image,...args){draws.push({src:image.file||'canvas',args});}
@@ -109,20 +109,20 @@ async function rendererFixture({search='',width=1440,height=900,dpr=2,includeJou
     draw(...args){orbits.push({cx:args[3],cy:args[4],radius:args[5],lat:args[6],lon:args[7]});return orbitReady;},
     prewarmStationary(w,h,origin){prewarm.push({w,h,origin:plain(origin)});return Promise.resolve({status:'completed'});}
   };
-  const photo={beginFrame(){},endFrame(){},resize(){},dispose(){},warm:planes=>planes.length>0,
+  const photo={beginStage(){stages.push("stage");},finishStage(){stages.push("finish");},beginFrame(){},endFrame(){},resize(){},dispose(){},warm:planes=>planes.length>0,
     draw(planes,options){photos.push({planes:planes.map(p=>({...p,image:{src:p.image.src,width:p.image.naturalWidth,height:p.image.naturalHeight}})),options:{...options}});return planes.length>0;}
   };
   const window={location:{search},ZTOrbitHD:{create:()=>orbit},ZTPhotos:{create:()=>photo},
     ZTUnfold:{create:(_callback,options)=>{pointOrigins.push(plain(options.origin));return {prepare(){},prewarm(){},invalidate(){},dispose(){},draw(){},canPresent:()=>true};}},
     ZTBeijingWeather:{create:(_canvas,city='beijing')=>({beginFrame(){},endFrame(){},dispose(){},draw(t,strength,source,anchor,_ctx,w,h,subject,panorama){weather.push({city,t,strength,source:source?.image.src,anchor,w,h,subject,panorama});}})}
   };
-  const context={window,Image,document:{createElement:()=>canvas()},navigator:{deviceMemory:8},fetch:async()=>({ok:false}),queueMicrotask,setTimeout,clearTimeout};
+  const context={window,Image,document:{createElement:()=>canvas()},navigator:{deviceMemory},fetch:async()=>({ok:false}),queueMicrotask,setTimeout,clearTimeout};
   if(includeJourney)runInNewContext(journeyCode,context);
   runInNewContext(renderCode,context);
-  const renderer=window.ZTAtmosphere.create(stage,()=>{});
+  const renderer=window.ZTAtmosphere.create(stage,()=>{if(preview)renderer.preview();});
   renderer.resize(width,height,dpr);assert.equal(await renderer.ready(),true);
   photos.length=weather.length=orbits.length=draws.length=0;
-  return {renderer,stage,opening,requested,photos,weather,orbits,prewarm,pointOrigins,resizes,draws,
+  return {renderer,stage,opening,stages,requested,photos,weather,orbits,prewarm,pointOrigins,resizes,draws,
     loseEarth(){orbitReady=false;},resolveAtlas(){return Promise.all(pendingAtlas.splice(0).map(settle=>settle()));}};
 }
 
@@ -360,4 +360,22 @@ test('actual unfold prewarm, real sphere and digital points share one immutable 
     }
     for(const args of sphereDraws){near(args[6],palace.lat);near(args[7],palace.lon);near(args[5],Math.min(width,height)*.432);}
   }finally{renderer.dispose();}
+});
+
+
+test('only a visible loading preview with headroom stages photos, without reducing physical pixels',async()=>{
+  for(const [dpr,deviceMemory,preview,search,expected] of [
+    [1,8,true,'',true],[1.5,8,true,'',true],[2,8,true,'',false],
+    [1,4,true,'',false],[1,8,false,'',false],[1,8,true,'?cut=classic',false]
+  ]){
+    const film=await rendererFixture({width:1280,height:720,dpr,preview,deviceMemory,search});
+    try{
+      assert.equal(film.stages.includes('stage'),expected);
+      assert.equal(film.stages.at(-1),'finish');
+      assert.equal(film.stage.width,1280*dpr);
+      assert.equal(film.stage.height,720*dpr);
+      const first='assets/atmosphere/hd/palace-region-hd.webp';
+      assert.equal(film.requested.filter(f=>f===first).length,1);
+    }finally{film.renderer.dispose();}
+  }
 });
