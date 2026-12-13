@@ -31,7 +31,7 @@
   const duration=window.ZTAtmosphere.duration;
   // Opt-in telemetry: ?flightProfile=1. No frame-by-frame logging or network requests.
   const profile=new URLSearchParams(location.search).has('flightProfile') ? {frames:[],draws:[],waits:[],scenes:{},longTasks:[],started:performance.now(),firstFrame:null,clockLostMs:0,wallSamples:[]} : null;
-  let observer;
+  let observer,backgroundAt=null,selectedByUser=Boolean(requestedShot);
   if(profile && window.PerformanceObserver?.supportedEntryTypes?.includes('longtask')) {
     observer=new PerformanceObserver(list=>{for(const e of list.getEntries())profile.longTasks.push({start:Math.round(e.startTime),ms:Math.round(e.duration)});});
     observer.observe({type:'longtask',buffered:false});
@@ -57,7 +57,7 @@
     const description=document.createElement('p');description.textContent='P95 '+(gate.overall.p95?.toFixed(1)??'–')+' ms · '+(gate.overall.hit*100).toFixed(1)+'% 帧预算 · '+gate.overall.fps.toFixed(1)+' FPS · '+gate.hardware;
     const copy=document.createElement('button');copy.type='button';copy.textContent='复制完整性能报告';copy.onclick=async()=>{try{await navigator.clipboard.writeText(JSON.stringify(report));copy.textContent='已复制';}catch(_){const box=document.createElement('textarea');box.value=JSON.stringify(report);panel.appendChild(box);box.select();}};
     const progress=document.createElement('p');
-    const reasons={'startup-timeout':'开场加载超时','scene-resource-timeout':'镜头加载超时','renderer-init-failed':'画面初始化失败','preflight-unavailable':'缺少首帧素材','preflight-rejected':'准备出错','user-skip':'手动跳过','interrupted':'播放中断','completed':'播放结束'};
+    const reasons={'startup-timeout':'开场加载超时','scene-resource-timeout':'镜头加载超时','renderer-init-failed':'画面初始化失败','preflight-unavailable':'缺少首帧素材','preflight-rejected':'准备出错','user-skip':'手动跳过','hidden':'页面转入后台','reduced':'减少动态效果','project':'进入项目','interrupted':'播放中断','completed':'播放结束'};
     const first=report.firstFrameMs===null?'未显示首帧':'首帧 '+report.firstFrameMs+' ms';
     progress.textContent=[reasons[report.finishReason]||report.finishReason,first,report.filmSeconds.toFixed(2)+' s',report.budget.samples+' 帧'].join(' · ');
     panel.append(title,description,progress,copy);document.body.appendChild(panel);
@@ -147,6 +147,7 @@
   function tick(now) {
     if (closed) return;
     frame=0;
+    if (backgroundAt!==null) return;
     if(profile && last && playing && !dragging && !waiting){
       const ms=now-last,scene=t<4.55?'arrival':t<7.55?'santiago':t<9.73?'glass':t<12.02?'andes':t<14.4?'ridge':t<18.08?'travel':t<21.86?'beijing':t<25.4?'departure':'unfold';
       profile.frames.push(ms);profile.wallSamples.push({t,ms,scene});(profile.scenes[scene] ||= []).push(ms);
@@ -173,7 +174,7 @@
     if (playing || dragging || Math.abs(targetX-lookX)+Math.abs(targetY-lookY)+Math.abs(velocityX)+Math.abs(velocityY)>.003) frame=requestAnimationFrame(tick);
   }
   function wake() {
-    if(closed)return;
+    if(closed||backgroundAt!==null)return;
     if(!ready){renderer?.preview?.();return;}
     if(!frame){last=0;frame=requestAnimationFrame(tick);}
   }
@@ -204,7 +205,7 @@
   pause.addEventListener('click',toggle,listen);
   sceneSelect?.addEventListener('change',()=>{
     const target=chapters.find(q=>q.key===sceneSelect.value);
-    if(target)seek(target.at);
+    if(target){selectedByUser=true;seek(target.at);}
   },listen);
   time.addEventListener('pointerdown',()=>{dragging=true;},listen);
   for (const ev of ['pointerup','pointercancel']) window.addEventListener(ev,()=>{dragging=false;wake();},listen);
@@ -229,9 +230,24 @@
       seek(e.key==='ArrowRight' ? (beats.find(x=>x>t+.12)??duration) : (beats.slice().reverse().find(x=>x<t-.45)??0));
     }
   },listen);
-  motion.addEventListener('change',e=>{if(e.matches) finish(true);},listen);
-  window.addEventListener('hashchange',()=>finish(true),listen);
-  document.addEventListener('visibilitychange',()=>{if(document.hidden) finish(true);},listen);
+  motion.addEventListener('change',e=>{if(e.matches) finish(true,false,'reduced');},listen);
+  window.addEventListener('hashchange',()=>finish(true,false,'project'),listen);
+  document.addEventListener('visibilitychange',()=>{
+    // Keep a deliberate chapter choice or a paused composition when a tab
+    // loses focus. Do not advance the shot by the time spent in the background.
+    if(document.hidden){
+      if(!selectedByUser && playing){
+        finish(true,false,'hidden');return;
+      }
+      if(backgroundAt!==null)return;
+      backgroundAt=performance.now();
+      cancelAnimationFrame(frame);frame=0;last=0;dragging=false;
+    }else if(backgroundAt!==null){
+      if(profile)profile.waits.push({at:t,ms:Math.round(performance.now()-backgroundAt),reason:'background'});
+      backgroundAt=null;
+      wake();
+    }
+  },listen);
 
   updateControls(true);
   if(requestedShot && params.get('hold')==='1')toggle();

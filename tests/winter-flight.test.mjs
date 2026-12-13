@@ -62,15 +62,15 @@ async function page(search='',optsForPage={}){
   const elements=Object.fromEntries(['opening','flight-time','flight-scene','flight-pause','opening-skip','brand'].map(k=>[k,elem()]));
   const scene=elements['flight-scene'],time=elements['flight-time'],pause=elements['flight-pause'],skip=elements['opening-skip'];
   scene.options=opts;
-  const main=elem(),document={documentElement:elem(),hidden:!!optsForPage.hidden,
-     getElementById:k=>elements[k],querySelectorAll:()=>[main],addEventListener(){}};
+  const main=elem(),document={...elem(),documentElement:elem(),hidden:!!optsForPage.hidden,
+     getElementById:k=>elements[k],querySelectorAll:()=>[main]};
   let frames=[],calls=[],finished=0,disposed=0;
   const map={finishOpening(){finished++;},begin(){}};
   const renderer={resize(){},ready:async()=>true,canRender:()=>true,render:t=>calls.push(t),
     dispose(){disposed++;},beats:[0,4.7,10.05,14.7,18.7,23.5,26.5,28.1,30.3]};
   const window={...elem(),ZT:{map},ZTAtmosphere:{duration,create:()=>renderer}};
   runInNewContext(opening,{window,document,location:{search,hash:optsForPage.hash||''},
-    matchMedia:()=>({...elem(),matches:!!optsForPage.reduced}),URLSearchParams,AbortController,
+    matchMedia:()=>({...elem(),matches:!!optsForPage.reduced}),URLSearchParams,AbortController,performance,
     innerWidth:1200,innerHeight:800,devicePixelRatio:2,setTimeout:()=>1,clearTimeout(){},
     requestAnimationFrame(f){frames.push(f);return frames.length;},cancelAnimationFrame(){frames=[];}});
   await new Promise(resolve=>setImmediate(resolve));
@@ -117,6 +117,27 @@ test('a shot URL never overrides a project, reduced motion or hidden tab',async(
   for(const config of [{hash:'#harness'},{hidden:true},{reduced:true}]){
     const p=await page('?shot=beijing',config);
     assert.equal(p.finished(),1);assert.equal(p.calls.length,0);assert.notEqual(p.main.inert,true);
+  }
+});
+
+test('a foreground shot survives tab switching without a time jump or an unintended resume',async()=>{
+  for(const entry of ['?shot=beijing','?shot=beijing&hold=1','menu','pause','auto']){
+    const p=await page(entry.startsWith('?')?entry:'');
+    if(entry==='menu'){p.scene.value='beijing';p.scene.send('change');}
+    if(entry==='pause')p.pause.send('click');
+    p.frame(10);
+    const at=p.calls.at(-1),before=p.calls.length;
+    p.document.hidden=true;p.document.send('visibilitychange');
+    p.frame(8500);
+    assert.equal(p.calls.length,before);
+    if(entry==='auto'){assert.equal(p.finished(),1);continue;}
+    assert.equal(p.finished(),0);
+    p.document.hidden=false;p.document.send('visibilitychange');
+    p.frame(9100);
+    assert.equal(p.calls.at(-1),at);
+    p.frame(9200);
+    const held=entry.includes('hold')||entry==='pause';
+    assert.equal(p.calls.at(-1),held?at:at+.1);
   }
 });
 
