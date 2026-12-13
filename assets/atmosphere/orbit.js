@@ -305,10 +305,11 @@ void main(){
     if (!gl) {prepared.dispose();return null;}
     let alive=true, ready=false, lost=false, sealed=false, pixelRatio=1, logicalWidth=1;
     const textures=[],maximum=gl.getParameter(gl.MAX_TEXTURE_SIZE);
+    const surfaceLimit=options.surfaceLimit===8192?Math.min(8192,maximum):maximum;
     let loadPromise=null,selectedSources=[],uploadedSources=[];
     if(prepared.viewport&&!navigator.connection?.saveData){
       const {width,height,ratio}=prepared.viewport;
-      const plan=textureSources(maximum,{width,pixelWidth:Math.max(1,Math.round(width*ratio)),pixelHeight:Math.max(1,Math.round(height*ratio)),deviceMemory:navigator.deviceMemory||8,saveData:false});
+      const plan=textureSources(surfaceLimit,{width,pixelWidth:Math.max(1,Math.round(width*ratio)),pixelHeight:Math.max(1,Math.round(height*ratio)),deviceMemory:navigator.deviceMemory||8,saveData:false});
       // Start the capability-qualified surface before shader preparation.
       // load() rechecks against the latest resize before any texture upload.
       selectedSources=[plan.surface,plan.cloud,plan.night];
@@ -521,7 +522,7 @@ void main(){
       if(loadPromise)return loadPromise;
       // Choose the final surface BEFORE playback. Never replace a live 8K texture
       // with a 16K upload mid-shot: decoding, allocation and mipmaps can all stall.
-      const plan=textureSources(maximum,{width:logicalWidth,pixelWidth:canvas.width,pixelHeight:canvas.height,deviceMemory:navigator.deviceMemory||8,saveData:Boolean(navigator.connection?.saveData)});
+      const plan=textureSources(surfaceLimit,{width:logicalWidth,pixelWidth:canvas.width,pixelHeight:canvas.height,deviceMemory:navigator.deviceMemory||8,saveData:Boolean(navigator.connection?.saveData)});
       selectedSources=[plan.surface,plan.cloud,plan.night];
       prepared.retain(selectedSources);
       loadPromise=(async()=>{
@@ -572,20 +573,39 @@ void main(){
       try{plates=global.ZTZoom.create(gl,program,plateCandidate.program,valleyCandidate?.program,maximum);}
       catch(_){gl.useProgram(program);}
     }
+    // The star field and Earth share a context with the full-bleed views.
+    // A covered 4x4 patch keeps the surface active across both long cutaways.
+    // Always draw *before* the opaque photo and never over a transparent mask.
+    let lastSurface=-Infinity,touches=0;
+    function keepSurface(){
+      const now=clock();
+      if(now-lastSurface<480)return;
+      const x=canvas.width>>1,y=canvas.height>>1;
+      gl.uniform2f(uniforms.centre,x,y);
+      gl.uniform1f(uniforms.radius,Math.max(1,canvas.width));
+      gl.uniform2f(uniforms.cameraLat,.64,.768375);
+      gl.uniform1f(uniforms.longitude,2.0314);gl.uniform1f(uniforms.digital,0);
+      gl.enable(gl.SCISSOR_TEST);gl.scissor(x,y,4,4);
+      gl.drawArrays(gl.TRIANGLES,0,3);gl.disable(gl.SCISSOR_TEST);
+      lastSurface=now;touches++;
+    }
     const projection=plates?{
       upload:(...args)=>{if(alive&&!lost)plates.upload(...args);},
       seal:()=>{if(alive&&ready&&!lost)plates.seal();},
       supports:(...args)=>Boolean(mounted&&alive&&ready&&!lost&&plates.supports(...args)),
-      draw(...args){
-        if(!mounted||!alive||!ready||lost||!plates.draw(...args))return false;
+      draw(planes,w,h,opts={}){
+        if(!mounted||!alive||!ready||lost)return false;
+        if(!directFrame&&!opts.radial&&!opts.mask&&(planes[0]?.alpha??1)===1&&plates.supports(planes,w,h,opts.terrain))keepSurface();
+        if(!plates.draw(planes,w,h,opts))return false;
         directFrame=true;return true;
       },
-      stats:()=>plates.stats()
+      stats:()=>({...plates.stats(),touches,earth:uploadedSources[0]?.width||0})
     }:null;
     function beginFrame(){directFrame=false;}
     function endFrame(){if(mounted&&shown!==directFrame){shown=directFrame;canvas.hidden=!shown;}}
     function draw(context,width,height,cx,cy,radius,lat,lon,digital=0,direct=false,stationary=false,preflight=false) {
       if(!ready || lost || !alive) return false;
+      if(plates)lastSurface=clock();
       gl.uniform2f(uniforms.centre,cx*pixelRatio,canvas.height-cy*pixelRatio);
       gl.uniform1f(uniforms.radius,radius*pixelRatio);
       const phi=lat*Math.PI/180;gl.uniform2f(uniforms.cameraLat,Math.sin(phi),Math.cos(phi));gl.uniform1f(uniforms.longitude,lon*Math.PI/180);

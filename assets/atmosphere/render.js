@@ -203,7 +203,8 @@
     let orbit=null,plates=null,finale=null,photo=null,weather=null,santiagoWeather=null,prefetchPool=null,preparation;
     let beijingObservation,santiagoObservation;
     function initializeLayers(){
-      try { orbit=global.ZTOrbitHD?.create(onImageReady,{mesh:/(?:[?&])orbitMesh=1(?:&|$)/.test(global.location?.search||''),regions:regionBackend==='gpu',prefetch:prefetchPool}); } catch (_) { /* The 4K orthographic plates remain available. */ }
+      const surfaceLimit=/(?:[?&])orbitLimit=8192(?:&|$)/.test(global.location?.search||'')?8192:undefined;
+      try { orbit=global.ZTOrbitHD?.create(onImageReady,{mesh:/(?:[?&])orbitMesh=1(?:&|$)/.test(global.location?.search||''),regions:regionBackend==='gpu',surfaceLimit,prefetch:prefetchPool}); } catch (_) { /* The 4K orthographic plates remain available. */ }
       if(!orbit)prefetchPool?.dispose();
       plates=orbit?.projection||null;
       if(plates)for(const [file,image] of images)prime(file,image);
@@ -231,7 +232,7 @@
     const regionBackend=requestedBackend==='crop'?'crop':gpuEligible&&requestedBackend==='gpu'?'gpu':'dom';
     let preparing=true,composited=false;
     function prime(file,image){
-      if(!plates||!preparing||now()-preparationStart>9350)return;
+      if(!plates||!preparing||now()-preparationStart>10000)return;
       const regional=/^hd\/(?:santiago|palace)-(?:17|88|460|region)-hd\.webp$/.test(file);
       if(regional||file==='mist.webp'||/^hd\/(?:andes-p[0-3]-hd|santiago-cinema|beijing-palace-corner)\.webp$/.test(file)){
         plates.upload(image,w,h,regional);
@@ -445,7 +446,8 @@
       if(start>=9.73&&start<14.4)warmScene('andes',-40);
       warmScenes();
       if(start<4.55)warmRegion('santiago',4);
-      if(start<25.4)warmRegion('beijing',25);
+      if(start<25.4)warmRegion('beijing',regionBackend==='gpu'?11:25);
+      if(regionBackend==='gpu'&&start<22.41)load(cinemaSources[temple()].file,12);
       load(eastPlateFile,start>=14.4?-31:20);
       if(!saver)load(eastHighPlateFile,24);
       if(saver&&start<15.65)load(palaceScene?'hd/earth-palace-turn-hd.webp':'earth-turn-small.webp',17);
@@ -479,17 +481,17 @@
       // Do not block slow connections indefinitely. Geometry and image assets
       // are unchanged, and missed deadlines remain observable in telemetry.
       if(photo?.warm){
-        await Promise.race([Promise.resolve(details).then(()=>Promise.allSettled([...loads.values()])),new Promise(resolve=>{preloadTimer=setTimeout(resolve,Math.min(plates?4200:2000,remaining(plates?9400:8500)));})]);
+        await Promise.race([Promise.resolve(details).then(()=>Promise.allSettled([...loads.values()])),new Promise(resolve=>{preloadTimer=setTimeout(resolve,plates?remaining(10000):Math.min(2000,remaining(8500)));})]);
         clearTimeout(preloadTimer);
         if(!alive)return false;
+        preparing=false;plates?.seal();
         for(const [name,t] of [['santiago',5.5],['andes',10.7],[temple(),19.5]]){
           if(earliest>=(name==='santiago'?9.73:name==='andes'?14.4:22.41))continue;
-          const planes=photoPlanes(name,t),staged=Boolean(photo.warm(planes,name));
+          const planes=photoPlanes(name,t),staged=Boolean(plates?.supports(planes,w,h,name==='andes')||photo.warm(planes,name));
           preparedScenes.push({name,staged,images:planes.map(p=>({src:p.image?.getAttribute?.('src')||p.image?.src||'',width:p.image?.naturalWidth,height:p.image?.naturalHeight}))});
         }
       }
-      preparing=false;
-      plates?.seal();
+      if(preparing){preparing=false;plates?.seal();}
       markPreparation('photosPrepared');
       finale?.prepare?.();
       markPreparation('pointsPrepared');
@@ -1027,7 +1029,7 @@
         if(resident){
           planes[planes.length-1]=front;
           const visible=global.ZTPhotos.intersectsViewport(front,w,h);
-          if(u<1||visible)plates.draw(planes,w,h,{terrain:true,crest:visible,mask:[edge-feather,edge+feather]});
+          if(u<1||visible)plates.draw(planes,w,h,{terrain:true,crest:visible,mask:u>=1?[2*h,3*h]:[edge-feather,edge+feather]});
         }else if(front&&global.ZTPhotos?.intersectsViewport(front,w,h))photo.draw([front],{key:'ridge-crest',z:3});
         if(behind){effects(ctx,'andes',t);if(u<1){const light=landmark('andes',t,[.70,.27]);glow(ctx,light.x,light.y,Math.min(w,h)*.126,Math.sin(Math.PI*u)*.42);}return;}
       }
