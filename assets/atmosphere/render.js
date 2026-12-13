@@ -356,7 +356,7 @@
       return promise;
     }
 
-    let details;
+    let details,earliest=0;
     async function loadDetail() {
       const read=async file=>{
         try{const response=await fetch(directory+file+'?v=7');return response.ok?await response.json():{};}
@@ -389,13 +389,15 @@
     }
     function warmScenes() {
       if(!alive)return;
-      warmScene('santiago',3);
-      warmScene('andes',palaceScene?5:18);
+      // Chapter links can start after an entire city. Decode its photos only
+      // if the user then seeks back into that part of the film.
+      if(earliest<9.73)warmScene('santiago',3);
+      if(earliest<14.4)warmScene('andes',palaceScene?5:18);
       const name=temple(),hero=cinemaSources[name].file;
-      warmScene(name,34);
+      if(earliest<22.41)warmScene(name,34);
       // Keep arrival and Andes (through priority 23) ahead of the full temple,
       // but decode it before Beijing's regional plates at priorities 25–32.
-      if(!saver&&!failed.has(hero))load(hero,24);
+      if(earliest<22.41&&!saver&&!failed.has(hero))load(hero,24);
       if(phase>=0)prioritize(phase);
     }
     function warmRegion(city,priority) {
@@ -412,13 +414,14 @@
     }
     function prioritize(stage) {
       // Future scenes are queued from the start; seeking promotes the target.
-      if(stage===0){warmScene('santiago',3);warmRegion('santiago',4);}
+      if(stage===0){warmScene('santiago',3);if(earliest<4.55)warmRegion('santiago',4);}
       if(stage===1)warmScene('andes',-4);
       if(stage===2){warmRegion('beijing',-4);warmScene(temple(),-5);load(eastPlateFile,-3);}
       if(stage===3)load(eastPlateFile,-5);
     }
-    function ready(){return preparation ||= prepare();}
-    async function prepare() {
+    function ready(start=0){return preparation ||= prepare(start);}
+    async function prepare(start) {
+      earliest=start;
       markPreparation('readyStarted');
       // Start the city observations before GPU context creation and texture uploads.
       beijingObservation=global.ZTBeijingWeather?.currentWeather?.('beijing');
@@ -426,10 +429,14 @@
       const first=load('earth-west.webp',-30);
       const remaining=limit=>Math.max(0,limit-(now()-preparationStart));
       const high=saver?Promise.resolve(false):load('hd/earth-west-4k.webp',-29);
-      warmScenes();warmRegion('santiago',4);warmRegion('beijing',25);
-      load(eastPlateFile,20);
+      if(start>=17.52&&start<22.41)warmScene(temple(),-40);
+      if(start>=9.73&&start<14.4)warmScene('andes',-40);
+      warmScenes();
+      if(start<4.55)warmRegion('santiago',4);
+      if(start<25.4)warmRegion('beijing',25);
+      load(eastPlateFile,start>=14.4?-31:20);
       if(!saver)load(eastHighPlateFile,24);
-      if(saver)load(palaceScene?'hd/earth-palace-turn-hd.webp':'earth-turn-small.webp',17);
+      if(saver&&start<15.65)load(palaceScene?'hd/earth-palace-turn-hd.webp':'earth-turn-small.webp',17);
       load('mist.webp',9);
       details=loadDetail();
       if(!saver)prefetchPool=global.ZTOrbitHD?.prefetch?.({width:w,height:h,ratio:density})||null;
@@ -447,7 +454,7 @@
         new Promise(resolve=>{releasePreflight=resolve;preflightTimer=setTimeout(resolve,remaining(6500));})]);
       clearTimeout(preflightTimer);orbit?.seal?.();
       markPreparation('textureDeadline');
-      if(!saver && !orbit?.isReady()){
+      if(!saver && !orbit?.isReady() && start<15.65){
         if(palaceScene)load('hd/earth-palace-turn-hd.webp',17);
         else{load('earth-turn.webp',16);load('hd/earth-turn-hd.webp',17);}
       }
@@ -464,6 +471,7 @@
         clearTimeout(preloadTimer);
         if(!alive)return false;
         for(const [name,t] of [['santiago',5.5],['andes',10.7],[temple(),19.5]]){
+          if(earliest>=(name==='santiago'?9.73:name==='andes'?14.4:22.41))continue;
           const planes=photoPlanes(name,t),staged=Boolean(photo.warm(planes,name));
           preparedScenes.push({name,staged,images:planes.map(p=>({src:p.image?.getAttribute?.('src')||p.image?.src||'',width:p.image?.naturalWidth,height:p.image?.naturalHeight}))});
         }
@@ -1071,6 +1079,15 @@
     }
 
     function canRender(t) {
+      if(t<earliest){
+        const previous=earliest;
+        earliest=t;
+        if(t<15.65&&previous>=15.65&&!orbit?.isReady()){
+          load(palaceScene?'hd/earth-palace-turn-hd.webp':saver?'earth-turn-small.webp':'hd/earth-turn-hd.webp',-30);
+        }
+        if(t<4.55&&previous>=4.55)warmRegion('santiago',4);
+        if([9.73,14.4,22.41].some(end=>t<end&&previous>=end))warmScenes();
+      }
       const next=t<7.55?0:t<12.02?1:t<25.4?2:3;
       if(next!==phase){phase=next;prioritize(phase);}
       if(palaceScene&&t>=12.02&&t<journey.orbitArrival&&!orbit?.isReady()&&!turnAtlas()){

@@ -74,7 +74,7 @@ async function page(search='',optsForPage={}){
     innerWidth:1200,innerHeight:800,devicePixelRatio:2,setTimeout:()=>1,clearTimeout(){},
     requestAnimationFrame(f){frames.push(f);return frames.length;},cancelAnimationFrame(){frames=[];}});
   await new Promise(resolve=>setImmediate(resolve));
-  return {window,scene,time,pause,skip,calls,main,finished:()=>finished,disposed:()=>disposed,
+  return {window,document,scene,time,pause,skip,calls,main,finished:()=>finished,disposed:()=>disposed,
     frame:(now=16)=>frames.shift()?.(now)};
 }
 test('six named entry points share the timeline and invalid links start on Earth',async()=>{
@@ -101,9 +101,37 @@ test('paused selection, native arrow keys, reverse scrubbing and escape retain t
   p.window.send('keydown',{key:'Escape',preventDefault(){}});
   assert.equal(p.disposed(),1);assert.equal(p.finished(),1);assert.equal(p.main.inert,false);
 });
+test('hold is opt-in for a valid chapter and the play button resumes its exact timestamp',async()=>{
+  const p=await page('?shot=beijing&hold=1');
+  assert.equal(p.calls[0],18.08);
+  assert.equal(p.pause.attrs['aria-label'],'继续播放');
+  p.frame(5);p.frame(310);
+  assert.equal(p.calls.at(-1),18.08);
+  p.pause.send('click');p.frame(1000);p.frame(1100);
+  assert.ok(Math.abs(p.calls.at(-1)-18.18)<.00001);
+  const plain=await page('?hold=1');
+  plain.frame(1000);plain.frame(1100);
+  assert.equal(plain.calls.at(-1),.1);
+});
 test('a shot URL never overrides a project, reduced motion or hidden tab',async()=>{
   for(const config of [{hash:'#harness'},{hidden:true},{reduced:true}]){
     const p=await page('?shot=beijing',config);
     assert.equal(p.finished(),1);assert.equal(p.calls.length,0);assert.notEqual(p.main.inert,true);
   }
+});
+
+test('Tab reaches the skip button and wraps both ways through all four film controls',async()=>{
+  const p=await page();
+  const tab=(from,shiftKey,expected)=>{
+    from.focus();
+    let wrapped=false;
+    p.window.send('keydown',{target:from,key:'Tab',shiftKey,preventDefault(){wrapped=true;}});
+    assert.equal(wrapped,Boolean(expected));
+    if(expected)assert.equal(p.document.activeElement,expected);
+  };
+  tab(p.scene,false);
+  tab(p.time,false);
+  tab(p.skip,false,p.pause);
+  tab(p.pause,true,p.skip);
+  tab(p.skip,true);
 });

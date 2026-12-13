@@ -18,8 +18,9 @@
     key:option.value,name:option.textContent,at:Number(option.dataset.at)
   }));
   const controls=[pause,sceneSelect,time,skip].filter(Boolean);
-  const requestedShot=new URLSearchParams(location.search).get('shot');
-  const shotStart=chapters.find(q=>q.key===requestedShot)?.at||0;
+  const params=new URLSearchParams(location.search);
+  const requestedShot=chapters.find(q=>q.key===params.get('shot'));
+  const shotStart=requestedShot?.at||0;
   const background=Array.from(document.querySelectorAll('body > .stage,body > .top,body > main,body > footer'));
   const events=new AbortController(), listen={signal:events.signal};
   const labels={santiago:['圣地亚哥','SANTIAGO  /  33° S · 70° W'],andes:['安第斯','ACROSS THE ANDES'],beijing:['北京','BEIJING  /  39° N · 116° E'],digital:['一束光','ACROSS THE WORLD · INTO THE FUTURE']};
@@ -55,7 +56,11 @@
     const title=document.createElement('summary');title.textContent=gate.target+' FPS 验收：'+(gate.passed?'帧预算通过':gate.status==='unverified-hardware'?'GPU 未核实':'尚未达标');
     const description=document.createElement('p');description.textContent='P95 '+(gate.overall.p95?.toFixed(1)??'–')+' ms · '+(gate.overall.hit*100).toFixed(1)+'% 帧预算 · '+gate.overall.fps.toFixed(1)+' FPS · '+gate.hardware;
     const copy=document.createElement('button');copy.type='button';copy.textContent='复制完整性能报告';copy.onclick=async()=>{try{await navigator.clipboard.writeText(JSON.stringify(report));copy.textContent='已复制';}catch(_){const box=document.createElement('textarea');box.value=JSON.stringify(report);panel.appendChild(box);box.select();}};
-    panel.append(title,description,copy);document.body.appendChild(panel);
+    const progress=document.createElement('p');
+    const reasons={'startup-timeout':'开场加载超时','scene-resource-timeout':'镜头加载超时','renderer-init-failed':'画面初始化失败','preflight-unavailable':'缺少首帧素材','preflight-rejected':'准备出错','user-skip':'手动跳过','interrupted':'播放中断','completed':'播放结束'};
+    const first=report.firstFrameMs===null?'未显示首帧':'首帧 '+report.firstFrameMs+' ms';
+    progress.textContent=[reasons[report.finishReason]||report.finishReason,first,report.filmSeconds.toFixed(2)+' s',report.budget.samples+' 帧'].join(' · ');
+    panel.append(title,description,progress,copy);document.body.appendChild(panel);
   }
   time.max=duration;
   let renderer,frame=0,last=0,t=shotStart,playing=true,dragging=false,ready=false,closed=false;
@@ -210,9 +215,9 @@
   window.addEventListener('keydown',e=>{
     if(e.key==='Escape') {e.preventDefault();finish(true,true);return;}
     if(e.key==='Tab') {
-      const ix=controls.indexOf(document.activeElement);
-      if(ix<0 || (!e.shiftKey && ix===2) || (e.shiftKey && ix===0)) {
-        e.preventDefault();controls[e.shiftKey?2:0].focus();
+      const ix=controls.indexOf(document.activeElement),end=controls.length-1;
+      if(ix<0 || (!e.shiftKey && ix===end) || (e.shiftKey && ix===0)) {
+        e.preventDefault();controls[e.shiftKey?end:0].focus();
       }
       return;
     }
@@ -229,12 +234,13 @@
   document.addEventListener('visibilitychange',()=>{if(document.hidden) finish(true);},listen);
 
   updateControls(true);
+  if(requestedShot && params.get('hold')==='1')toggle();
   status.textContent='正在准备高清场景';opening.classList.add('is-waiting');
   deadline=setTimeout(()=>finish(true,false,'startup-timeout'),12000);
   try {
     renderer=window.ZTAtmosphere.create(canvas,wake);
     size();
-    Promise.all([renderer.ready(),Promise.race([window.ZTFlightTitles?.ready??Promise.resolve(),new Promise(resolve=>setTimeout(resolve,1200))])]).then(([ok])=>{
+    Promise.all([renderer.ready(shotStart),Promise.race([window.ZTFlightTitles?.ready??Promise.resolve(),new Promise(resolve=>setTimeout(resolve,1200))])]).then(([ok])=>{
       if(closed) return;
       clearTimeout(deadline);
       if(!ok){finish(true,false,'preflight-unavailable');return;}

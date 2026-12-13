@@ -12,7 +12,7 @@
 
 ## 分镜与回放
 
-开场右下角的章节菜单和进度条共用 32.6 秒时间轴。可以直接从 [圣地亚哥](https://gitgpt-jpg.github.io/homepage/?shot=santiago)、[安第斯](https://gitgpt-jpg.github.io/homepage/?shot=andes)、[越洋](https://gitgpt-jpg.github.io/homepage/?shot=crossing)、[北京](https://gitgpt-jpg.github.io/homepage/?shot=beijing) 或 [数字地球](https://gitgpt-jpg.github.io/homepage/?shot=unfold) 开始播放。暂停后换章会继续保持暂停。打开项目链接或启用系统的减少动态效果选项时，页面直接进入正文。
+开场右下角的章节菜单和进度条共用 32.6 秒时间轴。可以直接从 [圣地亚哥](https://gitgpt-jpg.github.io/homepage/?shot=santiago)、[安第斯](https://gitgpt-jpg.github.io/homepage/?shot=andes)、[越洋](https://gitgpt-jpg.github.io/homepage/?shot=crossing)、[北京](https://gitgpt-jpg.github.io/homepage/?shot=beijing) 或 [数字地球](https://gitgpt-jpg.github.io/homepage/?shot=unfold) 开始播放。暂停后换章会继续保持暂停。[定格查看北京](https://gitgpt-jpg.github.io/homepage/?shot=beijing&hold=1) 会直接停到北京镜头，按播放键继续。北京和数字地球直达时，之前的城市与山景素材会延后到往回拖动时再加载。打开项目链接或启用系统的减少动态效果选项时，页面直接进入正文。
 
 地球向圣地亚哥和故宫下潜、从北京拉远时，镜头在两端各用 20% 的时间加减速，中段按固定倍率连续缩放。与原来的平滑阶跃曲线相比，归一化对数缩放速度峰值从 1.50 降至 1.25。这个值描述镜头运动，实际绘制帧率仍需设备测量。运行 `node --test tests/winter-flight.test.mjs` 检查速度、画面配准、章节定位和退出行为。
 

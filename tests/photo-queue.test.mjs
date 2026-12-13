@@ -9,7 +9,7 @@ const flush=()=>new Promise(resolve=>setImmediate(resolve));
 const hero='hd/beijing-hero-cinema.webp';
 const regional=city=>['region','460','88','17'].flatMap(level=>[city+'-'+level+'.webp','hd/'+city+'-'+level+'-hd.webp']);
 
-function setup({width=1440,height=900,ratio=2,deferStartup=false}={}) {
+function setup({width=1440,height=900,ratio=2,deferStartup=false,start=0,palace=false}={}) {
   const pending=new Set(),started=[],readMetadata=[];
   const startupTasks=[];
   let peak=0,contexts=0;
@@ -35,6 +35,10 @@ function setup({width=1440,height=900,ratio=2,deferStartup=false}={}) {
   const fakeCanvas=()=>({width:1,height:1,getContext:()=>context});
   const orbit={load:async()=>true,isReady:()=>true,resize(){},seal(){},dispose(){}};
   const window={location:{search:'?beijingScene=temple'},ZTOrbitHD:{create(){contexts++;return orbit;}},ZTUnfold:{create:()=>({prepare(){},invalidate(){},dispose(){}})}};
+  if(palace){
+    window.location.search='';
+    runInNewContext(readFileSync(new URL('../assets/atmosphere/journey-path.js',import.meta.url),'utf8'),{window});
+  }
   runInNewContext(source,{window,Image,document:{createElement:fakeCanvas},navigator:{deviceMemory:8},queueMicrotask,setTimeout:schedule,clearTimeout:cancel,
     fetch:async url=>{
       const hd=url.includes('/hd/planes.json');readMetadata.push(hd?'high':'standard');
@@ -43,7 +47,7 @@ function setup({width=1440,height=900,ratio=2,deferStartup=false}={}) {
   });
   const canvas=fakeCanvas(),renderer=window.ZTAtmosphere.create(canvas,()=>{});
   renderer.resize(width,height,ratio);
-  const ready=renderer.ready();
+  const ready=renderer.ready(start);
   async function complete(file,repeat=false){
     const image=[...pending].find(image=>!file||image.file===file);
     assert(image,'expected pending '+file);
@@ -52,9 +56,33 @@ function setup({width=1440,height=900,ratio=2,deferStartup=false}={}) {
     await flush();
     assert(pending.size<=3,'completion must free exactly one decode slot');
   }
-  async function drain(){while(pending.size)await complete();await ready;}
+  async function drain(){await flush();while(pending.size)await complete();await ready;}
   return {renderer,ready,canvas,pending,started,readMetadata,complete,drain,resumeStartup,contexts:()=>contexts,peak:()=>peak};
 }
+
+for(const start of [18.08,25.4])test('direct entry at '+start+' defers earlier photographs and supports reverse seeks',async()=>{
+  const s=setup({start,palace:true});
+  try{
+    await flush();await s.drain();
+    const corner='hd/beijing-palace-corner.webp';
+    assert.equal(s.started[0],start===18.08?corner:'hd/earth-palace-4k.webp');
+    assert.equal(s.renderer.canRender(start),true);await s.drain();
+    assert.ok(!s.started.some(f=>/santiago|andes/.test(f)));
+    if(start===25.4){
+      assert.ok(!s.started.includes(corner));
+      assert.equal(s.renderer.canRender(19.4),false);await s.drain();
+      assert.equal(s.renderer.canRender(19.4),true);
+    }
+    assert.equal(s.renderer.canRender(5.5),false);
+    await s.drain();
+    assert.equal(s.renderer.canRender(5.5),true);
+    assert.ok(s.started.includes('hd/santiago-cinema.webp'));
+    assert.equal(s.renderer.canRender(1.5),false);await s.drain();
+    assert.equal(s.renderer.canRender(1.5),true);
+    assert.equal(s.peak(),3);
+    assert.equal(new Set(s.started).size,s.started.length);
+  }finally{s.renderer.dispose();}
+});
 
 for(const [name,view,base] of [
   ['desktop',{width:1440,height:900,ratio:2},'beijing.webp'],
