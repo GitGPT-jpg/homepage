@@ -63,7 +63,29 @@
     const reasons={'startup-timeout':'开场加载超时','scene-resource-timeout':'镜头加载超时','renderer-init-failed':'画面初始化失败','preflight-unavailable':'缺少首帧素材','preflight-rejected':'准备出错','user-skip':'手动跳过','hidden':'页面转入后台','reduced':'减少动态效果','project':'进入项目','interrupted':'播放中断','completed':'播放结束'};
     const first=report.firstFrameMs===null?'未显示首帧':'首帧 '+report.firstFrameMs+' ms';
     progress.textContent=[reasons[report.finishReason]||report.finishReason,first,report.filmSeconds.toFixed(2)+' s',report.budget.samples+' 帧'].join(' · ');
-    panel.append(title,description,progress,copy);document.body.appendChild(panel);
+    // Only the opt-in report gets a breakdown. All formatting happens once,
+    // after playback. Nothing leaves this tab.
+    const lines=document.createElement('pre');
+    lines.style.cssText='white-space:pre-wrap;max-height:52vh;overflow:auto;font:11px/1.6 ui-monospace,monospace;margin:6px 0';
+    const labels=['智利下潜','圣地亚哥','玻璃转场','安第斯','越过山脊','飞抵北京','北京','北京拉远','地球展开'];
+    const n=v=>Number.isFinite(v)?v.toFixed(1):'–';
+    const groups=Object.entries(gate.scenes);
+    const stages=report.rendering?.preflightStages||{},o=report.rendering?.orbit;
+    const slow=report.samples.filter(q=>q.ms>gate.budget*1.06).sort((a,b)=>b.ms-a.ms).slice(0,9);
+    const extra=report.rendering?.zoom||{};
+    lines.textContent=[
+      report.viewport.width+'×'+report.viewport.height+' @'+report.viewport.dpr+'  '+(report.rendering?.regionBackend||'')+'  '+(report.rendering?.webglEarth?'WebGL':'备用地球'),
+      '镜头   帧数   FPS   P95 / P99 / 最长（ms）',
+      ...groups.map(([,s],i)=>[labels[i],s.count,n(s.fps),n(s.p95),n(s.p99),n(s.max)].join('  ')),
+      '最慢帧（片中秒数 / 毫秒） '+(slow.map(q=>q.t.toFixed(3)+' / '+n(q.ms)).join('，')||'无超时'),
+      '等待  '+(report.waits.map(q=>(q.reason==='background'?'后台':'素材')+' '+q.at.toFixed(2)+'s '+q.ms+'ms').join('，')||'无')+'  时间损失 '+report.clockLostMs+' ms',
+      '绘制 CPU P99 / 最长 '+n(report.drawCpuMs.p99)+' / '+n(report.drawCpuMs.max)+'   地球 GPU P99 '+n(o?.gpuTiming?.p99),
+      '初始化、纹理、场景、点阵、就绪 '+['layersCreated','textureDeadline','photosPrepared','pointsPrepared','ready'].map(k=>stages[k]??'–').join(' / '),
+      '长任务 '+(report.longTasks.slice(-5).map(a=>a.start+'+'+a.ms).join('，')||'无'),
+      '缩放 '+Object.entries(extra).map(([k,v])=>k+' '+v).join('  '),
+      '未通过项 '+(gate.reasons.join('，')||'无')
+    ].join('\n');
+    panel.append(title,description,progress,lines,copy);document.body.appendChild(panel);
   }
   time.max=duration;
   let renderer,frame=0,last=0,t=shotStart,playing=true,dragging=false,ready=false,closed=false,started=false;
