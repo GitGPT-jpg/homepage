@@ -126,9 +126,22 @@ test('profiling distinguishes an unopened background tab from interruptions afte
   p.frame(1000);p.frame(1100);p.visibility(true);p.advance(877);p.visibility(false);
   p.skip.send('click');
   const result=p.window.ZTFlightProfile;
-  assert.deepEqual(Array.from(result.beforeStart,x=>x.ms),[800]);
+  assert.deepEqual(Array.from(result.beforeFirstFrame,x=>x.ms),[800]);
   assert.deepEqual(Array.from(result.waits,x=>x.ms),[444,877]);
   assert.equal(result.firstFrameMs,800);
+});
+test('hidden time during decode remains in startup latency and is separated from the playback clock',async()=>{
+  let resume;
+  const p=await page('?flightProfile=1',{ready:new Promise(resolve=>resume=resolve)});
+  p.advance(200);p.visibility(true);p.advance(1700);p.visibility(false);
+  p.advance(300);resume(true);await new Promise(resolve=>setImmediate(resolve));
+  p.frame(2210);p.frame(2226);p.skip.send('click');
+  const q=p.window.ZTFlightProfile;
+  assert.equal(q.firstFrameMs,2200);
+  assert.equal(q.beforeFirstFrame[0].phase,'preparation');
+  assert.equal(q.beforeFirstFrame[0].ms,1700);
+  assert.equal(q.waits.length,0);
+  assert.deepEqual(Array.from(q.samples,s=>s.ms),[16]);
 });
 test('hidden time does not eat the startup or resource timeout, visible time still does',async()=>{
   for(const options of [{ready:new Promise(()=>{})},{blocked:true}]){

@@ -89,3 +89,100 @@ test('all four levels and both photographed cities fit the desktop budget with t
   for(const dims of [[3898,2041],[4752,3168],[4096,2305],[4096,1692],[4096,1691],[3396,1698],[1024,1024]])z.upload(image(...dims),1326,837);
   z.seal();assert.equal(z.stats().uploads,15);assert.ok(z.stats().MiB<544);z.dispose();
 });
+
+run('render');
+const {glassFrame,glassHighlight,cornerFrame,lensMist}=window.ZTAtmosphere;
+test('a continuous push keeps the glass and its travelling reflection on the sensor',()=>{
+  for(const [w,h] of [[1326,837],[1920,1080],[390,844],[820,390],[1280,720],[360,812]])for(const look of [-1,0,1]){
+    let prev,ray=.6;
+    for(let i=0;i<=400;i++){
+      const t=3.02+(9.73-3.02)*i/400,q=glassFrame(w,h,3898,2041,t,look,-look);
+      assert.ok(q.x<=0&&q.y<=0&&q.x+q.width>=w-.001&&q.y+q.height>=h-.001);
+      near(q.width/q.height,3898/2041);
+      const [u,v]=glassHighlight(t);
+      assert.ok(v<=ray&&u>=.515&&u<=.532&&v>=.355);ray=v;
+      const x=q.x+u*q.width,y=q.y+v*q.height;
+      assert.ok(x>.38*w&&x<.66*w&&y>.18*h&&y<.65*h);
+      if(prev){assert.ok(Math.abs(prev.x-x)<.005*w&&Math.abs(prev.y-y)<.005*h);}
+      prev={x,y};
+    }
+  }
+});
+test('Beijing camera keeps the roof, bank and its reflection on a shared axis while retaining the photo aspect ratio',()=>{
+  for(const [w,h] of [[1326,837],[1920,1080],[390,844],[820,390],[1280,720],[360,812]])for(const look of [-1,0,1]){
+    for(let t=17.52;t<=22.41;t+=.02){
+      const p=cornerFrame(w,h,4752,3168,t,look,look);
+      near(p.width/p.height,1.5);
+      assert.ok(p.x<=0&&p.y<=0&&p.x+p.width>=w-.001&&p.y+p.height>=h-.001);
+      const x=p.x+.528*p.width;
+      assert.ok(p.subject.left<x&&x<p.subject.right);
+      assert.ok(p.subject.left>0&&p.subject.right<w&&p.subject.top>0&&p.subject.bottom<h);
+      assert.ok(p.y+.662*p.height>p.subject.bottom&&p.y+.662*p.height<h);
+    }
+  }
+});
+test('cloud transitions cover the exact cut in either direction and release both endpoints',()=>{
+  for(const rising of [false,true]){
+    const shot=u=>lensMist(u,rising,.51,.46);
+    assert.equal(shot(0).opacity,0);assert.equal(shot(1).opacity,0);
+    assert.equal(shot(.5).opacity,1);
+    assert.equal(shot(.5).vapor[1],rising?-1:1);
+    for(const fps of [60,90,120])for(const length of [1.53,1.12,1.10]){
+      const offset=.5/(fps*length);
+      assert.equal(shot(.5-offset).opacity,1);
+      assert.equal(shot(.5+offset).opacity,1);
+    }
+    for(let i=0;i<=99;i++){
+      near(shot(i/100).opacity,shot(1-i/100).opacity);
+    }
+  }
+});
+test('a covered patch stages all valley samplers once without upload, then restores the globe and scissor state',()=>{
+  const {gl,calls}=mock(),z=create(gl,1,2,3,8192);
+  const p=Array.from({length:6},(_,i)=>({...plane(image(32)),mode:[3,4].includes(i)?'mist':''}));
+  for(const a of p)z.upload(a.image,1326,837);
+  z.seal();z.stageValley(p,1326,837);const start=calls.length;
+  z.touchValley();z.touchValley();
+  const log=calls.slice(start);
+  assert.equal(z.stats().primes,1);
+  assert.equal(log.filter(c=>c[0]==='drawArrays').length,1);
+  assert.equal(log.filter(c=>c[0]==='bindTexture').length,6);
+  assert.ok(log.some(c=>c[0]==='disable'&&c[1]==='SCISSOR_TEST'));
+  assert.ok(!log.some(c=>['texImage2D','finish','getError','readPixels'].includes(c[0])));
+  assert.deepEqual(log.at(-1),['useProgram',1]);
+  assert.ok(z.draw(p,1326,837,{terrain:true,horizon:.62}));
+  assert.ok(z.draw(p.slice(0,1),1326,837,{vapor:[.5,1,.48,.51]}));
+  assert.ok(z.draw([{...p[0],variant:'corner',time:19.8}],1326,837));
+  assert.ok(calls.some(c=>c[0]==='uniform1f'&&c[1]==='time'&&c[2]===19.8));
+  z.dispose();z.touchValley();assert.equal(z.stats().primes,1);
+});
+test('fallback flyover selects the same 64 cells, fractional interpolation and native endpoints',()=>{
+  const {atlasViews}=window.ZTAtmosphere;
+  const a=image(),b=image(),grid=image(6144);
+  const shot=p=>atlasViews(a,b,grid,p,750,400,1220);
+  assert.equal(shot(0)[0].image,a);assert.equal(shot(1)[0].image,b);
+  assert.equal(shot(.01).at(-1).image,a);assert.equal(shot(.99).at(-1).image,b);
+  for(let i=0;i<63;i++){
+    const [first,second]=shot((i+.375)/63);
+    assert.equal(first.cell,i);assert.equal(second.cell,i+1);
+    assert.equal(first.image,grid);near(second.alpha,.375);
+    near(first.x,140);near(first.y,-210);
+  }
+  assert.equal(atlasViews(a,b,null,.5,750,400,1220).length,0);
+});
+test('an unavailable live globe can present its baked views without spending or enlarging the regional photo budget',()=>{
+  const {gl,calls}=mock(),z=create(gl,1,2,3,8192,64*1048576);
+  const west=image(),east=image(),grid=image(6144);
+  z.upload(image(),1200,1200,true);
+  for(const a of [west,east,grid,image()])z.upload(a,1200,1200,false,true);
+  z.seal();const diag=z.stats();
+  assert.equal(diag.MiB,64);assert.equal(diag.bakedMiB,272);assert.equal(diag.rejected,1);
+  const start=calls.length;
+  const p=window.ZTAtmosphere.atlasViews(west,east,grid,.5,600,600,1100);
+  assert.ok(z.draw(p,1200,1200,{baked:true}));
+  const log=calls.slice(start);
+  assert.deepEqual(log.filter(c=>c[1]==='edge').map(c=>c.slice(2,4)),[[7,3],[0,4]]);
+  assert.equal(log.filter(c=>c[0]==='clear').length,1);
+  assert.ok(!log.some(c=>c[0]==='texImage2D'));
+  z.dispose();
+});

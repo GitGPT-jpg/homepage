@@ -137,6 +137,22 @@
     const f=1-Math.abs(2*u-1);
     return {opacity:smooth(.035,.98,f),vapor:[u,rising?-1:1,x,y]};
   }
+  // Draw the same georegistered tile sequence as square(), including its
+  // two short blends to the higher resolution start and end photographs.
+  function atlasViews(west,east,atlas,p,cx,cy,side){
+    const views=[],box={x:cx-side/2,y:cy-side/2,width:side,height:side};
+    const layer=(image,alpha=1,cell=-1)=>{if(image&&alpha>.001)views.push({...box,image,alpha,cell});};
+    if(p<=.00001||p>=.99999){
+      const endpoint=p<.5?west:east;
+      if(endpoint)layer(endpoint);else layer(atlas,1,p<.5?0:63);
+    }else if(atlas){
+      const frame=p*63,k=Math.floor(frame);
+      layer(atlas,1,k);layer(atlas,frame-k,Math.min(63,k+1));
+      if(p<.045)layer(west,1-smooth(0,.045,p));
+      if(p>.955)layer(east,smooth(.955,1,p));
+    }
+    return views;
+  }
 
   // All landmark coordinates are in their source image, before the camera transform.
   const sites = {
@@ -251,9 +267,13 @@
     const roomy=(navigator.deviceMemory||8)>=8&&!global.matchMedia?.('(pointer: coarse)')?.matches;
     const gpuEligible=palaceScene&&!palaceAlbum&&!saver&&global.ZTZoom&&roomy;
     const regionBackend=requestedBackend==='crop'?'crop':gpuEligible&&requestedBackend!=='dom'?'gpu':'dom';
-    let preparing=true,composited=false;
+    let preparing=true,composited=false,baked=false;
+    const atlasOnly=regionBackend==='gpu'&&/(?:[?&])orbitLimit=atlas(?:&|$)/.test(global.location?.search||'');
     function prime(file,image){
       if(!plates||!preparing||now()-preparationStart>10000)return;
+      if(baked&&(file==='hd/earth-west-4k.webp'||file===eastPlateFile||file==='hd/earth-palace-turn-hd.webp')){
+        plates.upload(image,w,h,false,true);return;
+      }
       const regional=/^hd\/(?:santiago|palace)-(?:17|88|460|region)-hd\.webp$/.test(file);
       if(regional||file==='mist.webp'||/^hd\/(?:andes-p[0-3]-hd|santiago-cinema|beijing-palace-corner)\.webp$/.test(file)){
         plates.upload(image,w,h,regional);
@@ -474,21 +494,28 @@
       if(saver&&start<15.65)load(palaceScene?'hd/earth-palace-turn-hd.webp':'earth-turn-small.webp',17);
       load('mist.webp',9);
       details=loadDetail();
-      if(!saver)prefetchPool=global.ZTOrbitHD?.prefetch?.({width:w,height:h,ratio:density})||null;
+      if(!saver&&!atlasOnly)prefetchPool=global.ZTOrbitHD?.prefetch?.({width:w,height:h,ratio:density})||null;
       // Image src/decode microtasks must run before synchronous context creation.
       // A task yield overlaps existing bounded I/O with GPU initialization; it
       // does not change the preparation deadlines or the movie clock.
       await new Promise(resolve=>setTimeout(resolve,0));
       if(!alive)return false;
       markPreparation('requestsStarted');initializeLayers();
-      const orbitLoad=(!saver&&orbit?orbit.load().catch(()=>false):Promise.resolve(false)).then(ok=>{markPreparation('orbitSettled');return ok;});
+      const orbitLoad=(!saver&&!atlasOnly&&orbit?orbit.load().catch(()=>false):Promise.resolve(false)).then(ok=>{markPreparation('orbitSettled');return ok;});
       // Prepare sharp starting images and GPU textures before the first frame.
       // Slow devices/network keep the bundled plates rather than uploading a
       // giant texture while playing. The 16K source is never removed.
       await Promise.race([Promise.allSettled([first,high,orbitLoad]),
-        new Promise(resolve=>{releasePreflight=resolve;preflightTimer=setTimeout(resolve,remaining(6500));})]);
+        new Promise(resolve=>{releasePreflight=resolve;preflightTimer=setTimeout(resolve,remaining(plates?8700:6500));})]);
       clearTimeout(preflightTimer);orbit?.seal?.();
       markPreparation('textureDeadline');
+      // Give slow transfers the same preflight window as the photos. A missed
+      // surface deadline must not disable the independent map and city programs.
+      baked=Boolean(plates&&!orbit?.isReady());
+      if(baked){
+        if(start<15.65)load('hd/earth-palace-turn-hd.webp',-32);
+        for(const [key,value] of images)prime(key,value);
+      }
       if(!saver && !orbit?.isReady() && start<15.65){
         if(palaceScene)load('hd/earth-palace-turn-hd.webp',17);
         else{load('earth-turn.webp',16);load('hd/earth-turn-hd.webp',17);}
@@ -585,7 +612,7 @@
       c.restore();
     }
 
-    function earth(c,t,mode,anchor) {
+    function earth(c,t,mode,anchor,visibleHeight=h) {
       const small=Math.min(w,h), big=Math.max(w,h);
       const nearest=navigator.connection?.saveData ? 88 : 17;
       const orbitSide=small*.96, groundSide=big*6371/nearest/.45*2;
@@ -626,7 +653,9 @@
         const km=mapLevels[i],size=side*.45*km/6371;
         if(size>=coverage*1.45 && imageFor(regionalFile(regional,km))) opaqueLevel=i;
       }
-      const direct=c===ctx && opaqueLevel<0 && Boolean(orbit?.canPresent?.());
+      const alternate=baked&&opaqueLevel<0&&c===ctx?atlasViews(west,east,atlas,p,cx,cy,side):null;
+      const gpuViews=alternate&&plates.supports(alternate,w,h);
+      const direct=c===ctx && opaqueLevel<0 && Boolean(gpuViews||orbit?.canPresent?.());
       const regionPlanes=[];
       if(regional)for(const km of mapLevels.slice(Math.max(0,opaqueLevel))){
         const size=side*.45*km/6371,alpha=smooth(1.01,1.45,size/coverage),image=imageFor(regionalFile(regional,km));
@@ -643,7 +672,8 @@
       if(!usePlates&&(regionBackend==='crop'||cropDeparture)&&c===ctx&&regionPlanes.length)croppedRegionFrames++;
       // A full opaque crop overwrites every pixel, including the star field.
       if(directRegion||opaqueLevel<0)background(c,t,direct||directRegion);
-      const realTime=opaqueLevel>=0 || orbit?.draw(c,w,h,cx,cy,side*.45,centre[0]-py*2.8*look,centre[1]+px*4.5*look,0,direct);
+      const realTime=opaqueLevel>=0 || (gpuViews&&plates.draw(alternate,w,h,{baked:true})) ||
+        orbit?.draw(c,w,h,cx,cy,side*.45,centre[0]-py*2.8*look,centre[1]+px*4.5*look,0,direct,false,false,visibleHeight);
       if (!realTime) {
       if(direct)background(c,t);
       if (p<=.00001 || p>=.99999 || !atlas) {
@@ -1088,12 +1118,15 @@
       lockScene('andes');
       // The earth remains the native background; the ridge and its foreground
       // are independent photo groups. Avoid a full-screen GPU-to-Canvas copy.
-      if(photo&&orbit?.canPresent?.()&&hasPlanes('andes')){
-        earth(ctx,t,'travel');
-        const feather=h*.21,edge=mix(-feather,h+feather+(plates ? .069927*w : 0),u);
-        const mask=u<=0?'none':u>=1?'linear-gradient(transparent,transparent)':'linear-gradient(184deg,transparent '+(edge-feather).toFixed(2)+'px,black '+(edge+feather).toFixed(2)+'px)';
+      const bakedFlight=baked&&turnAtlas()&&plates.supports([turnAtlas(),images.get('hd/earth-west-4k.webp')].map(image=>({image,width:w,height:h})),w,h);
+      if(photo&&(orbit?.canPresent?.()||bakedFlight)&&hasPlanes('andes')){
         const planes=photoPlanes('andes',t),last=planes.at(-1),crest=smooth(12.70,14.30,t),scale=1+.28*crest;
         const resident=plates?.supports(planes,w,h,true);
+        const feather=h*.21,edge=mix(-feather,h+feather+(resident ? .069927*w : 0),u);
+        // The lower edge of the feather is the last row where the globe
+        // contributes. Preserve a small guard band at fractional screen DPR.
+        earth(ctx,t,'travel',null,resident?Math.min(h,edge+feather+2):h);
+        const mask=u<=0?'none':u>=1?'linear-gradient(transparent,transparent)':'linear-gradient(184deg,transparent '+(edge-feather).toFixed(2)+'px,black '+(edge+feather).toFixed(2)+'px)';
         const behind=resident||u>=1||photo.draw(planes.slice(0,-1),{key:'andes',z:2,mask});
         if(u>=1)hiddenRidgeFrames++;
         const front=last&&{...last,x:w*.45-.22*w*crest+scale*(last.x-w*.45),y:h*.45+.95*h*crest+scale*(last.y-h*.45),width:last.width*scale,height:last.height*scale};
@@ -1146,12 +1179,22 @@
       glow(ctx,anchor.x,anchor.y,Math.min(w,h)*.11,cover*.36);
     }
 
+    const bakedEndpoint={
+      canPresent:()=>Boolean(baked&&eastPlate()&&plates.supports([{image:eastPlate(),width:w,height:h}],w,h)),
+      draw(c,width,height,x,y,r,lat,lon,digit,direct){
+        if(!direct)return false;
+        const view=atlasViews(null,eastPlate(),null,1,x,y,r/.45);
+        view[0].alpha=1-digit;
+        return plates.draw(view,width,height,{baked:true});
+      }
+    };
     function flight(t) {
       const name=temple();
       if (t>=25.4 && finale) {
-        const direct=Boolean(finale.canPresent?.(t)||(t<27.45&&orbit?.canPresent?.()));
+        const source=bakedEndpoint.canPresent()?bakedEndpoint:orbit;
+        const direct=Boolean(finale.canPresent?.(t)||(t<27.45&&source?.canPresent?.()));
         background(ctx,t,direct);
-        finale.draw(ctx,t,w,h,orbit,eastPlate(),direct);
+        finale.draw(ctx,t,w,h,source,eastPlate(),direct);
         return;
       }
       if (t<3.02) {earth(ctx,t,'arrival');return;}
@@ -1285,5 +1328,5 @@
         queue.length=0;active.clear();jobs.clear();images.clear();loads.clear();incoming.width=incoming.height=1;}
     };
   }
-  global.ZTAtmosphere={create,duration,beats,templeFrame,templePanoramaFrame,templePanoramaProgress,templeBounds,palaceFrame,palaceProgress,palaceBounds,glassFrame,glassHighlight,cornerFrame,lensMist};
+  global.ZTAtmosphere={create,duration,beats,templeFrame,templePanoramaFrame,templePanoramaProgress,templeBounds,palaceFrame,palaceProgress,palaceBounds,glassFrame,glassHighlight,cornerFrame,lensMist,atlasViews};
 })(window);

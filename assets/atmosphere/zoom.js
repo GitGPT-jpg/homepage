@@ -69,6 +69,13 @@ vec4 cloudBank(vec2 q){
 void main(){
   vec2 p=point();
   if(maskMode==5){pixel=cloudBank(p/screen);return;}
+  if(maskMode==7){
+    vec2 uv=(p-rect0.xy)*rect0.zw;
+    if(any(lessThan(uv,vec2(0)))||any(greaterThan(uv,vec2(1)))){pixel=vec4(0);return;}
+    vec2 border=4./vec2(textureSize(tex0,0));
+    pixel=textureLod(tex0,(edge.xy+clamp(uv,border,1.-border))*.125,0.)*opacity;
+    return;
+  }
   vec4 c=samplePlane(tex0,p,rect0);
   if(maskMode==3||maskMode==6)c.rgb=printLight(c.rgb,(p-rect0.xy)*rect0.zw,p/screen,maskMode==3);
   if(maskMode==3){
@@ -129,7 +136,7 @@ void main(){
   }
   function create(gl,base,program,mountain,maximum,limit=544*1024*1024){
     const loaded=new Map(),seen=new WeakSet(),clock=()=>global.performance.now();
-    let bytes=0,miss=0,ms=0,uploads=0,frames=0,area=0,city=0,ridge=0,rejected=0,done=false;
+    let bytes=0,standby=0,miss=0,ms=0,uploads=0,frames=0,area=0,city=0,ridge=0,rejected=0,done=false;
     let valleySet=null,lastValley=-Infinity,primes=0;
     function bind(prog,count){
       if(!prog)return null;
@@ -144,12 +151,15 @@ void main(){
     }
     const flat=bind(program,1),valley=bind(mountain,6);
     gl.useProgram(base);
-    function upload(image,w,h,regional=false){
+    function upload(image,w,h,regional=false,fallback=false){
       if(done||seen.has(image)||gl.isContextLost())return;
       seen.add(image);
       const start=clock(),iw=image.naturalWidth,ih=image.naturalHeight;
       const box=crop(w,h,iw,ih,regional),cost=box.w*box.h*4;
-      if(!iw||!ih||box.w>maximum||box.h>maximum||bytes+cost>limit){rejected++;return;}
+      // Two 4096 end plates and a 6144 atlas replace, never accompany, the
+      // live globe textures. The photo budget is independent of that choice.
+      const exceeds=fallback?standby+cost>272*1048576:bytes+cost>limit;
+      if(!iw||!ih||box.w>maximum||box.h>maximum||exceeds){rejected++;return;}
       let tex;
       try{
         tex=gl.createTexture();if(!tex)throw Error('texture');
@@ -164,7 +174,7 @@ void main(){
         gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
         gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
         if(gl.getError()!==gl.NO_ERROR)throw Error('image');
-        loaded.set(image,{...box,tex});bytes+=cost;uploads++;
+        loaded.set(image,{...box,tex});if(fallback)standby+=cost;else bytes+=cost;uploads++;
       }catch(_){if(tex)gl.deleteTexture(tex);rejected++;}
       finally{
         gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);
@@ -207,11 +217,12 @@ void main(){
       primes++;lastValley=now;
     }
     function draw(planes,w,h,options={}){
-      const {terrain=false,radial,mask,region=false,horizon,vapor}=options;
+      const {terrain=false,radial,mask,region=false,horizon,vapor,baked}=options;
       if(!supports(planes,w,h,terrain)){miss++;return false;}
       const u=terrain?valley:flat,W=gl.drawingBufferWidth,H=gl.drawingBufferHeight,sx=W/w,sy=H/h;
       gl.useProgram(u.prog);gl.uniform2f(u.screen,W,H);
       const first=planes[0];
+      if(baked){gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);}
       gl.uniform1i(u.maskMode,vapor?5:horizon!=null?4:radial?1:mask?2:first.variant==='corner'?3:first.variant==='glass'?6:0);
       if(vapor)gl.uniform4f(u.edge,...vapor);
       if(horizon!=null)gl.uniform4f(u.edge,horizon,0,0,0);
@@ -227,6 +238,11 @@ void main(){
       }else{
         gl.uniform1f(u.time,first.time||0);
         for(const p of planes){
+          if(baked){
+            const index=p.cell??-1;
+            gl.uniform1i(u.maskMode,index>=0?7:0);
+            if(index>=0)gl.uniform4f(u.edge,index%8,Math.floor(index/8),0,0);
+          }
           use(u,p,0,sx,sy);gl.uniform1f(u.opacity,p.alpha??1);
           gl.drawArrays(gl.TRIANGLES,0,3);
         }
@@ -258,7 +274,7 @@ void main(){
       done=true;valleySet=null;for(const b of loaded.values())gl.deleteTexture(b.tex);loaded.clear();
       for(const p of [program,mountain])if(p)gl.deleteProgram(p);
     }
-    return {supports,upload,seal,draw,dispose,stageValley,touchValley,stats:()=>({uploads,MiB:Math.round(bytes/1048576),uploadMs:Math.round(ms),frames,area,city,ridge,primes,miss,rejected})};
+    return {supports,upload,seal,draw,dispose,stageValley,touchValley,stats:()=>({uploads,MiB:Math.round(bytes/1048576),bakedMiB:Math.round(standby/1048576),uploadMs:Math.round(ms),frames,area,city,ridge,primes,miss,rejected})};
   }
   global.ZTZoom={plate,valley,crop,viewportBox,fits,create};
 })(window);

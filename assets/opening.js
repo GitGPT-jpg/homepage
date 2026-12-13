@@ -35,7 +35,7 @@
   // Opt-in telemetry: ?flightProfile=1. No frame-by-frame logging or network requests.
   const profile=new URLSearchParams(location.search).has('flightProfile') ? {frames:[],draws:[],waits:[],scenes:{},longTasks:[],started:performance.now(),firstFrame:null,clockLostMs:0,wallSamples:[]} : null;
   let observer,backgroundAt=document.hidden?performance.now():null;
-  const beforeStart=[];
+  const beforeFirstFrame=[];
   if(profile && window.PerformanceObserver?.supportedEntryTypes?.includes('longtask')) {
     observer=new PerformanceObserver(list=>{for(const e of list.getEntries())profile.longTasks.push({start:Math.round(e.startTime),ms:Math.round(e.duration)});});
     observer.observe({type:'longtask',buffered:false});
@@ -49,7 +49,7 @@
     window.ZTFlightProfile={frameMs:stats(profile.frames),drawCpuMs:stats(profile.draws),scenes,clockLostMs:Math.round(profile.clockLostMs),samples:profile.wallSamples,rendering:renderer?.diagnostics?.()||null,waits:profile.waits.slice(),longTasks:profile.longTasks.slice(),firstFrameMs:profile.firstFrame===null?null:Math.round(profile.firstFrame-profile.started),elapsedMs:Math.round(performance.now()-profile.started),filmSeconds:t,completed:t>=duration&&!waiting,finishReason,framesOver33ms:profile.frames.filter(x=>x>33.4).length,budget:{samples:profile.frames.length,at60:profile.frames.filter(x=>x<=17.2).length,at120:profile.frames.filter(x=>x<=8.7).length,effectiveFps:profile.frames.length?+(1000*profile.frames.length/profile.frames.reduce((a,b)=>a+b,0)).toFixed(1):null}};
     const requested=Number(new URLSearchParams(location.search).get('targetFps'))===120?120:60;
     const report=window.ZTFlightProfile;
-    report.beforeStart=beforeStart.slice();
+    report.beforeFirstFrame=beforeFirstFrame.slice();
     report.viewport={width:innerWidth,height:innerHeight,dpr:devicePixelRatio||1};
     report.performanceGate=window.ZTFlightGate?.evaluate(report,requested)||null;
     console.info('Flight profile',report);
@@ -80,7 +80,7 @@
       '镜头   帧数   FPS   P95 / P99 / 最长（ms）',
       ...groups.map(([,s],i)=>[labels[i],s.count,n(s.fps),n(s.p95),n(s.p99),n(s.max)].join('  ')),
       '最慢帧（片中秒数 / 毫秒） '+(slow.map(q=>q.t.toFixed(3)+' / '+n(q.ms)).join('，')||'无超时'),
-      '启动前标签页在后台 '+report.beforeStart.reduce((sum,event)=>sum+event.ms,0)+' ms',
+      '首帧前标签页在后台 '+report.beforeFirstFrame.reduce((sum,event)=>sum+event.ms,0)+' ms',
       '等待  '+(report.waits.map(q=>(q.reason==='background'?'后台':'素材')+' '+q.at.toFixed(2)+'s '+q.ms+'ms').join('，')||'无')+'  时间损失 '+report.clockLostMs+' ms',
       '绘制 CPU P99 / 最长 '+n(report.drawCpuMs.p99)+' / '+n(report.drawCpuMs.max)+'   地球 GPU P99 '+n(o?.gpuTiming?.p99),
       '初始化、纹理、场景、点阵、就绪 '+['layersCreated','textureDeadline','photosPrepared','pointsPrepared','ready'].map(k=>stages[k]??'–').join(' / '),
@@ -281,10 +281,12 @@
       cancelAnimationFrame(frame);frame=0;last=0;dragging=false;
     }else if(backgroundAt!==null){
       const remaining=Math.max(0,deadlineAt-backgroundAt);
-      // A link can be opened in an inactive tab. Until start() there is no
-      // renderer, timer or film. Keep the original event and total latency,
-      // and count every interruption once startup has actually begun.
-      if(profile)(started?profile.waits:beforeStart).push({at:t,ms:Math.round(performance.now()-backgroundAt),reason:'background'});
+      // Before the first visible frame the playback clock is stopped. Keep
+      // the full latency and event, including when the tab was backgrounded
+      // mid-decode. After that frame even a stop at exactly t=0 counts.
+      if(profile)(profile.firstFrame===null?beforeFirstFrame:profile.waits).push({
+        at:t,ms:Math.round(performance.now()-backgroundAt),reason:'background',phase:!started?'initial':profile.firstFrame===null?'preparation':'playback'
+      });
       backgroundAt=null;
       if(!started){start();return;}
       if(!ready || waiting)armDeadline(remaining);

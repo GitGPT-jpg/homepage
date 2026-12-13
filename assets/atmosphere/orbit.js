@@ -591,14 +591,14 @@ void main(){
     }
     const projection=plates?{
       upload:(...args)=>{if(alive&&!lost)plates.upload(...args);},
-      seal:()=>{if(alive&&ready&&!lost)plates.seal();},
-      stageValley:(...args)=>{if(alive&&ready&&!lost)plates.stageValley(...args);},
-      supports:(...args)=>Boolean(mounted&&alive&&ready&&!lost&&plates.supports(...args)),
+      seal:()=>{if(alive&&!lost)plates.seal();},
+      stageValley:(...args)=>{if(alive&&!lost)plates.stageValley(...args);},
+      supports:(...args)=>Boolean(mounted&&alive&&!lost&&plates.supports(...args)),
       draw(planes,w,h,opts={}){
-        if(!mounted||!alive||!ready||lost)return false;
+        if(!mounted||!alive||lost)return false;
         if(opts.vapor&&!directFrame)return false;
-        if(!directFrame&&!opts.radial&&!opts.mask&&opts.horizon==null&&(planes[0]?.alpha??1)===1&&plates.supports(planes,w,h,opts.terrain)){
-          keepSurface();
+        if(!directFrame&&!opts.baked&&!opts.radial&&!opts.mask&&opts.horizon==null&&(planes[0]?.alpha??1)===1&&plates.supports(planes,w,h,opts.terrain)){
+          if(ready)keepSurface();
           if(!opts.terrain)plates.touchValley();
         }
         if(!plates.draw(planes,w,h,opts))return false;
@@ -608,7 +608,7 @@ void main(){
     }:null;
     function beginFrame(){directFrame=false;}
     function endFrame(){if(mounted&&shown!==directFrame){shown=directFrame;canvas.hidden=!shown;}}
-    function draw(context,width,height,cx,cy,radius,lat,lon,digital=0,direct=false,stationary=false,preflight=false) {
+    function draw(context,width,height,cx,cy,radius,lat,lon,digital=0,direct=false,stationary=false,preflight=false,visibleHeight=height) {
       if(!ready || lost || !alive) return false;
       if(plates)lastSurface=clock();
       gl.uniform2f(uniforms.centre,cx*pixelRatio,canvas.height-cy*pixelRatio);
@@ -620,7 +620,7 @@ void main(){
       const margin=radius*1.10+3/pixelRatio;
       const left=Math.max(0,Math.floor((cx-margin)*pixelRatio));
       const right=Math.min(canvas.width,Math.ceil((cx+margin)*pixelRatio));
-      const bottom=Math.max(0,Math.floor(canvas.height-(cy+margin)*pixelRatio));
+      const bottom=Math.max(0,Math.floor(canvas.height-Math.min(cy+margin,visibleHeight)*pixelRatio));
       const top=Math.min(canvas.height,Math.ceil(canvas.height-(cy-margin)*pixelRatio));
       if(!preflight)timer?.begin();
       const visible=right>left&&top>bottom;
