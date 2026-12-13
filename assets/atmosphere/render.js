@@ -1316,7 +1316,7 @@
           }
         }
       }
-      orbit?.beginFrame?.();finale?.beginFrame?.();photo?.beginFrame?.();weather?.beginFrame?.();santiagoWeather?.beginFrame?.();
+      orbit?.beginFrame?.(t);finale?.beginFrame?.();photo?.beginFrame?.();weather?.beginFrame?.();santiagoWeather?.beginFrame?.();
       try{flight(t);if(t>5.70&&t<11.16)crossing(t);}finally{orbit?.endFrame?.();finale?.endFrame?.();photo?.endFrame?.();weather?.endFrame?.();santiagoWeather?.endFrame?.();}
     }
     function preview() {

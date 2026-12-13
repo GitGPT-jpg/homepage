@@ -576,7 +576,7 @@ void main(){
     // The star field and Earth share a context with the full-bleed views.
     // A covered 4x4 patch keeps the surface active across both long cutaways.
     // Always draw *before* the opaque photo and never over a transparent mask.
-    let lastSurface=-Infinity,touches=0;
+    let lastSurface=-Infinity,touches=0,approachingValley=false;
     function keepSurface(){
       const now=clock();
       if(now-lastSurface<480)return;
@@ -592,21 +592,26 @@ void main(){
     const projection=plates?{
       upload:(...args)=>{if(alive&&!lost)plates.upload(...args);},
       seal:()=>{if(alive&&!lost)plates.seal();},
-      stageValley:(...args)=>{if(alive&&!lost)plates.stageValley(...args);},
+      stageValley:(...args)=>{
+        if(!alive||lost)return;
+        // The WebGL surface is still hidden behind the loading preview.
+        plates.stageValley(...args);plates.touchValley();
+        if(!ready)plates.touchAtlas();
+      },
       supports:(...args)=>Boolean(mounted&&alive&&!lost&&plates.supports(...args)),
       draw(planes,w,h,opts={}){
         if(!mounted||!alive||lost)return false;
         if(opts.vapor&&!directFrame)return false;
-        if(!directFrame&&!opts.baked&&!opts.radial&&!opts.mask&&opts.horizon==null&&(planes[0]?.alpha??1)===1&&plates.supports(planes,w,h,opts.terrain)){
-          if(ready)keepSurface();else plates.touchAtlas();
-          if(!opts.terrain)plates.touchValley();
+        if(!directFrame&&!opts.radial&&!opts.mask&&opts.horizon==null&&(planes[0]?.alpha??1)===1&&plates.supports(planes,w,h,opts.terrain)){
+          if(!opts.baked){if(ready)keepSurface();else plates.touchAtlas();}
+          if(approachingValley&&!opts.terrain)plates.touchValley();
         }
         if(!plates.draw(planes,w,h,opts))return false;
         directFrame=true;return true;
       },
       stats:()=>({...plates.stats(),touches,earth:uploadedSources[0]?.width||0})
     }:null;
-    function beginFrame(){directFrame=false;}
+    function beginFrame(time){directFrame=false;approachingValley=time<7.55;}
     function endFrame(){if(mounted&&shown!==directFrame){shown=directFrame;canvas.hidden=!shown;}}
     function draw(context,width,height,cx,cy,radius,lat,lon,digital=0,direct=false,stationary=false,preflight=false,visibleHeight=height) {
       if(!ready || lost || !alive) return false;
@@ -628,6 +633,9 @@ void main(){
       function shade(){if(visible){gl.enable(gl.SCISSOR_TEST);gl.scissor(left,bottom,right-left,top-bottom);gl.drawArrays(gl.TRIANGLES,0,3);gl.disable(gl.SCISSOR_TEST);}}
       const useCache=stationary&&direct&&cacheEnabled&&Boolean(cacheFbo)&&visible;
       if(preflight&&!useCache)return false;
+      // Use the Earth pass's existing clear. This avoids the first valley
+      // bind landing on the frame where the regional map becomes opaque.
+      if(plates&&approachingValley&&direct&&!stationary)plates.touchValley();
       const eligibleDay=!useCache&&digital===0&&lightingMode==='analytic'&&fullyLitViewport(canvas.width,canvas.height,cx*pixelRatio,canvas.height-cy*pixelRatio,radius*pixelRatio);
       if(eligibleDay)dayEligibleFrames++;
       const useDay=eligibleDay&&dayEnabled&&Boolean(dayProgram);
