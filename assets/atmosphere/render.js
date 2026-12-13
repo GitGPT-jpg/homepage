@@ -109,14 +109,34 @@
     const push=smooth(17.52,21.80,t);
     const scale=Math.max(w/iw,h/ih)*((portrait?1.012:1.10)+.045*push);
     const width=iw*scale,height=ih*scale;
-    const x=clamp(w*(portrait?.50:.58)-width*.528-clamp(lookX,-1,1)*w*.006,w-width,0);
-    const y=clamp(h*(portrait?.44:.45)-height*.435-clamp(lookY,-1,1)*h*.005,h-height,0);
+    const x=clamp(w*(portrait?.51-.010*push:.58-.022*push)-width*.528-clamp(lookX,-1,1)*w*.006,w-width,0);
+    const y=clamp(h*((portrait?.44:.45)-.017*push)-height*.435-clamp(lookY,-1,1)*h*.005,h-height,0);
     return {x,y,width,height,variant:'corner',palace:true,fullBleed:true,
       subject:{left:x+width*.408,top:y+height*.307,right:x+width*.651,bottom:y+height*.588}};
   }
   palaceFrame.layout=palaceLayout;
   function palaceProgress(t){return .86*smooth(17.52,18.08,t)+.14*smooth(18.08,21.86,t);}
   function palaceMatte(variant){return variant==='axis'?[[0,'#e3e6e6'],[.45,'#d5d6d2'],[1,'#b9b8ad']]:[[0,'#c8d8e1'],[.34,'#ead8bc'],[.78,'#818970'],[1,'#53624e']];}
+
+  // A single push through the city. The tilt towards the high ridge starts
+  // before the skyline leaves, so the next shot inherits the camera motion.
+  function glassFrame(w,h,iw,ih,t,lookX=0,lookY=0){
+    const push=smooth(3.48,9.12,t),lift=smooth(6.38,9.2,t);
+    const scale=Math.max(w/iw,h/ih)*(1.036+.138*push+.138*lift);
+    const width=iw*scale,height=ih*scale;
+    const target=w*(.508+(.027+.043*lift)*push);
+    const x=clamp(target-.524*width-lookX*w*.010,w-width,0);
+    const y=clamp((h-height)*(.43+.33*lift)-lookY*h*.008,h-height,0);
+    return {x,y,width,height,variant:'glass',time:t};
+  }
+  function glassHighlight(t){
+    const u=smooth(3.56,7.89,t);
+    return [.519+.009*u,.568-.202*u];
+  }
+  function lensMist(u,rising,x,y){
+    const f=1-Math.abs(2*u-1);
+    return {opacity:smooth(.035,.98,f),vapor:[u,rising?-1:1,x,y]};
+  }
 
   // All landmark coordinates are in their source image, before the camera transform.
   const sites = {
@@ -228,8 +248,9 @@
       cinemaSources.beijing=corner;cinemaSources['beijing-tall']=corner;
     }
     const requestedBackend=/(?:[?&])regionBackend=(gpu|dom|crop)(?:&|$)/.exec(global.location?.search||'')?.[1];
-    const gpuEligible=palaceScene&&!palaceAlbum&&!saver&&global.ZTZoom&&(navigator.deviceMemory||8)>=8;
-    const regionBackend=requestedBackend==='crop'?'crop':gpuEligible&&requestedBackend==='gpu'?'gpu':'dom';
+    const roomy=(navigator.deviceMemory||8)>=8&&!global.matchMedia?.('(pointer: coarse)')?.matches;
+    const gpuEligible=palaceScene&&!palaceAlbum&&!saver&&global.ZTZoom&&roomy;
+    const regionBackend=requestedBackend==='crop'?'crop':gpuEligible&&requestedBackend!=='dom'?'gpu':'dom';
     let preparing=true,composited=false;
     function prime(file,image){
       if(!plates||!preparing||now()-preparationStart>10000)return;
@@ -488,6 +509,7 @@
         for(const [name,t] of [['santiago',5.5],['andes',10.7],[temple(),19.5]]){
           if(earliest>=(name==='santiago'?9.73:name==='andes'?14.4:22.41))continue;
           const planes=photoPlanes(name,t),staged=Boolean(plates?.supports(planes,w,h,name==='andes')||photo.warm(planes,name));
+          if(name==='andes')plates?.stageValley(planes,w,h);
           preparedScenes.push({name,staged,images:planes.map(p=>({src:p.image?.getAttribute?.('src')||p.image?.src||'',width:p.image?.naturalWidth,height:p.image?.naturalHeight}))});
         }
       }
@@ -654,7 +676,10 @@
         }
       }
       if (mode==='travel') {
-        if(trail===0)return;
+        if(trail===0){
+          if(palaceScene)glow(c,cx,cy,small*.021,.66*smooth(15.98,16.53,t)*(1-smooth(17.07,17.52,t)));
+          return;
+        }
         c.save(); c.lineCap='round';c.globalAlpha=trail;
         const projection=palaceScene ? journey.route.projectTrail(p,centre,cx,cy,r*1.005) : null;
         let last;
@@ -716,18 +741,14 @@
       if(plane){const q=name==='santiago'?uv:plane.mode==='temple-hero'?[.467,.305]:plane.variant==='corner'?[.528,.315]:plane.palace?[.50,plane.variant==='axis'?.36:.45]:[.52,.39];return {x:plane.x+q[0]*plane.width,y:plane.y+q[1]*plane.height};}
       return point(transform(name,t,name==='andes' ? .48 : .55),uv);
     }
-    function cityLightAnchor(name,t){return name==='santiago'?landmark(name,t,cinemaFor(name)?[.523,.367]:[.606,.133]):landmark(name,t,sites[name].gold);}
+    function cityLightAnchor(name,t){return name==='santiago'?landmark(name,t,cinemaFor(name)?glassHighlight(t):[.606,.133]):landmark(name,t,sites[name].gold);}
     function cinemaPlane(name,t){
       const source=cinemaFor(name);if(!source)return null;
       const image=source.image,chile=name==='santiago';
-      if(source.corner)return {image,mode:'palace-panorama',...cornerFrame(w,h,image.naturalWidth,image.naturalHeight,t,px,py)};
+      if(source.corner)return {image,mode:'palace-panorama',time:t,...cornerFrame(w,h,image.naturalWidth,image.naturalHeight,t,px,py)};
       if(source.palace)return {image,mode:'palace-panorama',...palaceFrame(w,h,image.naturalWidth,image.naturalHeight,palaceProgress(t),px,py)};
       if(source.hero){const frame=templePanorama?templePanoramaFrame:templeFrame;const f=frame(w,h,image.naturalWidth,image.naturalHeight,templePanorama?templePanoramaProgress(t):smooth(17.52,21.65,t),px,py);return {image,mode:'temple-hero',...f};}
-      const near=chile?smooth(3.3,7.55,t):smooth(17.52,21.65,t),out=chile?smooth(7.55,9.73,t):smooth(21.65,22.41,t);
-      const zoom=chile?1.025+.15*near+.19*out:1.025+.105*near-.05*out,scale=Math.max(w/image.naturalWidth,h/image.naturalHeight)*zoom;
-      const width=image.naturalWidth*scale,height=image.naturalHeight*scale;
-      const focusX=chile?.5+.023*near:.5,focusY=chile?.48:.43;
-      return {image,x:clamp(w*.5-width*focusX-px*w*.012,Math.min(0,w-width),0),y:clamp((h-height)*focusY-py*h*.009,Math.min(0,h-height),0),width,height};
+      if(chile)return {image,...glassFrame(w,h,image.naturalWidth,image.naturalHeight,t,px,py)};
     }
 
     function mistPlanes(t,name){
@@ -913,13 +934,63 @@
         const strength=smooth(3.52,4.55,t)*(1-smooth(7.75,9.10,t))*extra;
         if(source&&strength>.002)santiagoCinemaFrames++;
         santiagoWeather?.draw(t,strength,source,anchor,ctx,w,h);
+        if(source){
+          const power=strength*smooth(3.91,5.1,t)*(.40+.53*smooth(5.95,7.67,t));
+          const m=Math.min(w,h);
+          glow(ctx,anchor.x,anchor.y,m*.037,power*.71);
+          if(power>.01){
+            ctx.save();ctx.translate(anchor.x,anchor.y);ctx.scale(1,.114);
+            glow(ctx,0,0,m*.058,power*.62);ctx.restore();
+          }
+        }
       }else if(cinemaSources[name]){
         const strength=smooth(17.52,18.12,t)*(1-smooth(21.86,22.41,t))*extra;
         if(source&&strength>.002)cinemaFrames++;
         const hero=source?.hero||source?.palace?cinemaPlane(name,t):null;
         if(hero&&strength>.002){if(source.palace)palaceFrames++;else templeHeroFrames++;}
         weather?.draw(t,strength,source,anchor,ctx,w,h,hero?.subject||null,Boolean(hero?.panorama));
+        if(source?.corner){
+          const gold=strength*(.34+.53*smooth(19.90,21.84,t));
+          glow(ctx,anchor.x,anchor.y,Math.min(w,h)*.029,gold);
+          // Short, broken highlights, confined below the stone embankment.
+          // Coordinates come from the same camera as the roof, even on seek.
+          ctx.save();ctx.fillStyle='#ffe0a6';
+          for(let i=1;i<=23;i++){
+            const phase=i*9.71+t*(1.6+(i%4)*.31);
+            const depth=i/23,brightness=Math.pow(.5+.5*Math.sin(phase),4);
+            const dx=.528+(.004+depth*.025)*Math.sin(phase*.65+i*3.1);
+            const dy=.662+depth*.21+.001*Math.sin(phase*1.3);
+            ctx.globalAlpha=gold*brightness*(.45-.20*depth);
+            ctx.fillRect(hero.x+dx*hero.width,hero.y+dy*hero.height,hero.width*(.002+.005*depth),.5+.48*depth);
+          }
+          ctx.restore();
+        }
       }
+    }
+    // The flock crosses the same patch of sky on both sides of the ridge cut.
+    // Wing phases, glide intervals and bank angles are functions of film time.
+    function crossing(t){
+      const u=clamp((t-5.7)/5.46,0,1),a=smooth(0,.14,u)*(1-smooth(.86,1,u));
+      if(a<.001||!cinemaFor('santiago'))return;
+      const m=Math.min(w,h);
+      ctx.save();ctx.fillStyle='#252e36';
+      for(let i=0;i<4;i++){
+        const tau=t+i*.73,d=.62+.35*Math.sin(i*3.85+1);
+        const lift=.5+.5*Math.cos(tau*2.71);
+        const flap=.2+.75*smooth(.23,.72,lift)*Math.sin(tau*(15.7+i));
+        const x=(.10+.81*u-.031*i)*w;
+        const y=h*(.244-.130*smooth(.02,.8,u)+.018*Math.sin(2.43*i)+.008*Math.sin(tau*2.5));
+        const r=clamp(m*.009,3.5,9)*(.68+.41*d);
+        ctx.save();ctx.translate(x,y);ctx.scale(r,r);ctx.rotate(-.12+.31*Math.sin(tau*.84));
+        ctx.globalAlpha=a*(.43+.32*d);
+        ctx.beginPath();ctx.moveTo(-1,-flap);
+        ctx.quadraticCurveTo(-.42,-.23-.26*flap,0,-.036);
+        ctx.quadraticCurveTo(.45,-.31-.27*flap,1,-flap*.91);
+        ctx.quadraticCurveTo(.35,-.045-.22*flap,.03,.14);
+        ctx.quadraticCurveTo(-.40,-.04-.20*flap,-1,-flap);
+        ctx.fill();ctx.restore();
+      }
+      ctx.restore();
     }
     function buffer() { incomingGeneration++;inc.clearRect(0,0,w,h); }
     function blit(c) {c.drawImage(incoming,0,0,w,h);}
@@ -947,18 +1018,18 @@
     function santiagoLightPass(t){
       lockScene('santiago');lockScene('andes');
       const u=smooth(7.55,9.35,t),anchor=cityLightAnchor('santiago',t);
-      const feather=Math.min(w,h)*.16,far=Math.max(...[[0,0],[w,0],[w,h],[0,h]].map(([x,y])=>Math.hypot(x-anchor.x,y-anchor.y)));
-      const front=mix(-feather,far+feather,u),inner=Math.max(0,front-feather),outer=Math.max(.1,front+feather);
-      const mask=u<=0?'linear-gradient(transparent,transparent)':u>=1?null:'radial-gradient(circle at '+anchor.x+'px '+anchor.y+'px,black '+inner+'px,rgba(0,0,0,.75) '+mix(inner,outer,.42)+'px,transparent '+outer+'px)';
+      const line=mix(-.56,1.38,u)*100;
+      const mask=u<=0?'linear-gradient(transparent,transparent)':u>=1?null:'linear-gradient(174deg,black '+(line-29)+'%,transparent '+(line+29)+'%)';
       const city=photoPlanes('santiago',t),mountain=photoPlanes('andes',t);
       const resident=plates?.supports(mountain,w,h,true)&&(u>=1||plates.supports(city,w,h));
-      const native=resident?((u>=1||plates.draw(city,w,h))&&plates.draw(mountain,w,h,{terrain:true,radial:u<1?[anchor.x,anchor.y,inner,outer]:null})):
+      const native=resident?((u>=1||plates.draw(city,w,h))&&plates.draw(mountain,w,h,{terrain:true,horizon:u<1?u:null})):
         photo&&mountain.length>0&&(u>=1||(city.length&&photo.draw(city,{key:'santiago',z:1,transition:true})))&&photo.draw(mountain,{key:'andes',z:2,mask,transition:true});
       if(native){
         ctx.clearRect(0,0,w,h);
         if(u>=1)coveredGlassFrames++;
         ctx.save();ctx.globalAlpha=u;effects(ctx,'andes',t);ctx.restore();
-        glow(ctx,anchor.x,anchor.y,Math.min(w,h)*(.04+.15*u),Math.sin(Math.PI*u)*.65);
+        const crest=landmark('andes',t,[.70,.27]),v=smooth(.17,.93,u);
+        glow(ctx,mix(anchor.x,crest.x,v),mix(anchor.y,crest.y,v),Math.min(w,h)*(.07+.085*u),Math.sin(Math.PI*u)*.45);
         cityAtmosphere('santiago',t,1-u);
       }else{
         scenery(ctx,'santiago',t);buffer();scenery(inc,'andes',t);
@@ -1019,7 +1090,7 @@
       // are independent photo groups. Avoid a full-screen GPU-to-Canvas copy.
       if(photo&&orbit?.canPresent?.()&&hasPlanes('andes')){
         earth(ctx,t,'travel');
-        const feather=h*.21,edge=mix(-feather,h+feather,u);
+        const feather=h*.21,edge=mix(-feather,h+feather+(plates ? .069927*w : 0),u);
         const mask=u<=0?'none':u>=1?'linear-gradient(transparent,transparent)':'linear-gradient(184deg,transparent '+(edge-feather).toFixed(2)+'px,black '+(edge+feather).toFixed(2)+'px)';
         const planes=photoPlanes('andes',t),last=planes.at(-1),crest=smooth(12.70,14.30,t),scale=1+.28*crest;
         const resident=plates?.supports(planes,w,h,true);
@@ -1050,18 +1121,26 @@
 
     // At maximum optical cover, replace the scene behind the cloud. A building
     // and a map never share a silhouette; the glint keeps the eye on the same point.
-    function cloudPass(u, anchor) {
-      const cover=u<.5 ? smooth(.12,.5,u) : 1-smooth(.5,.88,u);
+    function cloudPass(u, anchor,rising=false) {
+      const {opacity:cover,vapor}=lensMist(u,rising,anchor.x/w,anchor.y/h);
       if (cover<=.001) return;
+      const tex=images.get('mist.webp');
+      if(tex&&!composited&&plates?.draw([{image:tex,x:0,y:0,width:w,height:h}],w,h,{vapor})){
+        // Suppress overlays belonging to the shot hidden by the cloud bank.
+        ctx.save();ctx.globalCompositeOperation='destination-out';ctx.globalAlpha=cover;
+        ctx.fillStyle='#000';ctx.fillRect(0,0,w,h);ctx.restore();
+        glow(ctx,anchor.x,anchor.y,Math.min(w,h)*.09,cover*.27);
+        return;
+      }
       ctx.save();ctx.globalAlpha=cover;
       const sky=ctx.createLinearGradient(0,h,w*.75,0);
       sky.addColorStop(0,'#e6c9ae');sky.addColorStop(.36,'#bfc4cc');sky.addColorStop(1,'#7e98b0');
       ctx.fillStyle=sky;ctx.fillRect(0,0,w,h);
-      const tex=images.get('mist.webp');
       if (tex) {
         ctx.globalCompositeOperation='screen';ctx.globalAlpha=.76*cover;
-        ctx.drawImage(tex,w*(-.65+.40*u),h*(.18-.45*u),w*2.2,h*.96);
-        ctx.drawImage(tex,-w*.13*u,h*(.30-.22*u),w*1.55,h*.92);
+        const v=rising?1-u:u;
+        ctx.drawImage(tex,w*(-.65+.40*u),h*(.18-.45*v),w*2.2,h*.96);
+        ctx.drawImage(tex,w*(-.23+.16*u),h*(.30-.22*v),w*1.55,h*.92);
       }
       ctx.restore();
       glow(ctx,anchor.x,anchor.y,Math.min(w,h)*.11,cover*.36);
@@ -1077,6 +1156,13 @@
       }
       if (t<3.02) {earth(ctx,t,'arrival');return;}
       if (t<4.55) {
+        if(cinemaFor('santiago')&&palaceScene&&!palaceAlbum){
+          const u=(t-3.02)/1.53,p=cityLightAnchor('santiago',t);
+          if(u<.5)earth(ctx,t,'arrival');
+          else scenery(ctx,'santiago',t,false,true);
+          cloudPass(u,{x:mix(w*.50,p.x,smooth(0,1,u)),y:mix(h*.48,p.y,smooth(0,1,u))});
+          return;
+        }
         earth(ctx,t,'arrival');
         const u=smooth(3.02,4.55,t),centre={x:w*.50,y:h*.48},far=Math.hypot(Math.max(w-centre.x,centre.x),Math.max(h-centre.y,centre.y)),feather=Math.min(w,h)*.21,lead=mix(-feather,far+feather,u);
         lockScene('santiago');
@@ -1101,7 +1187,8 @@
         const u=(t-21.86)/1.10,p=landmark(name,t,sites[name].gold);
         if(u<.5) scenery(ctx,name,t,false,true);
         else earth(ctx,t,'departure',p);
-        cloudPass(u,p);return;
+        const blend=smooth(21.92,23.38,t);
+        cloudPass(u,{x:mix(p.x,w*.5,blend),y:mix(p.y,h*.49,blend)},true);return;
       }
       const p=landmark(name,t,sites[name].gold); earth(ctx,t,'departure',p);
     }
@@ -1177,7 +1264,7 @@
         }
       }
       orbit?.beginFrame?.();finale?.beginFrame?.();photo?.beginFrame?.();weather?.beginFrame?.();santiagoWeather?.beginFrame?.();
-      try{flight(t);}finally{orbit?.endFrame?.();finale?.endFrame?.();photo?.endFrame?.();weather?.endFrame?.();santiagoWeather?.endFrame?.();}
+      try{flight(t);if(t>5.70&&t<11.16)crossing(t);}finally{orbit?.endFrame?.();finale?.endFrame?.();photo?.endFrame?.();weather?.endFrame?.();santiagoWeather?.endFrame?.();}
     }
     function preview() {
       // The bundled starting plates already cover preparation. Avoid queuing
@@ -1198,5 +1285,5 @@
         queue.length=0;active.clear();jobs.clear();images.clear();loads.clear();incoming.width=incoming.height=1;}
     };
   }
-  global.ZTAtmosphere={create,duration,beats,templeFrame,templePanoramaFrame,templePanoramaProgress,templeBounds,palaceFrame,palaceProgress,palaceBounds};
+  global.ZTAtmosphere={create,duration,beats,templeFrame,templePanoramaFrame,templePanoramaProgress,templeBounds,palaceFrame,palaceProgress,palaceBounds,glassFrame,glassHighlight,cornerFrame,lensMist};
 })(window);

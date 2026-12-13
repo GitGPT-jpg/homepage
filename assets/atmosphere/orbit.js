@@ -592,10 +592,15 @@ void main(){
     const projection=plates?{
       upload:(...args)=>{if(alive&&!lost)plates.upload(...args);},
       seal:()=>{if(alive&&ready&&!lost)plates.seal();},
+      stageValley:(...args)=>{if(alive&&ready&&!lost)plates.stageValley(...args);},
       supports:(...args)=>Boolean(mounted&&alive&&ready&&!lost&&plates.supports(...args)),
       draw(planes,w,h,opts={}){
         if(!mounted||!alive||!ready||lost)return false;
-        if(!directFrame&&!opts.radial&&!opts.mask&&(planes[0]?.alpha??1)===1&&plates.supports(planes,w,h,opts.terrain))keepSurface();
+        if(opts.vapor&&!directFrame)return false;
+        if(!directFrame&&!opts.radial&&!opts.mask&&opts.horizon==null&&(planes[0]?.alpha??1)===1&&plates.supports(planes,w,h,opts.terrain)){
+          keepSurface();
+          if(!opts.terrain)plates.touchValley();
+        }
         if(!plates.draw(planes,w,h,opts))return false;
         directFrame=true;return true;
       },

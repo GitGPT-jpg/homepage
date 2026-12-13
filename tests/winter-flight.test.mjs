@@ -118,6 +118,18 @@ test('links opened in a background tab start on Earth only after the first foreg
   assert.equal(p.created(),1);assert.equal(p.calls[0],0);
   p.frame(1500);p.frame(1600);assert.equal(p.calls.at(-1),.1);
 });
+test('profiling distinguishes an unopened background tab from interruptions after start, even at zero',async()=>{
+  const p=await page('?flightProfile=1',{hidden:true});
+  p.advance(800);p.visibility(false);
+  await new Promise(resolve=>setImmediate(resolve));
+  p.visibility(true);p.advance(444);p.visibility(false);
+  p.frame(1000);p.frame(1100);p.visibility(true);p.advance(877);p.visibility(false);
+  p.skip.send('click');
+  const result=p.window.ZTFlightProfile;
+  assert.deepEqual(Array.from(result.beforeStart,x=>x.ms),[800]);
+  assert.deepEqual(Array.from(result.waits,x=>x.ms),[444,877]);
+  assert.equal(result.firstFrameMs,800);
+});
 test('hidden time does not eat the startup or resource timeout, visible time still does',async()=>{
   for(const options of [{ready:new Promise(()=>{})},{blocked:true}]){
     const p=await page('',options);
