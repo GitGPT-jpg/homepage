@@ -13,7 +13,13 @@
   const caption=opening.querySelector('.flight-caption');
   const pause=document.getElementById('flight-pause'), time=document.getElementById('flight-time');
   const skip=document.getElementById('opening-skip');
-  const controls=[pause,time,skip];
+  const sceneSelect=document.getElementById('flight-scene');
+  const chapters=Array.from(sceneSelect?.options||[],option=>({
+    key:option.value,name:option.textContent,at:Number(option.dataset.at)
+  }));
+  const controls=[pause,sceneSelect,time,skip].filter(Boolean);
+  const requestedShot=new URLSearchParams(location.search).get('shot');
+  const shotStart=chapters.find(q=>q.key===requestedShot)?.at||0;
   const background=Array.from(document.querySelectorAll('body > .stage,body > .top,body > main,body > footer'));
   const events=new AbortController(), listen={signal:events.signal};
   const labels={santiago:['圣地亚哥','SANTIAGO  /  33° S · 70° W'],andes:['安第斯','ACROSS THE ANDES'],beijing:['北京','BEIJING  /  39° N · 116° E'],digital:['一束光','ACROSS THE WORLD · INTO THE FUTURE']};
@@ -52,7 +58,7 @@
     panel.append(title,description,copy);document.body.appendChild(panel);
   }
   time.max=duration;
-  let renderer,frame=0,last=0,t=0,playing=true,dragging=false,ready=false,closed=false;
+  let renderer,frame=0,last=0,t=shotStart,playing=true,dragging=false,ready=false,closed=false;
   let targetX=0,targetY=0,lookX=0,lookY=0,velocityX=0,velocityY=0,captionId='',lastUI=-1,deadline,waiting=false;
   const status=opening.querySelector('.flight-status');
   window.ZT_openingReady=true;
@@ -107,7 +113,10 @@
     lastUI=slice;
     if (!dragging) time.value=String(t);
     time.style.setProperty('--played', (t/duration*100).toFixed(1)+'%');
-    time.setAttribute('aria-valuetext', Math.round(t)+' 秒，共 '+Math.round(duration)+' 秒');
+    let chapter;
+    for(const item of chapters){if(item.at>t)break;chapter=item;}
+    if(chapter && sceneSelect.value!==chapter.key)sceneSelect.value=chapter.key;
+    time.setAttribute('aria-valuetext',(chapter ? chapter.name+'，' : '')+Math.round(t)+' 秒，共 '+Math.round(duration)+' 秒');
   }
 
   function draw() {
@@ -188,6 +197,10 @@
 
   skip.addEventListener('click',()=>finish(true,true),listen);
   pause.addEventListener('click',toggle,listen);
+  sceneSelect?.addEventListener('change',()=>{
+    const target=chapters.find(q=>q.key===sceneSelect.value);
+    if(target)seek(target.at);
+  },listen);
   time.addEventListener('pointerdown',()=>{dragging=true;},listen);
   for (const ev of ['pointerup','pointercancel']) window.addEventListener(ev,()=>{dragging=false;wake();},listen);
   time.addEventListener('input',()=>seek(Number(time.value)),listen);
@@ -203,7 +216,7 @@
       }
       return;
     }
-    if(e.target===time) return;
+    if(e.target===time || e.target===sceneSelect) return;
     if(e.code==='Space' && !controls.includes(e.target)) {e.preventDefault();toggle();}
     if(e.key==='ArrowLeft' || e.key==='ArrowRight') {
       e.preventDefault();
@@ -215,6 +228,7 @@
   window.addEventListener('hashchange',()=>finish(true),listen);
   document.addEventListener('visibilitychange',()=>{if(document.hidden) finish(true);},listen);
 
+  updateControls(true);
   status.textContent='正在准备高清场景';opening.classList.add('is-waiting');
   deadline=setTimeout(()=>finish(true,false,'startup-timeout'),12000);
   try {

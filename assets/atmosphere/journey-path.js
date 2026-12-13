@@ -63,6 +63,16 @@
     return {progress:u,fx:mix(.59,.535,u),fy:mix(.59,.435,u),
       zoom:1.075/(1-.50*u*(.22+.78*d)),truck:mix(.11,-.14,u),rise:mix(-.055,.105,u)};
   }
+  // A smoothstep velocity ramp with a constant central speed in log scale.
+  // Integrating the two 20% ramps leaves 80% of the unit-speed area.
+  // The result has zero acceleration at both joins and at the endpoints.
+  function zoomProgress(a,b,t){
+    const u=clamp((t-a)/(b-a),0,1),r=.2;
+    const v=Math.min(u,1-u);
+    if(v>=r)return (u-r*.5)/(1-r);
+    const q=v/r,f=r*q*q*q*(1-q*.5)/(1-r);
+    return u<=.5?f:1-f;
+  }
   const orbitArrival=15.65;
   function travelLens(t,w,h,nearest=17){
     if(!(w>0&&h>0&&nearest>0))throw new RangeError('Positive film viewport and geographic span required');
@@ -70,12 +80,12 @@
     const groundSide=big*6371/nearest/.45*2;
     // Keep one continuous turning point, while avoiding the long nearly-static
     // shoulder created by the flatter quintic curve on both sides of it.
-    const rise=ease(12.02,14.82,t),dive=ease(14.82,17.72,t);
+    const rise=ease(12.02,14.82,t),dive=zoomProgress(14.82,17.72,t);
     // Centre on Beijing before its widest plate starts to fade in.
     const p=smooth(12.02,orbitArrival,t);
     const side=orbitSide*Math.exp((1-rise)*Math.log(big*3/orbitSide)+dive*Math.log(groundSide/orbitSide));
     const cx=w*(.535-.07*p),cy=mix(side*.45+h*.35,h*.48+.035*Math.sin(Math.PI*p)*h,rise);
     return {p,side,cx,cy,rise,dive,trail:rise*(1-smooth(.11,.43,dive))};
   }
-  global.ZTPalaceJourney=Object.freeze({santiago,palace,route,greatCircleRoute,mountainCamera,travelLens,orbitArrival,smooth});
+  global.ZTPalaceJourney=Object.freeze({santiago,palace,route,greatCircleRoute,mountainCamera,travelLens,orbitArrival,smooth,zoomProgress});
 })(window);

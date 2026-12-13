@@ -173,6 +173,7 @@
 
   function create(canvas, onImageReady) {
     const journey=global.ZTPalaceJourney;
+    const zoomProgress=journey?.zoomProgress || smooth;
     const palaceScene=!/(?:[?&])beijingScene=temple(?:&|$)/.test(global.location?.search||'');
     const palaceAlbum=/(?:[?&])palaceLayout=album(?:&|$)/.test(global.location?.search||'');
     if(canvas.parentElement?.dataset)canvas.parentElement.dataset.palaceLayout=palaceAlbum?'album':'cinema';
@@ -544,7 +545,7 @@
       const orbitSide=small*.96, groundSide=big*6371/nearest/.45*2;
       let p=0,side=orbitSide,cx=w*.5,cy=h*.48,regional='',trail=1;
       if (mode==='arrival') {
-        const d=smooth(.95,4.03,t);
+        const d=zoomProgress(.95,4.03,t);
         side*=Math.exp(d*Math.log(groundSide/orbitSide));
         cx+=mix(.035,0,d)*w; cy+=mix(.02,0,d)*h;
         regional='santiago';
@@ -561,7 +562,7 @@
         if (p===1) regional='beijing';
       } else {
         p=1;
-        const pull=smooth(22.18,25.32,t), centre=smooth(21.92,23.38,t);
+        const pull=zoomProgress(22.18,25.32,t), centre=smooth(21.92,23.38,t);
         side*=Math.exp((1-pull)*Math.log(groundSide/orbitSide));
         cx=mix(anchor.x,w*.50,centre);cy=mix(anchor.y,h*.49,centre);
         regional='beijing';
