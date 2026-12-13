@@ -628,23 +628,24 @@ html.is-opening .opening{background-size:100% 100%;background-position:center;ba
 }
 
 /* One native selector keeps the complete shot list off the picture. */
-.flight-scenes{display:inline-flex;align-items:center;position:relative;color:#f2e6d0}
+.flight-scenes{display:none}
+.opening[data-chapters] .flight-scenes{display:inline-flex;align-items:center;position:relative;color:#f2e6d0}
 .flight-scenes select{appearance:none;-webkit-appearance:none;border:0;outline-offset:1px;border-radius:9px;
   background:transparent;color:inherit;font:500 12px/1.5 var(--sans);letter-spacing:.055em;
   width:74px;min-height:38px;padding:0 16px 0 3px;cursor:pointer}
 .flight-scenes option{background:#141922;color:#fcf5e9}
 .flight-scenes svg{position:absolute;right:4px;opacity:.82;pointer-events:none}
 .flight-scenes select:focus-visible{outline:1px solid #ffe3ad}
-.flight-controls{max-width:calc(100vw - 24px);gap:8px;background:rgba(8,13,21,.72)}
-.flight-controls .flight-time{min-width:32px;flex-shrink:1}
-.flight-controls button{flex:none;white-space:nowrap}
-.flight-controls .flight-scenes:hover{color:#fff}
+.opening[data-chapters] .flight-controls{max-width:calc(100vw - 24px);gap:8px;background:rgba(8,13,21,.72)}
+.opening[data-chapters] .flight-controls .flight-time{min-width:32px;flex-shrink:1}
+.opening[data-chapters] .flight-controls button{flex:none;white-space:nowrap}
+.opening[data-chapters] .flight-controls .flight-scenes:hover{color:#fff}
 @media(max-width:600px){
-  .flight-controls{gap:4px;max-width:calc(100vw - 28px);right:max(14px,env(safe-area-inset-right))}
+  .opening[data-chapters] .flight-controls{gap:4px;max-width:calc(100vw - 28px);right:max(14px,env(safe-area-inset-right))}
   .flight-scenes select{width:71px;letter-spacing:0}
-  .flight-controls .flight-time{width:clamp(40px,calc(100vw - 255px),118px)}
+  .opening[data-chapters] .flight-controls .flight-time{width:clamp(40px,calc(100vw - 255px),118px)}
 }
-@media(max-width:300px){.flight-controls .flight-time{width:36px}.flight-controls .opening-skip{padding-inline:3px}}
+@media(max-width:300px){.opening[data-chapters] .flight-controls .flight-time{width:36px}.opening[data-chapters] .flight-controls .opening-skip{padding-inline:3px}}
 [data-mode=wide] .intro::before{bottom:-14px}
 [data-mode=wide] .qs{border-bottom:none}
 .intro .bio,.meta a{color:#b5c2d3}

@@ -4,7 +4,7 @@
   const opening=document.getElementById('opening');
   if (!opening || !map) return;
   const motion=matchMedia('(prefers-reduced-motion: reduce)');
-  if (motion.matches || location.hash || document.hidden || !window.ZTAtmosphere) {
+  if (motion.matches || location.hash || !window.ZTAtmosphere) {
     map.finishOpening();
     return;
   }
@@ -17,10 +17,13 @@
   const chapters=Array.from(sceneSelect?.options||[],option=>({
     key:option.value,name:option.textContent,at:Number(option.dataset.at)
   }));
-  const controls=[pause,sceneSelect,time,skip].filter(Boolean);
   const params=new URLSearchParams(location.search);
   const requestedShot=chapters.find(q=>q.key===params.get('shot'));
   const shotStart=requestedShot?.at||0;
+  // Ordinary visitors see the original three controls. A valid shot link
+  // explicitly enters the separate chapter preview.
+  if(requestedShot)opening.dataset.chapters='true';
+  const controls=[pause,requestedShot && sceneSelect,time,skip].filter(Boolean);
   const background=Array.from(document.querySelectorAll('body > .stage,body > .top,body > main,body > footer'));
   const events=new AbortController(), listen={signal:events.signal};
   const labels={santiago:['圣地亚哥','SANTIAGO  /  33° S · 70° W'],andes:['安第斯','ACROSS THE ANDES'],beijing:['北京','BEIJING  /  39° N · 116° E'],digital:['一束光','ACROSS THE WORLD · INTO THE FUTURE']};
@@ -31,7 +34,7 @@
   const duration=window.ZTAtmosphere.duration;
   // Opt-in telemetry: ?flightProfile=1. No frame-by-frame logging or network requests.
   const profile=new URLSearchParams(location.search).has('flightProfile') ? {frames:[],draws:[],waits:[],scenes:{},longTasks:[],started:performance.now(),firstFrame:null,clockLostMs:0,wallSamples:[]} : null;
-  let observer,backgroundAt=null,selectedByUser=Boolean(requestedShot);
+  let observer,backgroundAt=document.hidden?performance.now():null;
   if(profile && window.PerformanceObserver?.supportedEntryTypes?.includes('longtask')) {
     observer=new PerformanceObserver(list=>{for(const e of list.getEntries())profile.longTasks.push({start:Math.round(e.startTime),ms:Math.round(e.duration)});});
     observer.observe({type:'longtask',buffered:false});
@@ -63,12 +66,23 @@
     panel.append(title,description,progress,copy);document.body.appendChild(panel);
   }
   time.max=duration;
-  let renderer,frame=0,last=0,t=shotStart,playing=true,dragging=false,ready=false,closed=false;
+  let renderer,frame=0,last=0,t=shotStart,playing=true,dragging=false,ready=false,closed=false,started=false;
   let targetX=0,targetY=0,lookX=0,lookY=0,velocityX=0,velocityY=0,captionId='',lastUI=-1,deadline,waiting=false;
   const status=opening.querySelector('.flight-status');
   window.ZT_openingReady=true;
   root.classList.add('is-opening');
   background.forEach(el=>el.inert=true);
+
+  // Only visible loading time counts toward either 12-second fallback.
+  let deadlineAt=0;
+  function armDeadline(ms=12000) {
+    clearTimeout(deadline);
+    deadlineAt=performance.now()+ms;
+    deadline=setTimeout(()=>{
+      if(backgroundAt===null && (!ready || waiting))
+        finish(true,false,ready?'scene-resource-timeout':'startup-timeout');
+    },ms);
+  }
 
   function finish(immediate, user=false, reason='') {
     if (closed) return;
@@ -125,11 +139,11 @@
   }
 
   function draw() {
-    if (!ready || closed) return;
+    if (!ready || closed || backgroundAt!==null) return;
     if (!renderer.canRender(t)) {
       if (!waiting) {
         waiting=true;waitStart=performance.now();status.textContent='正在载入场景';opening.classList.add('is-waiting');
-        deadline=setTimeout(()=>finish(true,false,'scene-resource-timeout'),12000);
+        armDeadline();
       }
       updateControls();
       return;
@@ -205,7 +219,7 @@
   pause.addEventListener('click',toggle,listen);
   sceneSelect?.addEventListener('change',()=>{
     const target=chapters.find(q=>q.key===sceneSelect.value);
-    if(target){selectedByUser=true;seek(target.at);}
+    if(target)seek(target.at);
   },listen);
   time.addEventListener('pointerdown',()=>{dragging=true;},listen);
   for (const ev of ['pointerup','pointercancel']) window.addEventListener(ev,()=>{dragging=false;wake();},listen);
@@ -233,18 +247,19 @@
   motion.addEventListener('change',e=>{if(e.matches) finish(true,false,'reduced');},listen);
   window.addEventListener('hashchange',()=>finish(true,false,'project'),listen);
   document.addEventListener('visibilitychange',()=>{
-    // Keep a deliberate chapter choice or a paused composition when a tab
-    // loses focus. Do not advance the shot by the time spent in the background.
+    // A link opened in a new tab must not skip the opening, even if loading
+    // finishes while another tab is visible. Playback and manual pause survive.
     if(document.hidden){
-      if(!selectedByUser && playing){
-        finish(true,false,'hidden');return;
-      }
       if(backgroundAt!==null)return;
       backgroundAt=performance.now();
+      clearTimeout(deadline);
       cancelAnimationFrame(frame);frame=0;last=0;dragging=false;
     }else if(backgroundAt!==null){
+      const remaining=Math.max(0,deadlineAt-backgroundAt);
       if(profile)profile.waits.push({at:t,ms:Math.round(performance.now()-backgroundAt),reason:'background'});
       backgroundAt=null;
+      if(!started){start();return;}
+      if(!ready || waiting)armDeadline(remaining);
       wake();
     }
   },listen);
@@ -252,16 +267,22 @@
   updateControls(true);
   if(requestedShot && params.get('hold')==='1')toggle();
   status.textContent='正在准备高清场景';opening.classList.add('is-waiting');
-  deadline=setTimeout(()=>finish(true,false,'startup-timeout'),12000);
-  try {
-    renderer=window.ZTAtmosphere.create(canvas,wake);
-    size();
-    Promise.all([renderer.ready(shotStart),Promise.race([window.ZTFlightTitles?.ready??Promise.resolve(),new Promise(resolve=>setTimeout(resolve,1200))])]).then(([ok])=>{
-      if(closed) return;
-      clearTimeout(deadline);
-      if(!ok){finish(true,false,'preflight-unavailable');return;}
-      status.textContent='';opening.classList.remove('is-waiting');
-      ready=true;draw();if(!waiting)wake();
-    },()=>finish(true,false,'preflight-rejected'));
-  } catch (_) {finish(true,false,'renderer-init-failed');}
+  function start(){
+    if(started || closed || backgroundAt!==null)return;
+    if(location.hash || motion.matches){finish(true,false,location.hash?'project':'reduced');return;}
+    started=true;
+    armDeadline();
+    try {
+      renderer=window.ZTAtmosphere.create(canvas,wake);
+      size();
+      Promise.all([renderer.ready(shotStart),Promise.race([window.ZTFlightTitles?.ready??Promise.resolve(),new Promise(resolve=>setTimeout(resolve,1200))])]).then(([ok])=>{
+        if(closed)return;
+        clearTimeout(deadline);
+        if(!ok){finish(true,false,'preflight-unavailable');return;}
+        status.textContent='';opening.classList.remove('is-waiting');
+        ready=true;draw();if(!waiting)wake();
+      },()=>finish(true,false,'preflight-rejected'));
+    } catch (_) {finish(true,false,'renderer-init-failed');}
+  }
+  start();
 })();

@@ -64,24 +64,87 @@ async function page(search='',optsForPage={}){
   scene.options=opts;
   const main=elem(),document={...elem(),documentElement:elem(),hidden:!!optsForPage.hidden,
      getElementById:k=>elements[k],querySelectorAll:()=>[main]};
-  let frames=[],calls=[],finished=0,disposed=0;
-  const map={finishOpening(){finished++;},begin(){}};
-  const renderer={resize(){},ready:async()=>true,canRender:()=>true,render:t=>calls.push(t),
+  let frames=[],calls=[],finished=0,begun=0,disposed=0,created=0,clock=0,id=0;
+  const timers=new Map();
+  function advance(ms){
+    const end=clock+ms;
+    while(true){
+      const task=[...timers].filter(([,t])=>t.at<=end).sort((a,b)=>a[1].at-b[1].at)[0];
+      if(!task)break;
+      timers.delete(task[0]);clock=task[1].at;task[1].fn();
+    }
+    clock=end;
+  }
+  const map={finishOpening(){finished++;},begin(){begun++;}};
+  const renderer={resize(){},ready:async()=>optsForPage.ready??true,canRender:()=>!optsForPage.blocked,render:t=>calls.push(t),
     dispose(){disposed++;},beats:[0,4.7,10.05,14.7,18.7,23.5,26.5,28.1,30.3]};
-  const window={...elem(),ZT:{map},ZTAtmosphere:{duration,create:()=>renderer}};
+  const window={...elem(),ZT:{map},ZTAtmosphere:{duration,create:()=>{created++;return renderer;}}};
   runInNewContext(opening,{window,document,location:{search,hash:optsForPage.hash||''},
-    matchMedia:()=>({...elem(),matches:!!optsForPage.reduced}),URLSearchParams,AbortController,performance,
-    innerWidth:1200,innerHeight:800,devicePixelRatio:2,setTimeout:()=>1,clearTimeout(){},
+    matchMedia:()=>({...elem(),matches:!!optsForPage.reduced}),URLSearchParams,AbortController,performance:{now:()=>clock},
+    innerWidth:1200,innerHeight:800,devicePixelRatio:2,
+    setTimeout(fn,ms){timers.set(++id,{fn,at:clock+ms});return id;},clearTimeout(n){timers.delete(n);},
     requestAnimationFrame(f){frames.push(f);return frames.length;},cancelAnimationFrame(){frames=[];}});
   await new Promise(resolve=>setImmediate(resolve));
-  return {window,document,scene,time,pause,skip,calls,main,finished:()=>finished,disposed:()=>disposed,
+  return {window,document,scene,time,pause,skip,calls,main,advance,opening:elements.opening,
+    created:()=>created,begun:()=>begun,finished:()=>finished,disposed:()=>disposed,
+    visibility(hidden){document.hidden=hidden;document.send('visibilitychange');},
     frame:(now=16)=>frames.shift()?.(now)};
 }
+test('a plain homepage link plays the entire film exactly once and hands control to the interactive map',async()=>{
+  for(const qs of ['', '?opening=65','?utm_source=portfolio','?hold=1','?shot=invalid&hold=1']){
+    const p=await page(qs);
+    assert.equal(p.created(),1);
+    assert.equal(p.opening.dataset.chapters,undefined);
+    assert.equal(p.calls[0],0);
+    assert.equal(p.main.inert,true);
+    const order=new Set();
+    for(let ms=10;ms<=34010;ms+=100){p.frame(ms);order.add(p.scene.value);}
+    assert.deepEqual([...order],opts.map(o=>o.value));
+    assert.equal(p.calls.at(-1),32.6);
+    assert.equal(p.begun(),1);assert.equal(p.finished(),0);
+    assert.equal(p.main.inert,false);
+    p.advance(15000);
+    assert.equal(p.disposed(),1);
+    assert.ok(p.opening.removed);
+  }
+});
+test('links opened in a background tab start on Earth only after the first foreground event',async()=>{
+  const p=await page('',{hidden:true});
+  p.advance(80000);
+  assert.equal(p.created(),0);assert.equal(p.finished(),0);
+  assert.equal(p.window.ZT_openingReady,true);
+  p.visibility(false);p.visibility(false);
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(p.created(),1);assert.equal(p.calls[0],0);
+  p.frame(1500);p.frame(1600);assert.equal(p.calls.at(-1),.1);
+});
+test('hidden time does not eat the startup or resource timeout, visible time still does',async()=>{
+  for(const options of [{ready:new Promise(()=>{})},{blocked:true}]){
+    const p=await page('',options);
+    p.advance(3250);p.visibility(true);p.advance(90000);
+    assert.equal(p.finished(),0);
+    p.visibility(false);p.advance(8749);
+    assert.equal(p.finished(),0);
+    p.advance(1);assert.equal(p.finished(),1);
+    assert.equal(p.main.inert,false);
+  }
+});
+test('resources finishing in a background tab allow autoplay from zero on return',async()=>{
+  let resume;
+  const p=await page('',{ready:new Promise(resolve=>resume=resolve)});
+  p.visibility(true);resume(true);
+  await new Promise(resolve=>setImmediate(resolve));
+  p.advance(60000);
+  assert.equal(p.calls.length,0);
+  p.visibility(false);p.frame(90000);p.frame(90200);
+  assert.deepEqual(p.calls,[0,.2]);assert.equal(p.finished(),0);
+});
 test('six named entry points share the timeline and invalid links start on Earth',async()=>{
   assert.deepEqual(opts.map(o=>o.value),['earth','santiago','andes','crossing','beijing','unfold']);
   assert.deepEqual(opts.map(o=>Number(o.dataset.at)),[0,4.55,9.73,14.4,18.08,25.4]);
   for(const o of opts){
     const p=await page('?shot='+o.value);
+    assert.equal(p.opening.dataset.chapters,'true');
     assert.equal(p.calls[0],Number(o.dataset.at));
     assert.equal(p.scene.value,o.value);
     assert.ok(p.time.attrs['aria-valuetext'].startsWith(o.textContent));
@@ -113,16 +176,16 @@ test('hold is opt-in for a valid chapter and the play button resumes its exact t
   plain.frame(1000);plain.frame(1100);
   assert.equal(plain.calls.at(-1),.1);
 });
-test('a shot URL never overrides a project, reduced motion or hidden tab',async()=>{
-  for(const config of [{hash:'#harness'},{hidden:true},{reduced:true}]){
-    const p=await page('?shot=beijing',config);
+test('a homepage or preview link respects a project destination and reduced motion even in background',async()=>{
+  for(const qs of ['','?shot=beijing'])for(const config of [{hash:'#harness'},{hash:'#beijing',hidden:true},{reduced:true}]){
+    const p=await page(qs,config);
     assert.equal(p.finished(),1);assert.equal(p.calls.length,0);assert.notEqual(p.main.inert,true);
   }
 });
 
 test('a foreground shot survives tab switching without a time jump or an unintended resume',async()=>{
   for(const entry of ['?shot=beijing','?shot=beijing&hold=1','menu','pause','auto']){
-    const p=await page(entry.startsWith('?')?entry:'');
+    const p=await page(entry.startsWith('?')?entry:entry==='menu'?'?shot=earth':'');
     if(entry==='menu'){p.scene.value='beijing';p.scene.send('change');}
     if(entry==='pause')p.pause.send('click');
     p.frame(10);
@@ -130,7 +193,6 @@ test('a foreground shot survives tab switching without a time jump or an uninten
     p.document.hidden=true;p.document.send('visibilitychange');
     p.frame(8500);
     assert.equal(p.calls.length,before);
-    if(entry==='auto'){assert.equal(p.finished(),1);continue;}
     assert.equal(p.finished(),0);
     p.document.hidden=false;p.document.send('visibilitychange');
     p.frame(9100);
@@ -141,8 +203,9 @@ test('a foreground shot survives tab switching without a time jump or an uninten
   }
 });
 
-test('Tab reaches the skip button and wraps both ways through all four film controls',async()=>{
-  const p=await page();
+test('Tab reaches skip and cycles correctly for both the public and preview controls',async()=>{
+  for(const query of ['','?shot=earth']){
+  const p=await page(query);
   const tab=(from,shiftKey,expected)=>{
     from.focus();
     let wrapped=false;
@@ -150,9 +213,11 @@ test('Tab reaches the skip button and wraps both ways through all four film cont
     assert.equal(wrapped,Boolean(expected));
     if(expected)assert.equal(p.document.activeElement,expected);
   };
-  tab(p.scene,false);
+  if(query)tab(p.scene,false);
+  else tab(p.scene,false,p.pause);
   tab(p.time,false);
   tab(p.skip,false,p.pause);
   tab(p.pause,true,p.skip);
   tab(p.skip,true);
+  }
 });
