@@ -347,12 +347,16 @@ void main(){
         return null;
       }
     }
-    let mainCandidate,dayCandidate,meshCandidate,cacheCandidate;
+    let mainCandidate,dayCandidate,meshCandidate,cacheCandidate,plateCandidate,valleyCandidate;
     try{
       mainCandidate=stageProgram('analytic',fragment);
       if(dayEnabled)dayCandidate=stageOptional('day',dayFragment);
       if(meshEnabled)meshCandidate=stageOptional('mesh',meshFragment,meshVertex);
       if(cacheSupported)cacheCandidate=stageOptional('cache',cacheFragment);
+      if(options.regions&&global.ZTZoom&&maximum>=4096){
+        plateCandidate=stageOptional('plate',global.ZTZoom.plate);
+        valleyCandidate=stageOptional('valley',global.ZTZoom.valley);
+      }
       for(const candidate of pending)gl.linkProgram(candidate.program);
       shaderPreparation.submittedMs=Math.round(clock()-shaderStarted);
       for(const candidate of pending){
@@ -563,6 +567,21 @@ void main(){
       canvas.className='flight-gpu-layer';canvas.hidden=true;canvas.setAttribute('aria-hidden','true');canvas.setAttribute('data-flight-layer','earth');
       before.parentNode.insertBefore(canvas,before);mounted=true;return true;
     }
+    let plates=null;
+    if(plateCandidate?.program){
+      try{plates=global.ZTZoom.create(gl,program,plateCandidate.program,valleyCandidate?.program,maximum);}
+      catch(_){gl.useProgram(program);}
+    }
+    const projection=plates?{
+      upload:(...args)=>{if(alive&&!lost)plates.upload(...args);},
+      seal:()=>{if(alive&&ready&&!lost)plates.seal();},
+      supports:(...args)=>Boolean(mounted&&alive&&ready&&!lost&&plates.supports(...args)),
+      draw(...args){
+        if(!mounted||!alive||!ready||lost||!plates.draw(...args))return false;
+        directFrame=true;return true;
+      },
+      stats:()=>plates.stats()
+    }:null;
     function beginFrame(){directFrame=false;}
     function endFrame(){if(mounted&&shown!==directFrame){shown=directFrame;canvas.hidden=!shown;}}
     function draw(context,width,height,cx,cy,radius,lat,lon,digital=0,direct=false,stationary=false,preflight=false) {
@@ -644,10 +663,10 @@ void main(){
     }
     function dispose() {
       alive=false;sealed=true;ready=false;prepared.dispose();if(mounted)canvas.remove();
-      timer?.dispose();releaseCache();releaseMesh();if(meshProgram)gl.deleteProgram(meshProgram);if(cacheProgram)gl.deleteProgram(cacheProgram);if(dayProgram)gl.deleteProgram(dayProgram);gl.deleteTexture(lightingTexture);releaseTextures();gl.deleteBuffer(buffer);gl.deleteProgram(program);
+      timer?.dispose();plates?.dispose();releaseCache();releaseMesh();if(meshProgram)gl.deleteProgram(meshProgram);if(cacheProgram)gl.deleteProgram(cacheProgram);if(dayProgram)gl.deleteProgram(dayProgram);gl.deleteTexture(lightingTexture);releaseTextures();gl.deleteBuffer(buffer);gl.deleteProgram(program);
       gl.getExtension('WEBGL_lose_context')?.loseContext();canvas.width=canvas.height=1;
     }
-    return {load,seal,resize,draw,dispose,mount,beginFrame,endFrame,setLightingMode,setTextureAnisotropy,setDayOptimization,setMeshOptimization,prewarmStationary,canPresent:()=>mounted&&ready&&!lost,diagnostics:()=>({surface:{alive,lost,mounted,connected:canvas.isConnected,hidden:canvas.hidden,width:canvas.width,height:canvas.height,drawingBufferWidth:gl.drawingBufferWidth,drawingBufferHeight:gl.drawingBufferHeight,pixelRatio},contextMs,shaderPreparation:{...shaderPreparation,programs:shaderPreparation.programs.map(p=>({...p}))},texturePreparation:{maximum,selectedSources:selectedSources.slice(),uploads:uploadedSources.map(source=>({...source})),prefetch:prepared.diagnostics()},directOrbitFrames:directFrames,orbitCopyFrames:copyFrames,gpuRenderer:rendererInfo(),gpuTiming:timer?.report()||null,lightingMode,lightingTableWidth:tableWidth,textureAniso,maxAniso,meshOptimization:{supported:Boolean(meshProgram&&meshCount),enabled:meshEnabled,frames:meshFrames,eligibleFrames:meshEligible,worstBoundTexels:meshWorstBound,indices:meshCount},dayOptimization:{supported:Boolean(dayProgram),enabled:dayEnabled,frames:dayFrames,eligibleFrames:dayEligibleFrames},staticCache:{supported:Boolean(cacheFbo),bytes:cacheBytes,hits:cacheHits,misses:cacheMisses,warmups:cacheWarmups,preflightGpu}}),isReady:()=>ready&&!lost};
+    return {load,seal,resize,draw,dispose,projection,mount,beginFrame,endFrame,setLightingMode,setTextureAnisotropy,setDayOptimization,setMeshOptimization,prewarmStationary,canPresent:()=>mounted&&ready&&!lost,diagnostics:()=>({surface:{alive,lost,mounted,connected:canvas.isConnected,hidden:canvas.hidden,width:canvas.width,height:canvas.height,drawingBufferWidth:gl.drawingBufferWidth,drawingBufferHeight:gl.drawingBufferHeight,pixelRatio},contextMs,shaderPreparation:{...shaderPreparation,programs:shaderPreparation.programs.map(p=>({...p}))},texturePreparation:{maximum,selectedSources:selectedSources.slice(),uploads:uploadedSources.map(source=>({...source})),prefetch:prepared.diagnostics()},directOrbitFrames:directFrames,orbitCopyFrames:copyFrames,gpuRenderer:rendererInfo(),gpuTiming:timer?.report()||null,lightingMode,lightingTableWidth:tableWidth,textureAniso,maxAniso,meshOptimization:{supported:Boolean(meshProgram&&meshCount),enabled:meshEnabled,frames:meshFrames,eligibleFrames:meshEligible,worstBoundTexels:meshWorstBound,indices:meshCount},dayOptimization:{supported:Boolean(dayProgram),enabled:dayEnabled,frames:dayFrames,eligibleFrames:dayEligibleFrames},staticCache:{supported:Boolean(cacheFbo),bytes:cacheBytes,hits:cacheHits,misses:cacheMisses,warmups:cacheWarmups,preflightGpu}}),isReady:()=>ready&&!lost};
   }
   global.ZTOrbitHD={create,prefetch,textureSources,lightingFactors,makeLightingTable,fullyLitViewport,meshErrorBound};
 })(window);
