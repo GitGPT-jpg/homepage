@@ -598,7 +598,7 @@ void main(){
         if(!mounted||!alive||lost)return false;
         if(opts.vapor&&!directFrame)return false;
         if(!directFrame&&!opts.baked&&!opts.radial&&!opts.mask&&opts.horizon==null&&(planes[0]?.alpha??1)===1&&plates.supports(planes,w,h,opts.terrain)){
-          if(ready)keepSurface();
+          if(ready)keepSurface();else plates.touchAtlas();
           if(!opts.terrain)plates.touchValley();
         }
         if(!plates.draw(planes,w,h,opts))return false;

@@ -91,6 +91,16 @@ test('all four levels and both photographed cities fit the desktop budget with t
 });
 
 run('render');
+test('global surface selection follows the short edge at native DPR and retains the full-size override',()=>{
+  const budget=window.ZTAtmosphere.surfaceBudget;
+  assert.equal(budget(1326,837,2,true),8192);
+  assert.equal(budget(1440,900,2,true),8192);
+  assert.equal(budget(1920,1080,2,true),undefined);
+  assert.equal(budget(1080,1920,2,true),undefined);
+  assert.equal(budget(1920,1080,2,true,'?orbitLimit=8192'),8192);
+  assert.equal(budget(1326,837,2,true,'?x=1&orbitLimit=16384'),undefined);
+  assert.equal(budget(1326,837,2,false),undefined);
+});
 const {glassFrame,glassHighlight,cornerFrame,lensMist}=window.ZTAtmosphere;
 test('a continuous push keeps the glass and its travelling reflection on the sensor',()=>{
   for(const [w,h] of [[1326,837],[1920,1080],[390,844],[820,390],[1280,720],[360,812]])for(const look of [-1,0,1]){
@@ -177,6 +187,12 @@ test('an unavailable live globe can present its baked views without spending or 
   for(const a of [west,east,grid,image()])z.upload(a,1200,1200,false,true);
   z.seal();const diag=z.stats();
   assert.equal(diag.MiB,64);assert.equal(diag.bakedMiB,272);assert.equal(diag.rejected,1);
+  const pre=calls.length;z.touchAtlas();z.touchAtlas();
+  const patch=calls.slice(pre);
+  assert.equal(patch.filter(c=>c[0]==='drawArrays').length,3);
+  assert.ok(patch.some(c=>c[1]==='maskMode'&&c[2]===7));
+  assert.ok(!patch.some(c=>c[0]==='texImage2D'));
+  assert.deepEqual(patch.at(-1),['useProgram',1]);
   const start=calls.length;
   const p=window.ZTAtmosphere.atlasViews(west,east,grid,.5,600,600,1100);
   assert.ok(z.draw(p,1200,1200,{baked:true}));

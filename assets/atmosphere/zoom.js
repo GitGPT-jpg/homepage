@@ -138,6 +138,8 @@ void main(){
     const loaded=new Map(),seen=new WeakSet(),clock=()=>global.performance.now();
     let bytes=0,standby=0,miss=0,ms=0,uploads=0,frames=0,area=0,city=0,ridge=0,rejected=0,done=false;
     let valleySet=null,lastValley=-Infinity,primes=0;
+    const fallbackTextures=[];
+    let lastAtlas=-Infinity;
     function bind(prog,count){
       if(!prog)return null;
       gl.useProgram(prog);
@@ -174,7 +176,10 @@ void main(){
         gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
         gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
         if(gl.getError()!==gl.NO_ERROR)throw Error('image');
-        loaded.set(image,{...box,tex});if(fallback)standby+=cost;else bytes+=cost;uploads++;
+        loaded.set(image,{...box,tex});
+        if(fallback){standby+=cost;fallbackTextures.push({tex,grid:iw===6144});}
+        else bytes+=cost;
+        uploads++;
       }catch(_){if(tex)gl.deleteTexture(tex);rejected++;}
       finally{
         gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);
@@ -194,6 +199,25 @@ void main(){
     }
     function stageValley(planes,w,h){
       if(supports(planes,w,h,true))valleySet=planes;
+    }
+    // In atlas mode the 64-cell rotation texture is otherwise idle for ~12s.
+    // Prime its sampler and both endpoints under an opaque photo only.
+    function touchAtlas(){
+      if(!fallbackTextures.length)return;
+      const now=clock();
+      if(now-lastAtlas<540)return;
+      gl.useProgram(flat.prog);
+      gl.enable(gl.SCISSOR_TEST);gl.scissor(0,0,4,4);
+      gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
+      gl.uniform2f(flat.screen,4,4);gl.uniform4f(flat.rect[0],0,0,.25,.25);
+      gl.uniform1f(flat.opacity,1);gl.uniform4f(flat.edge,0,0,0,0);
+      gl.activeTexture(gl.TEXTURE0+5);
+      for(const src of fallbackTextures){
+        gl.bindTexture(gl.TEXTURE_2D,src.tex);gl.uniform1i(flat.maskMode,src.grid?7:0);
+        gl.drawArrays(gl.TRIANGLES,0,3);
+      }
+      gl.disable(gl.BLEND);gl.disable(gl.SCISSOR_TEST);gl.activeTexture(gl.TEXTURE0);gl.useProgram(base);
+      lastAtlas=now;
     }
     // Bind the actual six samplers before the first full-screen pass. The
     // next opaque draw completely replaces this 4x4 patch on the same frame.
@@ -271,10 +295,10 @@ void main(){
       }finally{gl.disable(gl.BLEND);gl.disable(gl.SCISSOR_TEST);gl.useProgram(base);gl.activeTexture(gl.TEXTURE0);}
     }
     function dispose(){
-      done=true;valleySet=null;for(const b of loaded.values())gl.deleteTexture(b.tex);loaded.clear();
+      done=true;valleySet=null;fallbackTextures.length=0;for(const b of loaded.values())gl.deleteTexture(b.tex);loaded.clear();
       for(const p of [program,mountain])if(p)gl.deleteProgram(p);
     }
-    return {supports,upload,seal,draw,dispose,stageValley,touchValley,stats:()=>({uploads,MiB:Math.round(bytes/1048576),bakedMiB:Math.round(standby/1048576),uploadMs:Math.round(ms),frames,area,city,ridge,primes,miss,rejected})};
+    return {supports,upload,seal,draw,dispose,stageValley,touchValley,touchAtlas,stats:()=>({uploads,MiB:Math.round(bytes/1048576),bakedMiB:Math.round(standby/1048576),uploadMs:Math.round(ms),frames,area,city,ridge,primes,miss,rejected})};
   }
   global.ZTZoom={plate,valley,crop,viewportBox,fits,create};
 })(window);

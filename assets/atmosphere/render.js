@@ -137,6 +137,16 @@
     const f=1-Math.abs(2*u-1);
     return {opacity:smooth(.035,.98,f),vapor:[u,rising?-1:1,x,y]};
   }
+  // Match the global texture to the visible sphere. On a 1674px short
+  // edge, a complete turn at the opening radius spans ~4544px. Reserve
+  // 50% headroom before requesting the 16K surface alongside the photos.
+  // Close views always use the original registered satellite tiers.
+  function surfaceBudget(w,h,dpr,gpu,search=''){
+    if(/(?:[?&])orbitLimit=8192(?:&|$)/.test(search))return 8192;
+    if(!gpu||/(?:[?&])orbitLimit=16384(?:&|$)/.test(search))return undefined;
+    const circumference=2*Math.PI*.432*Math.min(w,h)*dpr;
+    return circumference*1.5<=8192?8192:undefined;
+  }
   // Draw the same georegistered tile sequence as square(), including its
   // two short blends to the higher resolution start and end photographs.
   function atlasViews(west,east,atlas,p,cx,cy,side){
@@ -239,7 +249,7 @@
     let orbit=null,plates=null,finale=null,photo=null,weather=null,santiagoWeather=null,prefetchPool=null,preparation;
     let beijingObservation,santiagoObservation;
     function initializeLayers(){
-      const surfaceLimit=/(?:[?&])orbitLimit=8192(?:&|$)/.test(global.location?.search||'')?8192:undefined;
+      const surfaceLimit=surfaceBudget(w,h,density,regionBackend==='gpu',global.location?.search||'');
       try { orbit=global.ZTOrbitHD?.create(onImageReady,{mesh:/(?:[?&])orbitMesh=1(?:&|$)/.test(global.location?.search||''),regions:regionBackend==='gpu',surfaceLimit,prefetch:prefetchPool}); } catch (_) { /* The 4K orthographic plates remain available. */ }
       if(!orbit)prefetchPool?.dispose();
       plates=orbit?.projection||null;
@@ -1328,5 +1338,5 @@
         queue.length=0;active.clear();jobs.clear();images.clear();loads.clear();incoming.width=incoming.height=1;}
     };
   }
-  global.ZTAtmosphere={create,duration,beats,templeFrame,templePanoramaFrame,templePanoramaProgress,templeBounds,palaceFrame,palaceProgress,palaceBounds,glassFrame,glassHighlight,cornerFrame,lensMist,atlasViews};
+  global.ZTAtmosphere={create,duration,beats,templeFrame,templePanoramaFrame,templePanoramaProgress,templeBounds,palaceFrame,palaceProgress,palaceBounds,glassFrame,glassHighlight,cornerFrame,lensMist,atlasViews,surfaceBudget};
 })(window);
